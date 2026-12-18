@@ -2,6 +2,22 @@
 
 Compara el poder de compra de una divisa frente a otra y su evolución frente a una cesta de once monedas. La fortaleza nominal no mide transferencias de capital ni la rentabilidad de una inversión.
 
+## Probar en local
+
+Con Node 24.16 o superior y pnpm 12.18, desde la raíz:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm data
+pnpm dev
+```
+
+Abre `/es/fx/` en la dirección que indique Vite. Si usas mise y tu versión activa de Node no incluye pnpm, antepón `mise exec node@24.16.0 -- ` a cada comando en una instalación con esa versión.
+
+`pnpm data` descarga el [ZIP histórico del BCE](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip) sin alterarlo y muestra su SHA-256. Comprueba formato, fechas y cotizaciones antes de sustituir la copia local ignorada por Git. La muestra incluye únicamente fechas comunes de MF11. Repite la descarga y vuelve a compilar cuando quieras actualizar el corte; para reproducir una edición, conserva el original con la huella correspondiente. La huella identifica los bytes, no autentica al proveedor.
+
+`pnpm test` usa casos sintéticos sin consultar al BCE. `pnpm check` comprueba tipos y componentes. `pnpm build` genera el sitio estático en `build/` y `pnpm preview` sirve esa compilación localmente.
+
 ## Entregas para probar
 
 1. **Comparación local.** Abrir CHF/EUR, recorrer la serie y cotejar el resultado con la tabla.

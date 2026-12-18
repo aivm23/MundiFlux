@@ -1,0 +1,39 @@
+{
+  "name": "mundiflux",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=24.16"
+  },
+  "scripts": {
+    "data": "node scripts/data.ts",
+    "dev": "vite dev",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run tests",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "5.3.2",
+    "d3-scale": "4.0.3",
+    "d3-shape": "3.2.1",
+    "fflate": "0.8.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@sveltejs/adapter-static": "4.0.1",
+    "@sveltejs/kit": "3.5.3",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@types/d3-scale": "4.0.9",
+    "@types/d3-shape": "3.2.0",
+    "@types/node": "^24.0.0",
+    "fast-check": "5.0.1",
+    "svelte": "5.61.1",
+    "svelte-check": "4.8.1",
+    "typescript": "^6.0.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}
