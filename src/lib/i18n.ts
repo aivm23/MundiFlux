@@ -38,7 +38,6 @@ function language(lang: 'es' | 'en') {
     source: text('Fuente', 'Source'),
     bank: text('Banco Central Europeo', 'European Central Bank'),
     credit: text('Cálculos de MundiFlux. No son tipos de transacción.', 'MundiFlux calculations. Not transaction rates.'),
-    edition: text('Edición', 'Edition'),
     designedBy: text('Diseñado por', 'Designed by'),
     about: text('Créditos y privacidad', 'Credits and privacy'),
     publisher: text('MundiFlux es un proyecto personal de', 'MundiFlux is a personal project by'),

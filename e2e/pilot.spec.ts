@@ -35,7 +35,7 @@ async function verify(page: Page, edition: Edition, es: string, en: string) {
   for (const lang of ['es', 'en']) {
     await page.goto('/' + lang + '/fx/');
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
-    await expect(page.locator('footer button')).toContainText(edition.id.slice(0, 8));
+    await expect(page.locator('dialog small')).toHaveText('SHA-256: ' + edition.id);
     await expect(page.getByTestId('change')).toHaveText(lang === 'es' ? es : en);
   }
 }
@@ -123,7 +123,7 @@ test('local pilot: overlapping releases and full restoration from an independent
     const stateB = { generation: 2, edition: b.id, cutoff: days.at(-1) };
     expect(site.state).toEqual(stateB);
     await page.reload();
-    await expect(page.locator('footer button')).toContainText(c.id.slice(0, 8));
+    await expect(page.locator('dialog small')).toHaveText('SHA-256: ' + c.id);
     await expect(page.getByTestId('change')).toHaveText('+2.04%');
     cached = undefined;
     await verify(page, b, '+4,17 %', '+4.17%');

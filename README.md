@@ -4,6 +4,10 @@ Compara el poder de compra de una divisa frente a otra y su evolución frente a 
 
 La **beta pública** es una edición fechada, sin actualización diaria. La fecha que aparece junto al título corresponde a la última sesión común del archivo, no al momento de la visita. En **Créditos y privacidad** se identifica al responsable, se distingue la fuente de los cálculos y se explica qué información recibe el alojamiento. Consulta el [alcance de la reutilización de datos](docs/05-data-sources.md#decisión-para-la-beta-pública-de-mundiflux).
 
+## Versiones
+
+El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzamiento tiene una etiqueta Git `v<versión>`. Para una nueva beta del mismo ciclo se incrementa el último número de `-beta.N`. La versión de la aplicación no sustituye a la del método MF-FX ni a la huella del ZIP. Para consultar el SHA-256 completo, abre el botón de versión o, sin JavaScript, despliega la metodología. Los enlaces compartidos siguen identificando los datos por su huella.
+
 ## Probar en local
 
 Con Node 24.16 o superior y pnpm 12.18, desde la raíz:

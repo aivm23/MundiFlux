@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import manifest from '../package.json' with { type: 'json' };
+
+const { version } = manifest;
 
 test('switching languages preserves the comparison, controls, theme and share link', async ({ page, context }) => {
   await page.goto('/es/fx/');
@@ -7,7 +10,15 @@ test('switching languages preserves the comparison, controls, theme and share li
   await page.getByRole('button', { name: 'Explorar', exact: true }).click();
   await page.getByRole('button', { name: 'Cruces', exact: true }).click();
   await page.getByRole('button', { name: 'Tabla', exact: true }).click();
+  const versionButton = page.locator('footer button');
+  await expect(versionButton).toHaveText(`MundiFlux v${version} · MF11`);
+  await versionButton.click();
+  await expect(page.locator('dialog small')).toHaveText('SHA-256: ' + new URLSearchParams(new URL(page.url()).hash.slice(1)).get('edition'));
+  await page.keyboard.press('Escape');
+  const signature = page.getByRole('link', { name: 'Diseñado por aivm23' }).locator('img');
+  await expect(signature).toHaveAttribute('src', '/aivm23-logo-fondo-claro.svg');
   await page.getByRole('button', { name: 'Cambiar tema' }).click();
+  await expect(signature).toHaveAttribute('src', '/aivm23-logo.svg');
   const spanish = page.url();
   await english.click();
   await expect(page).toHaveURL(spanish.replace('/es/', '/en/'));
@@ -105,9 +116,12 @@ for (const lang of ['es', 'en']) {
     await expect(page.locator('.asof')).toContainText(en ? 'Public beta' : 'Beta pública');
     await expect(page.locator('.asof time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
     await expect(page.locator('.asof time')).toHaveText(/\d{1,2} \S+ \d{4}/);
+    expect(version).toMatch(/^\d+\.\d+\.\d+(-[\w.-]+)?$/);
+    await expect(page.locator('footer a[download]')).toContainText(`MundiFlux v${version}`);
+    await expect(page.locator('.snapshot details small')).toHaveText(/^SHA-256: [a-f0-9]{64}$/);
     const credit = page.getByRole('link', { name: en ? 'Designed by aivm23' : 'Diseñado por aivm23' });
     await expect(credit).toHaveAttribute('href', 'https://aivm23.com/');
-    await expect(credit.locator('img')).toHaveAttribute('src', '/aivm23-logo.svg');
+    await expect(credit.locator('img')).toHaveAttribute('src', '/aivm23-logo-fondo-claro.svg');
     expect(await credit.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     const notice = page.locator('footer details');
     await notice.locator('summary').click();

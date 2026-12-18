@@ -1,5 +1,6 @@
 <script lang="ts">
   import '@fontsource-variable/manrope/index.css';
+  import { version } from '../../../../package.json';
   import './site.css';
   import { onMount } from 'svelte';
   import type { PageProps } from './$types';
@@ -132,6 +133,7 @@
           <details>
             <summary>{t.methodTitle}</summary>
             {#each t.methodText as paragraph}<p>{paragraph}</p>{/each}
+            <small>SHA-256: {data.id}</small>
           </details>
         </noscript>
         <table>
@@ -149,8 +151,8 @@
   <footer class="wrap">
     <span>{t.source}: <a href={source}>{t.bank} <Icon name="link" size={14} /></a></span>
     <span>{t.credit}</span>
-    <button onclick={() => method.showModal()}>MF11 · {t.edition} {data.id.slice(0, 8)} <Icon name="info" size={15} /></button>
-    <noscript><a href={original} download="eurofxref-hist.zip">MF11 · {t.edition} {data.id.slice(0, 8)} · {t.download}</a></noscript>
+    <button onclick={() => method.showModal()}>MundiFlux v{version} · MF11 <Icon name="info" size={15} /></button>
+    <noscript><a href={original} download="eurofxref-hist.zip">MundiFlux v{version} · {t.download}</a></noscript>
     <details>
       <summary>{t.about}</summary>
       <p>{t.publisher} <a href="https://github.com/aivm23">aivm23</a>. {t.fixed}</p>
@@ -160,7 +162,8 @@
       <p><a href="/avisos-terceros.txt">{t.licenses}</a></p>
     </details>
     <a class="designer" href="https://aivm23.com/">
-      {t.designedBy}<img src="/aivm23-logo.svg" alt="aivm23" width="110" height="22" />
+      {t.designedBy}
+      <img src={dark ? '/aivm23-logo.svg' : '/aivm23-logo-fondo-claro.svg'} alt="aivm23" width="110" height="22" />
     </a>
   </footer>
   <dialog bind:this={method} aria-labelledby="method-title">

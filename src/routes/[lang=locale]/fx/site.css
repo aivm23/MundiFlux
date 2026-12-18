@@ -128,11 +128,10 @@ th:first-child { text-align: left; }
 .ranks tbody tr:hover { background: var(--tint); }
 .mini { width: 20%; color: var(--series, var(--axis)); }
 .mini svg { width: 100%; display: block; }
-footer { border-top: 1px solid var(--hair); margin-top: 38px; padding-block: 21px 28px; font-size: .79rem; gap: 16px; flex-wrap: wrap; }
+footer { border-top: 1px solid var(--hair); margin-top: 38px; padding-block: 21px 28px; font-size: .79rem; gap: 10px 12px; flex-wrap: wrap; }
 footer a { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; font-weight: 700; }
-.designer { gap: 10px; }
-.designer img { box-sizing: content-box; background: #0c1928; padding: 8px 11px; border-radius: 8px; }
-.designer:hover img { outline: 2px solid var(--violet); }
+.designer { gap: 10px; min-height: 40px; }
+.designer:hover { text-decoration: underline; text-underline-offset: 3px; }
 footer summary { color: var(--ink); cursor: pointer; font-weight: 700; padding-block: 6px; }
 footer details[open] { flex-basis: 100%; }
 footer details p { max-width: 75ch; line-height: 1.65; margin: 9px 0; }
@@ -140,7 +139,7 @@ footer details a { display: inline; text-decoration: underline; text-underline-o
 dialog { max-width: min(520px, 93vw); background: var(--raised); color: var(--ink); border-radius: 16px; padding: 28px; border: 0; }
 dialog::backdrop { background: #0718308a; }
 dialog p { margin: 17px 0; line-height: 1.65; }
-dialog small { overflow-wrap: anywhere; color: var(--muted); }
+dialog small, .snapshot small { overflow-wrap: anywhere; color: var(--muted); }
 .snapshot, .notice { max-width: 680px; padding-block: 20px; }
 .snapshot p, .notice p { margin-bottom: 24px; }
 @media (max-width: 1190px) {
