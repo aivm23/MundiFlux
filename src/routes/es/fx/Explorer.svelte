@@ -39,10 +39,11 @@
 
   // Use one scale per sparkline to show direction, not relative magnitude.
   function spark(code: Currency) {
-    const samples = Array.from({ length: 64 }, (_, i) => series[Math.round((series.length - 1) * i / 63)][code]);
+    const length = Math.min(series.length, 64);
+    const samples = Array.from({ length }, (_, i) => series[Math.round((series.length - 1) * i / (length - 1))][code]);
     const min = Math.min(...samples);
     const range = Math.max(...samples) - min || 1;
-    return line<number>().x((_, i) => i).y(v => 20 - 18 * (v - min) / range)(samples);
+    return line<number>().x((_, i) => i * 63 / (length - 1)).y(v => 20 - 18 * (v - min) / range)(samples);
   }
   const sparks = $derived(Object.fromEntries(currencies.map(c => [c, spark(c)])));
 

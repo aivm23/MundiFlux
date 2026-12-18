@@ -87,6 +87,17 @@ test('choose a historical window, keep the cursor in it and return to it from a 
   await expect(page.getByTestId('change')).toHaveText(/\+32,26/);
 });
 
+test('a two-session interval draws one segment per miniature, not artificial intermediate steps', async ({ page }) => {
+  await page.goto('/es/fx/');
+  await page.getByRole('button', { name: 'Elegir fechas' }).click();
+  await page.getByLabel('Desde', { exact: true }).fill('2015-01-14');
+  await page.getByLabel('Hasta', { exact: true }).fill('2015-01-15');
+  await page.getByRole('button', { name: 'Aplicar fechas' }).click();
+  await expect(page.getByTestId('change')).toHaveText(/\+16,83/);
+  const path = page.getByRole('row', { name: /CHF/ }).locator('.mini path');
+  await expect(path).toHaveAttribute('d', /^M0,20L63,2$/);
+});
+
 test('narrow display keeps both series, theme and method reachable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/es/fx/');
