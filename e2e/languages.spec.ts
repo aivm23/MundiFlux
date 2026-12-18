@@ -32,6 +32,15 @@ test('switching languages preserves the comparison, controls, theme and share li
   await expect(page).toHaveURL(spanish);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   await expect(page.getByTestId('change')).toHaveText('+16,83 %');
+  await page.goBack();
+  await expect(page).toHaveURL(link);
+  await expect(page.getByRole('heading', { name: 'Currency strength' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(spanish);
+  await expect(page.getByRole('heading', { name: 'Fortaleza de las divisas' })).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(link);
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', '15 Jan 2015');
 });
 
 test('English on a phone uses the same dates, periods, methodology and rejection rules', async ({ page }) => {

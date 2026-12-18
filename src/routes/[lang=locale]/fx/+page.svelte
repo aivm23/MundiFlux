@@ -4,7 +4,7 @@
   import { onMount } from 'svelte';
   import type { PageProps } from './$types';
   import { source, readHistory, type Session } from '../../../lib/ecb.ts';
-  import { afterNavigate } from '$app/navigation';
+  import { afterNavigate, goto } from '$app/navigation';
   import { ui } from '../../../lib/i18n.ts';
   import { decode, encode, type Selection } from '../../../lib/view.ts';
   import original from '../../../lib/eurofxref-hist.zip?url';
@@ -31,8 +31,11 @@
     manualLink = '';
   }
 
-  function choose(next: Selection) {
-    location.hash = encode(next, days, data.id);
+  async function choose(next?: Selection) {
+    // Record hash changes in the router's history so Back also restores the language.
+    const url = new URL(location.href);
+    url.hash = next ? encode(next, days, data.id) : '';
+    if (url.href !== location.href) await goto(url, { shallow: true });
     restore();
   }
 

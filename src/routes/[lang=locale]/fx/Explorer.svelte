@@ -13,7 +13,7 @@
 
   let { sessions, days, selected, choose, explain }: {
     sessions: Session[]; days: string[]; selected: Selection;
-    choose: (s: Selection) => void; explain: () => void;
+    choose: (s?: Selection) => void; explain: () => void;
   } = $props();
 
   const { t, change, date, index, price, names } = $derived(ui());
@@ -149,7 +149,7 @@
       {/if}
     </p>
     <FrancEpisode {days} {base} {end} {at} {select}
-      reset={() => { table = false; location.hash = ''; }} />
+      reset={() => { table = false; choose(); }} />
   </section>
   <aside>
     <h2 class="sr">{selected.crosses ? t.crosses : t.ranking}</h2>
