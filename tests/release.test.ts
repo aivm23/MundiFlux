@@ -15,7 +15,7 @@ const cli = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', () => ({ execFileSync: cli }));
 
 const sha = 'a'.repeat(40);
-const tag = 'v0.1.0-beta.3';
+let tag: string;
 const url = 'https://1234abcd.mundiflux.pages.dev';
 const dates = ['2026-12-16', '2026-12-17'];
 const original = syntheticZip(dates);
@@ -72,6 +72,7 @@ function build(dir: string, bytes: Uint8Array) {
 }
 
 beforeEach(() => {
+  tag = 'v0.1.0-beta.3';
   root = mkdtempSync(join(tmpdir(), 'mundiflux-test-'));
   onRun = undefined;
   onLookup = undefined;
@@ -667,16 +668,81 @@ it.each([404, 503])('reports a historical Pages HTTP %s without losing a unique 
   }
 });
 
-it.each(['newest', 'restored'])('never substitutes a duplicate for an unavailable %s Pages deployment', async active => {
+async function repeatedSoftware() {
   await initial();
-  const backup = join(root, 'backup');
   const earlier = production;
-  // Duplicate left by an external operator, not created by the publisher.
-  past.unshift({ id: deployId++, payload, state, url: earlier });
+  past.unshift({ id: deployId++, payload: { ...payload }, state, url: earlier });
   lastSuccess = deployId;
   confirmed = production = 'https://duplicate.mundiflux.pages.dev';
   published.set(production, new Map(assets));
   expect(published.get(earlier)).toEqual(published.get(production));
+  return earlier;
+}
+
+it.each(['newest', 'restored'])('can release new software over proven legacy copies with the %s URL active', async active => {
+  const earlier = await repeatedSoftware();
+  if (active === 'restored') selectProduction(earlier);
+  const backup = join(root, 'backup');
+  const archive = join(backup, tag, 'MundiFlux-' + tag + '.zip');
+  const legacy = unzipSync(readFileSync(archive));
+  delete legacy['MF11.json'];
+  const saved = zipSync(legacy);
+  writeFileSync(archive, saved);
+  const checksum = hash('sha256', saved);
+  writeFileSync(archive + '.sha256', checksum + '  MundiFlux-' + tag + '.zip\n');
+  for (const data of [payload, past[0].payload]) {
+    delete data.edition;
+    data.archive_sha256 = checksum;
+  }
+  tag = 'v0.1.0-beta.4';
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: tag.slice(1) }));
+  prepare(root);
+  const count = deployId;
+  await release(root, backup);
+  expect(events.filter(event => !event.startsWith('/'))).toEqual(['create', 'in_progress', 'upload', 'success']);
+  expect(deployId).toBe(count + 1);
+  expect(payload).toMatchObject({ version: tag, edition: id });
+  expect(readFileSync(archive)).toEqual(Buffer.from(saved));
+  expect(assets.get('/es/fx/')).toEqual(new Uint8Array(readFileSync(join(root, 'build/es/fx/index.html'))));
+});
+
+it('keeps a repeated software release idempotent and permits the next distinct daily update', async () => {
+  const earlier = await repeatedSoftware();
+  selectProduction(earlier);
+  const backup = join(root, 'backup');
+  const count = deployId;
+  await release(root, backup);
+  expect(events.every(path => path.startsWith('/'))).toBe(true);
+  expect(production).toBe(earlier);
+  expect(deployId).toBe(count);
+  await daily(root, backup, friday);
+  expect(deployId).toBe(count + 1);
+  expect(events.filter(event => !event.startsWith('/'))).toEqual(['BCE', 'create', 'in_progress', 'upload', 'success']);
+  expect(payload.cutoff).toBe('2026-12-18');
+});
+
+it.each(['record', 'archive', 'English page', 'domain'])('names both URLs and stops when a matching %s disagrees', async fault => {
+  const earlier = await repeatedSoftware();
+  const before = production;
+  const backup = join(root, 'backup');
+  const copies = readdirSync(backup);
+  if (fault === 'record') past[0].payload.archive_sha256 = '0'.repeat(64);
+  if (fault === 'archive') writeFileSync(join(backup, tag, 'MundiFlux-' + tag + '.zip'), 'broken');
+  if (fault === 'English page') published.get(earlier)!.set('/en/fx/', 'other');
+  if (fault === 'domain') assets.set('/en/fx/', 'other');
+  const count = deployId;
+  await expect(daily(root, backup, friday)).rejects.toThrow(
+    'No se pudo confirmar la edición pública de Pages. Comprueba estas URL: ' + [earlier, before].sort().join(', '));
+  expect(events.every(path => path.startsWith('/'))).toBe(true);
+  expect(production).toBe(before);
+  expect(deployId).toBe(count);
+  expect(readdirSync(backup)).toEqual(copies);
+  expect(commands).toEqual([]);
+});
+
+it.each(['newest', 'restored'])('never substitutes a duplicate for an unavailable %s Pages deployment', async active => {
+  const earlier = await repeatedSoftware();
+  const backup = join(root, 'backup');
   if (active === 'restored') production = earlier;
   const before = production;
   const records = deployId;

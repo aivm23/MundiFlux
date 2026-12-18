@@ -92,7 +92,7 @@ function snapshot(root: string) {
       throw Error('La versión o la edición no coincide con el HTML.');
     }
   }
-  const sums = [...files].map(([name, bytes]) => `${hash('sha256', bytes)}  build/${name}\n`).join('');
+  const sums = inventory(files);
   return { tag, edition, files, sums, seal: hash('sha256', sums) };
 }
 
@@ -244,9 +244,49 @@ function checkedCommit(root: string, tag: string) {
 
 type Candidate = Pick<ReturnType<typeof snapshot>, 'tag' | 'edition' | 'files'>;
 
-async function liveProduction(cwd = tmpdir(), candidate?: Candidate) {
-  const history = JSON.parse(execFileSync('wrangler', ['pages', 'deployment', 'list', '--project-name', 'mundiflux',
-    '--environment', 'production', '--json'], { cwd, encoding: 'utf8', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
+function inventory(files: Map<string, Buffer>) {
+  return [...files].map(([name, bytes]) => `${hash('sha256', bytes)}  build/${name}\n`).join('');
+}
+
+// Older publishers could upload the same software more than once. Reconcile
+// the release, not the Pages pointer: every matching origin must prove it.
+async function equivalentSoftware(backup: string, matches: string[]) {
+  const pending = new Set(matches);
+  let first: Published | undefined;
+  for (const record of deployments()) {
+    if (!Number.isSafeInteger(record?.id)) break;
+    const status = deploymentStatus(record.id);
+    if (!pending.has(status?.log_url)) continue;
+    const data = record.payload;
+    if (status.state !== 'success' || data?.cutoff !== undefined || typeof data?.version !== 'string' ||
+        !tagPattern.test(data.version) || !/^[a-f0-9]{40}$/.test(record.sha) ||
+        !/^[a-f0-9]{64}$/.test(data.archive_sha256)) break;
+    first ??= { id: record.id, url: status.log_url, sha: record.sha, tag: data.version,
+      digest: data.archive_sha256, edition: data.edition };
+    if (record.sha !== first.sha || data.version !== first.tag || data.archive_sha256 !== first.digest ||
+        data.edition !== first.edition) break;
+    pending.delete(status.log_url);
+    if (!pending.size) break;
+  }
+  if (!first || pending.size) throw Error('Verifica las entregas en GitHub.');
+  const stored = softwareArchive(backup, first.tag);
+  if (hash('sha256', stored) !== first.digest) throw Error('No coincide el respaldo de producción.');
+  const entries = unzipSync(stored);
+  const files = new Map(Object.keys(entries).filter(path => path.startsWith('build/')).sort()
+    .map(path => [path.slice(6), Buffer.from(entries[path])]));
+  if (entries['BASE.sha256'] || !entries.SHA256SUMS || required.some(name => !files.get(name)?.length) ||
+      !files.get('es/fx/index.html')?.includes(`MundiFlux ${first.tag} · MF11`) ||
+      !Buffer.from(inventory(files)).equals(entries.SHA256SUMS)) throw Error('Inventario de software no válido.');
+  for (const origin of [...matches, site]) await checkSite(files, origin);
+  // Use the latest equivalent GitHub success as the stable release reference.
+  return first.url;
+}
+
+async function liveProduction(backup: string, cwd = tmpdir(), candidate?: Candidate) {
+  const list = (): { Deployment: string; Id: string }[] => JSON.parse(execFileSync('wrangler',
+    ['pages', 'deployment', 'list', '--project-name', 'mundiflux', '--environment', 'production', '--json'],
+    { cwd, encoding: 'utf8', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
+  const history = list();
   // A rollback need not reorder the production deployments.
   async function page(origin: string) {
     const response = await fetch(origin + '/es/fx/', {
@@ -256,7 +296,7 @@ async function liveProduction(cwd = tmpdir(), candidate?: Candidate) {
     return Buffer.from(await response.arrayBuffer());
   }
   const live = await page(site);
-  let match: string | undefined;
+  const matches = new Set<string>();
   let existing: { url: string; id: string } | undefined;
   const unavailable = new Set<string>();
   for (const { Deployment, Id } of history) {
@@ -274,19 +314,28 @@ async function liveProduction(cwd = tmpdir(), candidate?: Candidate) {
       if (existing && existing.url !== Deployment) throw Error('No se pudo confirmar la edición pública de Pages.');
       existing = { url: Deployment, id: Id };
     }
-    if (!live.equals(html)) continue;
-    if (match && match !== Deployment) throw Error('No se pudo confirmar la edición pública de Pages.');
-    match = Deployment;
+    if (live.equals(html)) matches.add(Deployment);
   }
-  if (!match) throw Error('La producción de Pages ha cambiado.');
+  if (!matches.size) throw Error('La producción de Pages ha cambiado.');
+  const origins = [...matches].sort();
+  let match = origins[0];
+  if (origins.length > 1) {
+    try {
+      match = await equivalentSoftware(backup, origins);
+      const urls = (rows: typeof history) => rows.map(row => row.Deployment).sort().join('\n');
+      if (urls(list()) !== urls(history)) throw Error('La producción de Pages ha cambiado.');
+    } catch (cause) {
+      throw Error('No se pudo confirmar la edición pública de Pages. Comprueba estas URL: ' + origins.join(', '), { cause });
+    }
+  }
   if (unavailable.size) confirmDistinctDeployments(live, match, unavailable, candidate);
   // Re-sample after the scan: a rollback can happen while historical URLs are pending.
   if (!live.equals(await page(site))) throw Error('La producción de Pages ha cambiado.');
-  return { url: match, existing };
+  return { url: match, existing, origins };
 }
 
-async function assertProduction(previous: string, cwd: string, candidate: Candidate) {
-  const { url, existing } = await liveProduction(cwd, candidate);
+async function assertProduction(backup: string, previous: string, cwd: string, candidate: Candidate) {
+  const { url, existing } = await liveProduction(backup, cwd, candidate);
   if (url !== previous) throw Error('La producción de Pages ha cambiado.');
   if (existing) throw Error('La entrega ya existe en Pages.');
 }
@@ -339,7 +388,7 @@ type Published = {
   id: number; url: string; sha: string; tag: string; digest: string; cutoff?: string; edition?: string;
 };
 
-async function latest() {
+async function latest(backup: string) {
   // GitHub can mark earlier successes inactive. A Pages rollback restores their URL.
   let live: string | undefined;
   let newer: Published | undefined;
@@ -348,7 +397,7 @@ async function latest() {
     const status = deploymentStatus(record.id);
     if (!status || status.state === 'failure' || status.state === 'error') continue;
     if (status.state !== 'success') break;
-    live ??= (await liveProduction()).url;
+    live ??= (await liveProduction(backup)).url;
     const data = record.payload;
     if (!/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(status.log_url) ||
         typeof data?.version !== 'string' || !tagPattern.test(data.version) || !/^[a-f0-9]{64}$/.test(data.archive_sha256) ||
@@ -423,12 +472,12 @@ async function reactivation(backup: string, active: Published, last: string, tar
   const { dailyFiles, id } = await restored(backup, target);
   if (!dailyFiles) throw Error('Verifica la producción anterior en GitHub.');
   await checkSite(dailyFiles, target.url);
-  const { url, existing } = await liveProduction(tmpdir(), { tag: target.tag, edition: id, files: dailyFiles });
+  const { url, existing, origins } = await liveProduction(backup, tmpdir(), { tag: target.tag, edition: id, files: dailyFiles });
   if (url !== active.url || existing?.url !== target.url ||
       !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(existing.id)) {
     throw Error('La producción de Pages ha cambiado.');
   }
-  throw Error(`Pages sirve ${url}. Para reactivar BCE ${target.cutoff} (${target.url}, ${existing.id}), ` +
+  throw Error(`Pages sirve ${origins.join(' o ')}. Para reactivar BCE ${target.cutoff} (${target.url}, ${existing.id}), ` +
     'comprueba que la activa no cambió y usa Workers & Pages → mundiflux → Deployments → All deployments → ⋯ → Rollback to this deployment. Después ejecuta pnpm run daily.');
 }
 
@@ -436,7 +485,7 @@ export async function daily(root: string, backup: string, now = new Date()) {
   await exclusive(backup, async () => {
     const tag = version(root);
     const sha = checkedCommit(root, tag);
-    const previous = await latest();
+    const previous = await latest(backup);
     if (previous.sha !== sha || previous.tag !== tag) throw Error('Verifica la producción anterior en GitHub.');
     const active = await restored(backup, previous);
     if (previous.newer) return reactivation(backup, previous, active.last.date, previous.newer);
@@ -453,7 +502,7 @@ export async function daily(root: string, backup: string, now = new Date()) {
         bundle.edition !== identity(active.base.id, candidate.bytes) || checkedCommit(root, tag) !== sha) {
       throw Error('La versión o el despliegue cambió durante las pruebas.');
     }
-    const current = await latest();
+    const current = await latest(backup);
     if (current.id !== previous.id || current.newer) {
       throw Error('La versión o el despliegue cambió durante las pruebas.');
     }
@@ -469,7 +518,7 @@ export async function release(root: string, backup: string) {
   }
   const sha = checkedCommit(root, bundle.tag);
   await exclusive(backup, async () => {
-    const previous = await latest();
+    const previous = await latest(backup);
     const active = await restored(backup, previous);
     if (active.id !== bundle.edition) throw Error('Usa el ZIP de la última edición publicada.');
     if (previous.tag === bundle.tag && previous.sha === sha && !previous.cutoff) {
@@ -500,7 +549,7 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, bytes);
     }
-    await assertProduction(previous, temp, bundle);
+    await assertProduction(backup, previous, temp, bundle);
     const { digest: archive, verify, revision } = backupSite(backup, bundle, source, cutoff);
     const { id, sha: recorded } = post('', { ref: sha, environment: 'production', auto_merge: false,
       production_environment: true, description: `MundiFlux ${label}`,
@@ -513,7 +562,7 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
       if (post(statuses, { state: 'in_progress' }).state !== 'in_progress') throw Error('GitHub no confirmó el inicio.');
       const before = cutoff ? revision() : undefined;
       if (cutoff) verify();
-      await assertProduction(previous, temp, bundle);
+      await assertProduction(backup, previous, temp, bundle);
       if (cutoff && revision() !== before) throw Error('No coincide la base del respaldo diario.');
       const output = join(temp, 'wrangler.ndjson');
       execFileSync('wrangler', ['pages', 'deploy', 'build', '--project-name', 'mundiflux', '--branch', 'main',
