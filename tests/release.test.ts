@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { hash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { unzipSync } from 'fflate';
@@ -18,6 +18,7 @@ let root: string;
 let remote: string;
 let releasedTag: string;
 const commands: string[] = [];
+let omitPolicy: boolean;
 let failed: string;
 const events: string[] = [];
 const assets = new Map<string, string>();
@@ -28,6 +29,7 @@ beforeEach(() => {
   releasedTag = sha;
   commands.length = 0;
   failed = '';
+  omitPolicy = false;
   events.length = 0;
   assets.clear();
   mkdirSync(join(root, '.svelte-kit'));
@@ -76,7 +78,7 @@ beforeEach(() => {
     const seen = assets.get(path);
     events.push(path);
     return new Response(seen ?? assets.get('/404.html'), {
-      status: failed === path ? 522 : seen ? 200 : 404, headers: { 'Content-Security-Policy': 'test' }
+      status: failed === path ? 522 : seen ? 200 : 404, headers: !seen && omitPolicy ? {} : { 'Content-Security-Policy': 'test' }
     });
   });
 });
@@ -118,6 +120,25 @@ it('does not replace an existing backup or contact the hosts', async () => {
   await expect(release(root, join(root, 'backup'))).rejects.toThrow(/sobrescribirá/);
   expect(readFileSync(zip, 'utf8')).toBe('protected');
   expect(events).toEqual([]);
+});
+
+it('rejects a linked version folder, even when it points to a valid copy', async () => {
+  prepare(root);
+  const dir = join(root, 'backup', tag);
+  await release(root, join(root, 'backup'));
+  events.length = 0;
+  renameSync(dir, join(root, 'outside'));
+  symlinkSync(join(root, 'outside'), dir, 'dir');
+  await expect(release(root, join(root, 'backup'))).rejects.toThrow(/enlace/);
+  expect(events).toEqual([]);
+});
+
+it('requires the same security headers on the real 404 response', async () => {
+  prepare(root);
+  omitPolicy = true;
+  await expect(release(root, join(root, 'backup'))).rejects.toThrow(/Content-Security-Policy/);
+  expect(events.at(-1)).toBe('failure');
+  expect(events).not.toContain('success');
 });
 
 it('stops before remote changes if main no longer matches', async () => {

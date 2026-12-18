@@ -24,7 +24,7 @@ El mantenedor prueba la entrega antes del commit y sube exactamente esos bytes d
 
 4. Ejecuta `pnpm run release` con GitHub CLI y Wrangler 4 en el `PATH`, autenticados previamente para el repositorio y el proyecto Pages `mundiflux`. Debe existir la carpeta local `~/Nextcloud/Proyectos/MundiFlux/Produccion/`. Ningún paso descarga ni actualiza datos.
 
-La publicación comprueba la entrega sellada, el commit, `main` y la etiqueta en GitHub. Guarda ZIP y huellas en una carpeta por versión y comprueba la restauración local, no la sincronización remota. Registra el commit en [GitHub Deployments](https://github.com/aivm23/MundiFlux/deployments), sube solo el sitio estático y exige coincidencia por HTTPS en [mundiflux.com](https://mundiflux.com/), incluidas las cabeceras HTML y dos respuestas 404.
+La publicación comprueba la entrega sellada, el commit, `main` y la etiqueta en GitHub. Guarda ZIP y huellas en una carpeta por versión y comprueba la restauración local, no la sincronización remota. Registra el commit en [GitHub Deployments](https://github.com/aivm23/MundiFlux/deployments), sube solo el sitio estático y exige coincidencia por HTTPS en [mundiflux.com](https://mundiflux.com/), incluidas las cabeceras HTML y dos respuestas 404. En estas últimas Pages usa `Cache-Control: no-store`. El respaldo no admite enlaces simbólicos.
 
 Si cambia la entrega, vuelve a probar antes de publicar. Nunca muevas una etiqueta publicada. Si Pages ya aceptó la carga pero falla la comprobación o el registro final, conserva el ID y la URL impresos: comprueba el sitio y corrige el estado de ese despliegue en GitHub, sin repetir la subida. Una comprobación fallida no revierte automáticamente la publicación.
 

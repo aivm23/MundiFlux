@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { hash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { unzipSync, zipSync } from 'fflate';
 
 const repo = 'aivm23/MundiFlux';
@@ -73,6 +73,10 @@ function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snap
   const archive = zipSync(entries, { mtime: new Date(2000, 0, 1) });
   const digest = hash('sha256', archive);
   const check = `${digest}  ${name}\n`;
+  if (realpathSync(backup) !== resolve(backup)) throw Error('El respaldo no admite enlaces simbólicos.');
+  for (const path of [dir, join(dir, name), join(dir, name + '.sha256')]) {
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw Error('El respaldo no admite enlaces simbólicos.');
+  }
   if (!existsSync(dir)) {
     mkdirSync(dir, { mode: 0o700 });
     writeFileSync(join(dir, name), archive, { flag: 'wx', mode: 0o600 });
@@ -99,10 +103,12 @@ async function checkSite(files: Map<string, Buffer>) {
       const response = await fetch(`${site}/${path}`, { redirect: 'manual' });
       if (response.status !== (missing ? 404 : 200)) throw Error(`HTTP ${response.status}: /${path}`);
       if (!bytes.equals(Buffer.from(await response.arrayBuffer()))) throw Error(`Contenido distinto: /${path}`);
-      if (!missing && name.endsWith('.html')) {
+      if (name.endsWith('.html')) {
         for (const rule of headers) {
           const [key, value] = rule.trim().split(': ');
-          if (response.headers.get(key) !== value) throw Error(`Cabecera distinta: ${key}`);
+          // Pages forces no-store on custom 404 responses, independently of _headers.
+          const expected = missing && key === 'Cache-Control' ? 'no-store' : value;
+          if (response.headers.get(key) !== expected) throw Error(`Cabecera distinta: ${key}`);
         }
       }
     }
