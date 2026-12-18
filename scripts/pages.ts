@@ -14,6 +14,17 @@ for (const name of files.filter(path => path.endsWith('index.html')).sort()) {
   scripts.add(`'sha256-${hash('sha256', blocks[0][1], 'base64')}'`);
 }
 
+// Verify the emitted template, even if a Kit upgrade stops invoking our preprocessor.
+let announcer = false;
+for (const name of files.filter(path => path.endsWith('.js'))) {
+  const client = await readFile(join('build', name), 'utf8');
+  const tag = client.match(/<div\b[^>]*\sid="svelte-announcer"[^>]*>/)?.[0];
+  if (!tag) continue;
+  announcer = tag.includes(' aria-live="assertive"') && tag.includes(' class="sr"') && !/\sstyle\s*=/.test(tag);
+  break;
+}
+if (!announcer) throw new Error('Revisar el anunciador de SvelteKit antes de publicar.');
+
 const policy = [
   "default-src 'none'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'", "form-action 'none'",
   `script-src 'self' ${[...scripts].join(' ')}`,

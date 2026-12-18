@@ -1,4 +1,8 @@
-import { readFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { test, expect } from '@playwright/test';
 
 test('the static root and local notices work without the Svelte runtime', async ({ browser, baseURL, request }) => {
@@ -19,11 +23,35 @@ test('the static root and local notices work without the Svelte runtime', async 
   await page.close();
 });
 
-test('the distribution carries its licence and a 404 instead of the SPA fallback', async () => {
+test('the distribution includes its licence and a bilingual 404 document', async () => {
   const missing = await readFile('build/404.html', 'utf8');
   expect(missing).toContain('404');
   for (const path of ['/es/fx/', '/en/fx/']) expect(missing).toContain('href="' + path + '"');
   expect(await readFile('build/licencia.txt')).toEqual(await readFile('LICENSE'));
+});
+
+test('Pages preparation rejects a build without the accessible Kit announcer', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'mundiflux-announcer-'));
+  try {
+    await cp('build', join(cwd, 'build'), { recursive: true });
+    await cp('LICENSE', join(cwd, 'LICENSE'));
+    const client = join(cwd, 'build/_app/immutable');
+    for (const name of await readdir(client, { recursive: true })) {
+      if (!name.endsWith('.js')) continue;
+      const file = join(client, name);
+      const content = await readFile(file, 'utf8');
+      if (content.includes('svelte-announcer')) {
+        await writeFile(file, content.replaceAll('svelte-announcer', 'missing-announcer'));
+      }
+    }
+    const headers = join(cwd, 'build/_headers');
+    await writeFile(headers, 'verified');
+    await expect(promisify(execFile)(process.execPath, [resolve('scripts/pages.ts')], { cwd }))
+      .rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Revisar el anunciador de SvelteKit') });
+    expect(await readFile(headers, 'utf8')).toBe('verified');
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
 });
 
 test('the static policy permits only the local app and the build’s own inline scripts', async ({ page }) => {
