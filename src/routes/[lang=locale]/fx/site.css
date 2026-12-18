@@ -49,7 +49,6 @@ h1 { font-size: clamp(2rem, 2.9vw, 2.7rem); font-weight: 750; letter-spacing: -.
 h2 { font-size: 1.4rem; font-weight: 780; letter-spacing: -.04em; }
 .asof, .date, .legend span { display: flex; align-items: center; gap: 9px; }
 .asof, .help, .legend button, footer { font-size: .84rem; font-weight: 600; color: var(--muted); }
-.asof strong { font-size: .92em; padding: 3px 8px; border-radius: 6px; color: var(--jade); background: var(--tint); }
 .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(348px, 32%); gap: clamp(25px, 3vw, 48px); }
 .studio { min-width: 0; }
 .pair, .pickers, .quote { gap: 16px; }

@@ -28,11 +28,11 @@ Ensayo de dos ediciones restauradas en HTTP local, con Chromium sin interceptar 
 
 Los cuerpos de los ZIP eran de 645 319 y 615 B. Las cifras de transferencia incluyen la estimación de cabeceras del navegador. Este ensayo local comprobó la reutilización del histórico, **no** la revalidación del mismo documento ni el rendimiento de Cloudflare.
 
+El publicador obtuvo un original diario de 395 B y un XML de contraste de 70 564 B. Solo el primero entró en las novedades. La recuperación local reconstruyó los 41 archivos usando una diferencia de 13 467 B sobre una copia de software de 833 580 B. El tamaño del primer diferencial no predice el del siguiente: el paquete de originales es acumulativo.
+
 **Medición en producción.** Con la versión `v0.1.0-beta.3`, Chromium abrió [la misma URL](https://mundiflux.com/es/fx/) antes y después de la primera actualización, sin interceptar peticiones. El perfil que había visitado la edición del 17/12/2026 recibió el documento del 18/12 con `no-cache, no-transform` (13 000 B) y las novedades (915 B), sin retransmitir el histórico. En total, 13 915 B frente a 924 418 B en un perfil nuevo ese mismo día. Es una observación puntual con la base aún en caché, no una garantía de ahorro en cualquier dispositivo.
 
 El ZIP original del día ocupó 395 B. El paquete público de novedades ocupó 615 B. El respaldo privado diferencial de 13 473 B permitió reconstruir los 41 archivos con el respaldo fijo de 833 582 B. Las copias privadas no forman parte de la descarga del navegador.
-
-El publicador obtuvo un original diario de 395 B y un XML de contraste de 70 564 B. Solo el primero entró en las novedades. La recuperación local reconstruyó los 41 archivos usando una diferencia de 13 467 B sobre una copia de software de 833 580 B. El tamaño del primer diferencial no predice el del siguiente: el paquete de originales es acumulativo.
 
 ## M · Sensibilidad al volumen
 

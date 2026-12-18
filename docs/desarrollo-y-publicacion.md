@@ -54,7 +54,7 @@ Este ensayo usa un único proceso, respuestas locales interceptadas y copias en 
 
 ## Versiones
 
-El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzamiento tiene una etiqueta Git `v<versión>`. Para una nueva beta del mismo ciclo se incrementa el último número de `-beta.N`. La versión de la aplicación no sustituye a la del método MF-FX ni a la huella de la edición. En la metodología (botón de versión o desplegable sin JavaScript) están las descargas y sus SHA-256. Sin novedades, la huella de edición sigue siendo la del histórico. Con novedades, se calcula el SHA-256 del texto UTF-8 formado por las dos huellas hexadecimales en minúsculas, primero la base y después el paquete, separadas por un salto de línea `LF` sin salto final. Los enlaces compartidos identifican esa edición, no solo la fecha.
+El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzamiento tiene una etiqueta Git `v<versión>`. Desde `v0.1.0` se utiliza `vMAYOR.MENOR.PARCHE` para el programa. Una nueva sesión del BCE no incrementa la versión. La versión de la aplicación no sustituye a la del método MF-FX ni a la huella de la edición. En la metodología (botón de versión o desplegable sin JavaScript) están las descargas y sus SHA-256. Sin novedades, la huella de edición sigue siendo la del histórico. Con novedades, se calcula el SHA-256 del texto UTF-8 formado por las dos huellas hexadecimales en minúsculas, primero la base y después el paquete, separadas por un salto de línea `LF` sin salto final. Los enlaces compartidos identifican esa edición, no solo la fecha.
 
 ## Publicar una versión
 
@@ -123,7 +123,15 @@ Si el mensaje solo dice «La entrega ya existe en Pages», no hay una reactivaci
    `release` y `daily` deben usar **la misma carpeta** existente, escribible y sin enlaces simbólicos. Si omites las variables se conservan los valores locales anteriores. Una ruta explícita vacía o relativa es un error; no se busca otra copia. Define también el `PATH` de las herramientas en el entorno del programador.
 5. Con el puerto 4173 libre, ejecuta `pnpm run daily` **solo en el destino**. Es una ejecución real: si faltan sesiones puede publicar. Comprueba el corte y el estado de GitHub y Pages. Activa el nuevo horario únicamente después de verificar el resultado. Para volver al origen, aplica el mismo procedimiento en sentido inverso con las copias vigentes.
 
-## Entrega estática de la beta
+### Programación de usuario en Linux
+
+Si utilizas el adaptador local, `mundiflux-daily.timer` activa `mundiflux-daily.service` con `OnCalendar=*-*-* 17:30:00 Europe/Berlin` y `Persistent=true`. El servicio de tipo `oneshot` ejecuta únicamente `pnpm run daily` en la copia de producción. Las unidades y los accesos se configuran en cada equipo; no se distribuyen con el sitio.
+
+- Consulta la próxima cita con `systemctl --user list-timers mundiflux-daily.timer` y la última ejecución con `journalctl --user -u mundiflux-daily.service`. Si el proceso falla, `OnFailure` solicita un aviso de escritorio. Un equipo apagado no puede avisar por sí mismo.
+- Antes de publicar **otra versión del programa**, detén el temporizador con `systemctl --user stop mundiflux-daily.timer` y espera a que termine el servicio. No adelantes `main` por separado: la actualización comprueba que el commit, la etiqueta y `main` coincidan.
+- Tras verificar la nueva entrega, cambia `WorkingDirectory` a su copia limpia. Recarga con `systemctl --user daemon-reload`, comprueba el servicio y activa el horario con `systemctl --user enable --now mundiflux-daily.timer`. Si trasladas el proceso, deshabilita antes el temporizador de origen con `systemctl --user disable --now mundiflux-daily.timer` y sigue el procedimiento de traslado.
+
+## Entrega estática
 
 `pnpm build` prerenderiza el sitio y ejecuta `scripts/pages.ts`. Incluye la licencia propia, los avisos de terceros, `404.html` para las rutas ausentes y las reglas de respuesta en `_headers`. La política de contenido permite recursos locales y autoriza mediante SHA-256 los bloques de arranque de esta compilación. Si cambia su estructura, revisa el HTML: no reutilices las cabeceras de otra compilación. `pnpm preview` no aplica las reglas de Cloudflare; las pruebas de Chromium ensayan la política en modo informe y en modo obligatorio.
 

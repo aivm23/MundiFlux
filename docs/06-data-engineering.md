@@ -122,18 +122,20 @@ Restauración: conservar también HTML, lector y dependencias compiladas, no sol
 
 ### Ciclo diario del BCE
 
-El temporizador de usuario de `systemd` iniciará la comprobación en el equipo del mantenedor a las **17:30 de Berlín**. Si el equipo está apagado, recuperará la ejecución pendiente al volver a iniciar sesión. Cloudflare Pages sirve el sitio estático; solo recibe una nueva edición cuando hay sesiones pendientes y los datos superan las comprobaciones.
+El [publicador](desarrollo-y-publicacion.md#trasladar-el-publicador-a-otra-máquina) ejecuta un ciclo con `pnpm run daily` y termina. El programador y el almacén de copias pueden cambiar de máquina. Cloudflare Pages sirve el sitio estático; solo recibe una nueva edición de datos cuando hay sesiones pendientes y los datos superan las comprobaciones.
+
+La instalación inicial utiliza un temporizador de usuario de `systemd` a las **17:30 de Berlín** y una carpeta privada de Nextcloud. Con `Persistent=true` y sin sesión permanente, una cita perdida mientras el equipo está apagado o la sesión cerrada se recupera al volver a activar el temporizador. Esto no reintenta un servicio que sí arrancó y falló.
 
 ```mermaid
 ---
-title: MundiFlux · ciclo diario previsto, aún sin activar
+title: MundiFlux · actualización diaria del BCE
 ---
 sequenceDiagram
-  actor p_timer as Tu equipo · systemd
-  participant p_app as MundiFlux local
+  actor p_timer as Programador
+  participant p_app as Publicador MundiFlux
   participant p_git as GitHub Deployments
   participant p_ecb as BCE
-  participant p_copy as Nextcloud local
+  participant p_copy as Almacén de respaldos
   participant p_pages as Cloudflare Pages
   p_timer->>p_app: 17:30 Berlín o al recuperar una ejecución omitida
   activate p_app

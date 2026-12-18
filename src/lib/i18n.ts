@@ -20,7 +20,6 @@ function language(lang: 'es' | 'en') {
     copied: text('Enlace copiado', 'Link copied'),
     confirmation: text('Enlace de la comparación copiado', 'Comparison link copied'),
     manual: text('Enlace para copiar', 'Link to copy'),
-    beta: text('Beta pública', 'Public beta'),
     asOf: text('Datos del BCE al', 'ECB data as of'),
     failed: text('No se pudo cargar o verificar el archivo del BCE.', 'The ECB archive could not be loaded or verified.'),
     invalid: text('El enlace no corresponde a esta edición, período o método.', 'The link does not match this edition, period or method.'),

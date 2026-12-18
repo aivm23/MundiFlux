@@ -1,6 +1,6 @@
 # 14 · Primer producto y criterios para avanzar
 
-**MVP: una persona puede responder «¿fue el CHF, el EUR o ambos?» y compartir una comparación reproducible.** La aplicación puede ser pequeña sin perder trazabilidad. La publicación inicial ya está operativa. Para cerrar la beta deben funcionar la publicación y la actualización diaria. Después comienza el versionado sin sufijo de beta. La validación del titular basta; las pruebas con otras personas son opcionales, no un requisito para ningún hito.
+**MVP: una persona puede responder «¿fue el CHF, el EUR o ambos?» y compartir una comparación reproducible.** La aplicación puede ser pequeña sin perder trazabilidad. La publicación y la actualización diaria se comprobaron antes de pasar a `v0.1.0`, la primera versión sin sufijo de beta. La validación del titular basta; las pruebas con otras personas son opcionales, no un requisito para ningún hito.
 
 ## Qué entra y qué no
 

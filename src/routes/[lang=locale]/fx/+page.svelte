@@ -149,7 +149,6 @@
     <div class="heading">
       <h1>{t.heading}</h1>
       <div class="asof">
-        <strong>{t.beta}</strong>
         <span>{t.asOf} <time datetime={data.end}>{date(data.end)}</time></span>
       </div>
     </div>
