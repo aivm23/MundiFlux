@@ -1,14 +1,18 @@
 import { archiveLimit, source } from '../src/lib/ecb.ts';
 import { installHistory } from './install.ts';
 
-export async function downloadHistory() {
-  const response = await fetch(source, { redirect: 'error', signal: AbortSignal.timeout(30000) });
+export function downloadHistory() {
+  return download(source, archiveLimit);
+}
+
+export async function download(url: string, limit: number) {
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000) });
   if (!response.ok || !response.body) throw new Error(`BCE: HTTP ${response.status}`);
   const chunks = [];
   let size = 0;
   for await (const chunk of response.body) {
     size += chunk.length;
-    if (size > archiveLimit) throw new Error('El ZIP supera el tamaño previsto.');
+    if (size > limit) throw new Error('El ZIP supera el tamaño previsto.');
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);

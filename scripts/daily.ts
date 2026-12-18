@@ -1,31 +1,38 @@
-import { units } from '../src/lib/fx.ts';
-import { downloadHistory } from './data.ts';
-import { checkContinuity, type Edition } from './install.ts';
-import { reconcile } from './pilot.ts';
+import { zipSync } from 'fflate';
+import { digest, source, type Session } from '../src/lib/ecb.ts';
+import { dueDates, observations, updateEntries } from '../src/lib/updates.ts';
+import { currencies, units } from '../src/lib/fx.ts';
+import { download } from './data.ts';
 
-// Only entries marked as TARGET closing days on the ECB calendar, not office holidays.
-const closed = new Set([
-  '2026-01-01', '2026-04-03', '2026-04-06', '2026-05-01', '2026-12-25', '2026-12-26',
-  '2027-01-01', '2027-03-26', '2027-03-29', '2027-05-01', '2027-12-25', '2027-12-26'
-]);
+const recent = () => download(new URL('eurofxref-hist-90d.xml', source).href, 131072);
+
+// The daily ZIP cannot attest to the previous close. Reconcile it before publishing.
+export async function confirmClose(previous: Session, current: Session) {
+  const [check] = observations(await recent(), previous, [current.date], true);
+  for (const code of currencies) {
+    if (units(check.quotes[code]) !== units(current.quotes[code])) {
+      throw Error(`Fuentes del BCE en desacuerdo: ${code}, ${current.date}.`);
+    }
+  }
+}
+
 const berlin = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
 
-export async function nextEdition(active: Edition, now: Date) {
+export async function nextEdition(last: Session, now: Date, earlier?: Uint8Array) {
   const [today, time] = berlin.format(now).split(' ');
-  const expected = active.sessions.map(s => s.date);
-  const date = new Date(expected.at(-1)!);
-  for (;;) {
-    date.setUTCDate(date.getUTCDate() + 1);
-    const day = date.toISOString().slice(0, 10);
-    if (day > today || (day === today && time < '17:30')) break;
-    const year = date.getUTCFullYear();
-    if (year < 2026 || year > 2027) throw Error(`Revisar el calendario TARGET para ${year}.`);
-    if (date.getUTCDay() % 6 !== 0 && !closed.has(day)) expected.push(day);
-  }
-  if (expected.length === active.sessions.length) return;
-  const candidate = await reconcile(undefined, expected, downloadHistory);
-  return checkContinuity(active, candidate, units);
+  const expected = dueDates(last.date, today);
+  if (time < '17:30' && expected.at(-1) === today) expected.pop();
+  const cutoff = expected.at(-1);
+  if (!cutoff) return;
+
+  const xml = expected.length > 1;
+  const original = xml ? await recent() : await download(new URL('eurofxref.zip', source).href, 8192);
+  const sessions = observations(original, last, expected, xml);
+  const name = `${cutoff}-${await digest(original)}.${xml ? 'xml' : 'zip'}`;
+  const entries = earlier ? updateEntries(earlier) : {};
+  const bytes = zipSync({ ...entries, [name]: original }, { mtime: new Date(2000, 0, 1) });
+  return { bytes, sessions };
 }

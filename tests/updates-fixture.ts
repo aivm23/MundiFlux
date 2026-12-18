@@ -3,15 +3,16 @@ import { currencies } from '../src/lib/fx.ts';
 
 const codes = currencies.filter(c => c !== 'EUR');
 
-export function dailyZip(date: string, chf = '1.0000') {
+export const quotes = (chf: string) => ['1.1', chf, '0.86', '160', '7', '1.45', '1.62', '1.75', '11', '12'];
+
+export function dailyZip(date: string, chf = '1.0000', rates = codes.map(c => c === 'CHF' ? chf : '1.2')) {
   const day = new Date(date).toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
-  const rates = codes.map(c => c === 'CHF' ? chf : '1.2');
   return zipSync({ 'eurofxref.csv': strToU8(`Date, ${codes.join(', ')}, \n${day}, ${rates.join(', ')}, \n`) });
 }
 
-export function recentXml(dates: readonly string[], lastCHF = '1.0000') {
+export function recentXml(dates: readonly string[], lastCHF = '1.0000', previousCHF = '1.0000') {
   const rows = dates.toReversed().map((date, i) => {
-    const values = ['1.1', i === 0 ? lastCHF : '1.0000', '0.86', '160', '7', '1.45', '1.62', '1.75', '11', '12'];
+    const values = quotes(i === 0 ? lastCHF : i === 1 ? previousCHF : '1.0000');
     return `<Cube time="${date}">` + codes.map((code, j) =>
       `<Cube currency="${code}" rate="${values[j]}"/>`).join('') + '</Cube>';
   });

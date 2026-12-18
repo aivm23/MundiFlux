@@ -38,7 +38,12 @@ if (files.includes('updates.zip')) {
   const digest = hash('sha256', await readFile('build/updates.zip'));
   const filename = `updates-${digest}.zip`;
   if (files.includes(filename) || !updates.has(filename)) throw new Error('Invalid updates download.');
-  await rename('build/updates.zip', join('build', filename));
+  // Kit's preview server reads its own copy, not the adapter's build directory.
+  for (const dir of ['build', '.svelte-kit/output/client']) {
+    const input = join(dir, 'updates.zip');
+    if (hash('sha256', await readFile(input)) !== digest) throw new Error('Preview updates differ from the published archive.');
+    await rename(input, join(dir, filename));
+  }
 }
 // The download is not a Kit route. Check its final static path after adaptation.
 for (const name of updates) {
