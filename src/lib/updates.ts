@@ -2,12 +2,7 @@ import { unzipSync } from 'fflate';
 import { archiveLimit, digest, type Session } from './ecb.ts';
 import { currencies, units } from './fx.ts';
 import { readDaily, readRecent } from './observations.ts';
-
-// Only entries marked as TARGET closing days on the ECB calendar, not office holidays.
-const closed = new Set([
-  '2026-01-01', '2026-04-03', '2026-04-06', '2026-05-01', '2026-12-25', '2026-12-26',
-  '2027-01-01', '2027-03-26', '2027-03-29', '2027-05-01', '2027-12-25', '2027-12-26'
-]);
+import { isTargetSession } from './target.ts';
 
 export function dueDates(after: string, through: string) {
   const days: string[] = [];
@@ -18,7 +13,7 @@ export function dueDates(after: string, through: string) {
     if (day > through) return days;
     const year = date.getUTCFullYear();
     if (year < 2026 || year > 2027) throw Error(`Revisar el calendario TARGET para ${year}.`);
-    if (date.getUTCDay() % 6 !== 0 && !closed.has(day)) days.push(day);
+    if (isTargetSession(date)) days.push(day);
   }
 }
 

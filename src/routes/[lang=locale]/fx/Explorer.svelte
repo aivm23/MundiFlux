@@ -149,7 +149,7 @@
         {:else}{t.breadth(from, rows.find(r => r.code === from)!.wins)}{/if}
       {/if}
     </p>
-    <Analysis {current} start={date(days[base])} cursor={date(days[at])} />
+    <Analysis {series} {days} {base} {at} committed={selected.at} />
     <FrancEpisode {days} {base} {end} {at} {select}
       reset={() => { table = false; choose(); }} />
   </section>

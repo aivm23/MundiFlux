@@ -24,5 +24,31 @@ test('MF11 dispersion follows the base and cursor, not the pair or the last plot
   const spread = page.getByRole('table', { name: 'Dispersion across 11 currencies' });
   if (!await spread.isVisible()) await english.click();
   await expect(spread.getByRole('cell')).toHaveText(['4.50%', '1.29%']);
+  const daily = page.getByRole('table', { name: 'Daily volatility against MF11' });
+  await expect(daily.getByRole('row').filter({ hasText: 'CHF' })).toContainText('8.62%');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('daily volatility uses the same dates, shows sample size and never treats one return as zero', async ({ page }) => {
+  await page.goto('/es/fx/');
+  await page.getByRole('button', { name: 'Explorar', exact: true }).click();
+  const panel = page.locator('main details');
+  await panel.locator('summary').click();
+  const ranking = panel.getByRole('table', { name: 'Volatilidad diaria frente a MF11' });
+  await expect(panel).toContainText('1 variación diaria');
+  await expect(panel).toContainText('al menos 3 sesiones');
+  await expect(ranking).toHaveCount(0);
+  await page.getByRole('slider').press('End');
+  await expect(panel).toContainText('2 variaciones diarias');
+  await expect(ranking.getByRole('rowheader')).toHaveText(['CHF', 'USD', 'JPY', 'CNY', 'SEK', 'EUR', 'NOK', 'GBP', 'NZD', 'CAD', 'AUD']);
+  await expect(ranking.getByRole('row').filter({ hasText: 'CHF' })).toContainText('8,62 %');
+  await page.getByRole('button', { name: 'Elegir fechas' }).click();
+  await page.getByLabel('Desde', { exact: true }).fill('2026-04-01');
+  await page.getByLabel('Hasta', { exact: true }).fill('2026-04-08');
+  await page.getByRole('button', { name: 'Aplicar fechas' }).click();
+  await expect(panel).toContainText('1 abr 2026 – 8 abr 2026');
+  await expect(panel.getByRole('table', { name: 'Dispersión de las 11 divisas' }).getByRole('cell')).toHaveText(['0,57 %', '0,86 %']);
+  await expect(panel).toContainText('3 variaciones diarias');
+  await expect(ranking.getByRole('rowheader').first()).toHaveText('SEK');
+  await expect(ranking.getByRole('row').filter({ hasText: 'SEK' })).toContainText('1,28 %');
 });

@@ -86,6 +86,13 @@ Para el retorno logarítmico diario de fuerza $z_{i,d}=\ln(I_i(d)/I_i(d-1))$, co
 
 **Dispersión de MF11 en el explorador.** Para cada una de las once divisas se usa $g_i=\ln(I_i/100)$ sin redondear entre la base y el cursor. Se muestra $100D$ en porcentaje logarítmico, no la diferencia entre la primera y la última moneda ni la volatilidad del trayecto. El rango intercuartílico es $100(Q_{0,75}-Q_{0,25})$ en la misma unidad. Para cada cuantil se interpola en la posición $(n-1)p$ de los cambios ordenados desde cero. Con once divisas se promedian el tercer y cuarto valor para el cuartil inferior y el octavo y noveno para el superior. En la base, ambas medidas valen cero. Cambiar de par no altera esta muestra.
 
+**Volatilidad diaria de MF11.** Desde la base hasta el cursor se toman los $k$ cambios logarítmicos diarios comunes de cada índice, sin redondearlos. Se ordenan las divisas de mayor a menor por $s_i$ y se muestra $100s_i$ como porcentaje diario **sin anualizar**. No es la volatilidad de un par ni una predicción.
+
+- **Muestra:** hacen falta tres sesiones consecutivas para tener dos variaciones. Si se interrumpe la serie, se conserva la dispersión entre extremos, pero no se clasifica por volatilidad ni se acorta la muestra.
+- **Empates:** para evitar que el ruido numérico produzca barras o diferencias de puesto falsas, se agrupan las desviaciones de menor a mayor, empezando por cero. Se abre un grupo cuando la diferencia respecto a su primer valor supera $8\varepsilon\max(1,s_i)$, donde $\varepsilon$ es `Number.EPSILON`. No se empata por las cifras redondeadas que se ven en pantalla.
+
+Para la serie común desde 2005 se aplica el [calendario TARGET](https://www.ecb.europa.eu/press/pr/date/2000/html/pr001214_4.en.html): de lunes a viernes salvo 1 de enero, Viernes Santo, Lunes de Pascua, 1 de mayo, 25 y 26 de diciembre. El 14 y 15 de enero de 2015 solo dan una variación; al incluir el día 16, el CHF presenta una volatilidad diaria del 8,62 % con apenas dos observaciones. Interpretar las ventanas cortas con cautela.
+
 **Dependencia inducida:** $\sum w_i z_i=0$ implica covarianza singular. Incluso si los retornos latentes fueran independientes e idénticos, al restarles la media equiponderada su correlación teórica sería $-1/(n-1)$. Compartir USD como referencia puede introducir, al contrario, correlación positiva. Mostrar siempre referencia; complementar con volatilidad del cruce $z_i-z_j$. No dibujar flechas causales ni inferir diversificación de una semana.
 
 ## 7. Cambios de cesta y sesgo temporal
