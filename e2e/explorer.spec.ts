@@ -54,6 +54,39 @@ test('a copied link restores the exact selection and rejects a different edition
   await expect(other.getByTestId('rate')).toBeVisible();
 });
 
+test('choose a historical window, keep the cursor in it and return to it from a preset', async ({ page }) => {
+  await page.goto('/es/fx/');
+  const edit = page.getByRole('button', { name: 'Elegir fechas' });
+  await expect(edit).toBeVisible();
+  await edit.click();
+  const start = page.getByLabel('Desde', { exact: true });
+  const end = page.getByLabel('Hasta', { exact: true });
+  const apply = page.getByRole('button', { name: 'Aplicar fechas' });
+  await start.fill('2016-12-17');
+  await end.fill('2016-12-18');
+  await expect(apply).toBeDisabled();
+  await expect(page.getByRole('dialog')).toContainText('dos sesiones distintas');
+  await expect(page).not.toHaveURL(/#/);
+  await start.fill('2014-01-02');
+  await end.fill('2024-01-02');
+  await apply.click();
+  const cursor = page.getByRole('slider');
+  await expect(cursor).toHaveAttribute('aria-valuetext', '2 ene 2024');
+  await expect(page.getByTestId('change')).toHaveText(/\+32,26/);
+  await expect(page.getByRole('button', { name: 'Sesión siguiente' })).toBeDisabled();
+  await cursor.press('ArrowLeft');
+  const at = await cursor.inputValue();
+  await expect(page).toHaveURL(/to=2024-01-02&at=2023-12-29/);
+  await page.reload();
+  await expect(cursor).toHaveValue(at);
+  await page.getByRole('button', { name: '1A', exact: true }).click();
+  await expect(page.getByRole('button', { name: '1A', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.goBack();
+  await expect(cursor).toHaveValue(at);
+  await cursor.press('End');
+  await expect(page.getByTestId('change')).toHaveText(/\+32,26/);
+});
+
 test('narrow display keeps both series, theme and method reachable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/es/fx/');

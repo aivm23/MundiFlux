@@ -1,11 +1,32 @@
 import { test, expect } from 'vitest';
-import { decode, encode, startOf } from '../src/lib/view.ts';
+import { decode, encode, resolveRange, startOf } from '../src/lib/view.ts';
 
 const days = ['2016-12-15', '2016-12-16', '2016-12-19', '2026-12-17'];
 
 test('the base is the previous common session, not an invented Saturday', () => {
   expect(startOf(days, '10A')).toBe(1);
   expect(startOf(days, 'Máx.')).toBe(0);
+});
+
+test('the two requested dates resolve to distinct common sessions inside the edition', () => {
+  expect(resolveRange(days, '2016-12-17', '2016-12-20')).toEqual({ base: 1, end: 2 });
+  expect(resolveRange(days, days[0], days[3])).toEqual({ base: 0, end: 3 });
+  expect(resolveRange(days, '2016-12-17', '2016-12-18')).toBeNull();
+  expect(resolveRange(days, days[2], days[1])).toBeNull();
+  expect(resolveRange(days, '2016-12-14', days[3])).toBeNull();
+  expect(resolveRange(days, days[1], '2026-12-18')).toBeNull();
+});
+
+test('a historical end is distinct from the cursor; old links still cover the whole edition', () => {
+  const old = '#v=1&set=MF11&method=1.0&view=strength&pair=CHF-EUR&base=2016-12-15&from=2016-12-15&to=2026-12-17&at=2016-12-16&edition=demo';
+  const range = { from: 'CHF', to: 'EUR', base: 0, at: 1 } as const;
+  expect(encode(range, days, 'demo')).toBe(old);
+  expect(decode(old, days, 'demo')).toEqual(range);
+  const historical = old.replace('to=2026-12-17', 'to=2016-12-19');
+  expect(encode({ ...range, end: 2 }, days, 'demo')).toBe(historical);
+  expect(decode(historical, days, 'demo')).toEqual({ ...range, end: 2 });
+  expect(decode(historical.replace('at=2016-12-16', 'at=2026-12-17'), days, 'demo')).toBeNull();
+  expect(decode(historical.replace('to=2016-12-19', 'to=2016-12-18'), days, 'demo')).toBeNull();
 });
 
 test('links round trip in the requested edition or fail without silently substituting another view', () => {

@@ -1,6 +1,6 @@
 import { currencies, type Currency } from './fx.ts';
 
-export type Selection = { from: Currency; to: Currency; base: number; at: number };
+export type Selection = { from: Currency; to: Currency; base: number; end?: number; at: number };
 export const periods = ['1M', '6M', '1A', '5A', '10A', 'Máx.'] as const;
 export type Period = typeof periods[number];
 
@@ -15,10 +15,17 @@ export function startOf(days: string[], period: Period) {
   return Math.max(0, days.findLastIndex(d => d <= cutoff));
 }
 
+export function resolveRange(days: string[], start: string, finish: string) {
+  if (!start || !finish || start < days[0] || finish > days.at(-1)! || start >= finish) return null;
+  const base = days.findLastIndex(day => day <= start);
+  const end = days.findLastIndex(day => day <= finish);
+  return base < end ? { base, end } : null;
+}
+
 export function encode(selection: Selection, days: string[], edition: string) {
   const { from, to, base, at } = selection;
   return '#' + new URLSearchParams({ v: '1', set: 'MF11', method: '1.0', view: 'strength',
-    pair: `${from}-${to}`, base: days[base], from: days[base], to: days.at(-1)!, at: days[at], edition });
+    pair: `${from}-${to}`, base: days[base], from: days[base], to: days[selection.end ?? days.length - 1], at: days[at], edition });
 }
 
 function currency(value: string): value is Currency {
@@ -31,8 +38,10 @@ export function decode(hash: string, days: string[], edition: string): Selection
   const [from, to] = (params.get('pair') ?? '').split('-');
   const base = days.indexOf(params.get('base') ?? '');
   const at = days.indexOf(params.get('at') ?? '');
-  if (!currency(from) || !currency(to) || from === to || base < 0 || base >= days.length - 1 || at < base) return null;
-  const result = { from, to, base, at };
+  const end = days.indexOf(params.get('to') ?? '');
+  if (!currency(from) || !currency(to) || from === to || base < 0 || end <= base || at < base || at > end) return null;
+  const result: Selection = { from, to, base, at };
+  if (end !== days.length - 1) result.end = end;
   const expected = new URLSearchParams(encode(result, days, edition).slice(1));
   params.sort();
   expected.sort();

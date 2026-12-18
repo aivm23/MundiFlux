@@ -24,7 +24,7 @@
   const ticks = $derived(y.ticks(6));
   const labels = $derived.by(() => {
     const maxTicks = Math.min(Math.max(3, Math.floor(width / 102)), series.length);
-    const years = Number(days.at(-1)!.slice(0, 4)) - Number(days[base].slice(0, 4));
+    const years = Number(days[base + series.length - 1].slice(0, 4)) - Number(days[base].slice(0, 4));
     const count = years >= 5 && years <= 10 && maxTicks > 5 ? 6 : maxTicks;
     const opts: Intl.DateTimeFormatOptions = series.length > 700 ? { year: 'numeric' }
       : series.length > 60 ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' };

@@ -7,6 +7,7 @@
   import Flag from '../../../lib/Flag.svelte';
   import Icon from '../../../lib/Icon.svelte';
   import Plot from './Plot.svelte';
+  import DateRange from './DateRange.svelte';
 
   let { sessions, days, selected, choose, explain }: {
     sessions: Session[]; days: string[]; selected: Selection;
@@ -17,13 +18,15 @@
   const from = $derived(selected.from);
   const to = $derived(selected.to);
   const base = $derived(selected.base);
+  const last = $derived(days.length - 1);
+  const end = $derived(selected.end ?? last);
   const first = $derived(sessions[base].quotes);
-  const series = $derived(sessions.slice(base).map(s => levels(first, s.quotes)));
+  const series = $derived(sessions.slice(base, end + 1).map(s => levels(first, s.quotes)));
   const windows = $derived(periods.map(label => ({ label, base: startOf(days, label) })));
   let preview = $state<number | null>(null);
   let table = $state(false);
   let highlight = $state<Currency>();
-  const at = $derived(preview ?? selected.at);
+  const at = $derived(preview !== null && preview >= base && preview <= end ? preview : selected.at);
   const current = $derived(series[at - base]);
   const factor = $derived(current[from] / current[to]);
   const rate = $derived(exchange(sessions[at].quotes, from, to));
@@ -64,6 +67,8 @@
   </div>
 {/snippet}
 
+<svelte:window onhashchange={() => preview = null} />
+
 <div class="board">
   <section class="studio" aria-label="Comparador de divisas">
     <div class="pair">
@@ -77,12 +82,15 @@
         <b class="change" data-testid="change" class:loss={factor < 1}>{change(factor)}</b>
       </div>
     </div>
-    <div class="tools between">
+    <div class="tools">
       <div class="periods" role="group" aria-label="Intervalo desde la base">
         {#each windows as period}
-          <button aria-pressed={base === period.base} onclick={() => select({ base: period.base, at: sessions.length - 1 })}>{period.label}</button>
+          <button aria-pressed={base === period.base && end === last}
+            onclick={() => select({ base: period.base, end: last, at: last })}>{period.label}</button>
         {/each}
       </div>
+      <DateRange {days} {base} {end} custom={end !== last || !windows.some(w => w.base === base)}
+        apply={range => select({ ...range, at: range.end })} />
       <div class="modes" role="group" aria-label="Visualización">
         <button aria-label="Gráfico" title="Gráfico" aria-pressed={!table} onclick={() => table = false}><Icon name="chart" /></button>
         <button aria-label="Tabla" title="Tabla" aria-pressed={table} onclick={() => table = true}><Icon name="table" /></button>
@@ -117,26 +125,26 @@
     <div class="ruler">
       <div class="date"><Icon name="calendar" size={16}/>{date(days[base])}</div>
       <div class="slider">
-        <input type="range" min={base} max={days.length - 1} value={at} aria-label="Sesión"
+        <input type="range" min={base} max={end} value={at} aria-label="Sesión"
           aria-valuetext={date(days[at])} oninput={e => preview = +e.currentTarget.value}
           onchange={e => select({ at: +e.currentTarget.value })} />
       </div>
       <div class="steppers">
         <button aria-label="Sesión anterior" disabled={at === base} onclick={() => select({ at: at - 1 })}><Icon name="previous" size={16}/></button>
         <strong>{date(days[at])}</strong>
-        <button aria-label="Sesión siguiente" disabled={at === days.length - 1} onclick={() => select({ at: at + 1 })}><Icon name="next" size={16}/></button>
+        <button aria-label="Sesión siguiente" disabled={at === end} onclick={() => select({ at: at + 1 })}><Icon name="next" size={16}/></button>
       </div>
     </div>
     <p class="reading" aria-live={preview === null ? 'polite' : 'off'}>
       {#if at === base}
         Todas las divisas parten de 100. Avanza una sesión para comparar.
       {:else}
-        {@const end = current}
-        <strong>{from}</strong> {end[from] > end[to] ? 'gana' : end[from] < end[to] ? 'pierde' : 'no cambia'}
-        {#if end[from] !== end[to]}un {index(Math.abs(factor - 1) * 100)} %{/if}
+        {@const point = current}
+        <strong>{from}</strong> {point[from] > point[to] ? 'gana' : point[from] < point[to] ? 'pierde' : 'no cambia'}
+        {#if point[from] !== point[to]}un {index(Math.abs(factor - 1) * 100)} %{/if}
         frente al <strong>{to}</strong>.
-        {#if end[from] > 100 && end[to] > 100}Ambas divisas suben frente a la cesta.
-        {:else if end[from] < 100 && end[to] < 100}Ambas divisas bajan frente a la cesta.
+        {#if point[from] > 100 && point[to] > 100}Ambas divisas suben frente a la cesta.
+        {:else if point[from] < 100 && point[to] < 100}Ambas divisas bajan frente a la cesta.
         {:else}El {from} supera a {rows.find(r => r.code === from)!.wins} de las otras 10 divisas.{/if}
       {/if}
     </p>

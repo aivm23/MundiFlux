@@ -32,8 +32,8 @@ nav { gap: 32px; align-self: stretch; margin-left: clamp(48px, 6vw, 96px); font-
 nav a { display: grid; place-items: center; text-decoration: none; font-weight: 800; color: var(--violet); height: 100%; box-shadow: inset 0 -3px; }
 nav button { color: var(--muted); }
 .actions { margin-left: auto; gap: 18px; }
-.theme, dialog button { width: 40px; height: 40px; border-radius: 50%; }
-.theme:hover, .swap:hover, dialog button:hover { background: var(--tint); }
+.theme, dialog .between button { width: 40px; height: 40px; border-radius: 50%; }
+.theme:hover, .swap:hover, dialog .between button:hover { background: var(--tint); }
 .solid { min-height: 41px; padding: 0 18px; border-radius: 9px; background: var(--ink); color: var(--surface); font-size: .88rem; }
 .solid:hover:not(:disabled) { background: var(--violet); color: var(--surface); }
 .heading, .between, footer { justify-content: space-between; }
@@ -57,12 +57,12 @@ h2 { font-size: 1.4rem; font-weight: 780; letter-spacing: -.04em; }
 .change { background: color-mix(in srgb, currentColor 9%, transparent); border-radius: 6px; font-size: .98rem; font-weight: 800; padding: 4px 9px; }
 .change, .gain { color: var(--rise); }
 .loss { color: var(--fall); }
-.tools { margin: 27px 0 24px; padding-bottom: 16px; border-bottom: 1px solid var(--hair); }
+.tools { gap: 8px; flex-wrap: wrap; margin: 27px 0 24px; padding-bottom: 16px; border-bottom: 1px solid var(--hair); }
 .periods, .modes { display: flex; gap: 4px; }
 .periods button, .modes button { min-width: 45px; height: 35px; border-radius: 7px; color: var(--muted); font-size: .86rem; }
 .periods button:hover, .modes button:hover { background: var(--tint); }
 .periods button[aria-pressed=true] { color: var(--surface); background: var(--ink); }
-.modes { padding: 3px; border-radius: 9px; background: var(--tint); gap: 0; }
+.modes { margin-left: auto; padding: 3px; border-radius: 9px; background: var(--tint); gap: 0; }
 .modes button { min-width: 37px; height: 29px; }
 .modes button[aria-pressed=true] { background: var(--raised); color: var(--violet); box-shadow: 0 1px 3px #172b411c; }
 .legend { gap: 28px; font-size: .94rem; font-weight: 700; }
@@ -167,7 +167,8 @@ dialog small { overflow-wrap: anywhere; color: var(--muted); }
   .legend { gap: 12px; }
   .stroke { width: 14px; }
   .stroke:before { left: 4px; }
-  .periods button { min-width: 31px; padding-inline: 4px; }
+  .tools { column-gap: 3px; }
+  .periods button { min-width: 29px; padding-inline: 3px; }
   .modes button { min-width: 32px; }
   .mini { display: none; }
   .ranks button { gap: 5px; }

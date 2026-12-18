@@ -22,6 +22,8 @@ Abre `/es/fx/` en la dirección que indique Vite. Si usas mise y tu versión act
 
 Elige un par en los selectores o pulsa una fila de la clasificación para cambiar la primera moneda. Los intervalos (1M a Máx.) fijan una nueva base 100. Mueve el puntero sobre el gráfico para inspeccionar; pulsa para fijar una sesión o utiliza el deslizador con las flechas, Inicio y Fin. La tabla muestra hasta doce sesiones anteriores, incluida la seleccionada. Las miniaturas de la clasificación representan el período completo con escala propia.
 
+**Elegir fechas** permite comparar dos sesiones históricas. Introduce las fechas de inicio y fin y revisa las sesiones efectivas antes de aplicar: si falta una referencia, se usa la última sesión común anterior dentro de la edición. Los límites deben corresponder a dos sesiones distintas. Mover el cursor no altera la fecha final. Para volver al histórico más reciente, elige un intervalo predefinido.
+
 **Compartir** copia un enlace fijado a la edición, el par y las fechas. Funciona entre navegadores con acceso al mismo sitio, no expone el servidor local a Internet. Si la edición no coincide, elegir los datos actuales es una acción explícita. El navegador verifica la huella del ZIP incluida en la compilación antes de leerlo. Por conservar el formato original del BCE, este corte requiere unos 645 kB de datos, por encima del objetivo inicial de 200 kB.
 
 Con el sitio compilado y Chromium instalado en `/usr/bin/chromium`, ejecuta `pnpm exec playwright test --project=chromium`. Las pruebas sirven temporalmente la compilación en el puerto 4173.
