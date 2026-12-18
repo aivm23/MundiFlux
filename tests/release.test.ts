@@ -311,6 +311,19 @@ it.each(['release', 'daily'])('waits for the new CSP after %s without uploading 
   expect(events.at(-1)).toBe('success');
 });
 
+it('preserves the CSP error when checking an already active release', async () => {
+  prepare(root);
+  const backup = join(root, 'backup');
+  await release(root, backup);
+  events.length = 0;
+  omitPolicy = true;
+  await expect(release(root, backup)).rejects.toMatchObject({
+    message: 'Cabecera distinta: Content-Security-Policy'
+  });
+  expect(delay).not.toHaveBeenCalled();
+  expect(events).toEqual(['/pagina-inexistente']);
+});
+
 it('requires the same security headers on the real 404 response', async () => {
   prepare(root);
   omitPolicy = true;

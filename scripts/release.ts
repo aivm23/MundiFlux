@@ -211,7 +211,7 @@ function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snap
 
 class PolicyMismatch extends Error {}
 
-async function checkSite(files: Map<string, Buffer>, origin = site) {
+async function checkSite(files: Map<string, Buffer>, origin = site, afterUpload = false) {
   const headers = files.get('_headers')!.toString().trim().split('\n').slice(1);
   for (const [name, bytes] of files) {
     if (name === '_headers') continue;
@@ -227,7 +227,9 @@ async function checkSite(files: Map<string, Buffer>, origin = site) {
           // Pages forces no-store on custom 404 responses, independently of _headers.
           const expected = missing && key === 'Cache-Control' ? 'no-store' : value;
           if (response.headers.get(key) !== expected) {
-            if (key === 'Content-Security-Policy') throw new PolicyMismatch(`Cabecera distinta: ${key} en /${path}`);
+            if (afterUpload && key === 'Content-Security-Policy') {
+              throw new PolicyMismatch(`Cabecera distinta: ${key} en /${path}`);
+            }
             throw Error(`Cabecera distinta: ${key}`);
           }
         }
@@ -593,7 +595,7 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
       // Pages can acknowledge the upload before the domain serves the new CSP.
       for (let attempt = 1; ; attempt++) {
         try {
-          await checkSite(files);
+          await checkSite(files, site, true);
           break;
         } catch (error) {
           if (!(error instanceof PolicyMismatch) || attempt >= 4) throw error;
