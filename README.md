@@ -88,7 +88,7 @@ Este ensayo usa un único proceso, respuestas locales interceptadas y copias en 
 
 1. **Comparación local.** Abrir CHF/EUR, recorrer la serie y cotejar el resultado con la tabla.
 2. **Exploración.** Analizar la matriz de cruces, comparar intervalos personalizados y cambiar de idioma sin perder la selección.
-3. **Piloto.** Comprobar la actualización, la recuperación y la lectura en dispositivos reales antes de publicar.
+3. **Cierre de la beta.** Comprobar que la publicación y la actualización diaria funcionan antes de pasar al versionado estándar. Las pruebas con otras personas son opcionales.
 
 [Investigación y decisiones](docs/00-executive-summary.md) · [Cómo se calcula MF11](docs/07-financial-methodology.md) · [Alcance completo](docs/14-mvp-and-roadmap.md)
 

@@ -26,13 +26,13 @@ El inventario `SHA256SUMS` incluye el sitio completo, esta guía y la licencia d
 - Bibliotecas incorporadas: `build/avisos-terceros.txt`. Manrope: `build/manrope-OFL.txt`.
 - Estadísticas: [Banco Central Europeo](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). ZIP original intacto. Cruces, variaciones e índices: cálculos de MundiFlux. No son estadísticas oficiales del BCE ni evidencia de transferencias de capital.
 
-## Criterio para una publicación futura
+## Criterios del paquete privado y alcance de la beta pública
 
-La decisión local no sustituye las siguientes comprobaciones:
+La decisión de no publicar **este paquete privado** se mantiene. La [beta pública](14-mvp-and-roadmap.md) es otra entrega. Su cierre depende de que funcionen la publicación y la actualización diaria. Estas comprobaciones orientan la operación:
 
 - **Derechos e identidad.** Confirmar permisos por uso, incluidos archivo, visualización, descarga y derivados, y autorizar la identidad que se publicará.
 - **Alojamiento y seguridad.** Aceptar condiciones, coste, registros, retención, cabeceras y política de contenido en el destino elegido. Un servidor local no reproduce una CDN.
 - **Operación.** Aprobar un respaldo independiente y duradero. Contrastar el calendario y la hora de control con sesiones reales. Comprobar cinco actualizaciones reales consecutivas, detección de una omisión y restauración en el destino. El piloto solo ensaya estos casos con datos sintéticos en local.
-- **Acceso y rendimiento.** Comprobar lectores de pantalla, dispositivos reales y tiempos de carga. Al menos cuatro de cinco personas deben identificar el signo del cambio, la fecha base y la amplitud sin ayuda. Revisar el texto si alguien deduce un flujo de capital demostrado. El ZIP del BCE ocupa 645 319 bytes y supera el objetivo de 200 kB. No sustituirlo por un extracto sin comprobar sus permisos.
+- **Acceso y rendimiento.** Comprobar lectores de pantalla, dispositivos reales y tiempos de carga. Verificar el signo del cambio, la fecha base y la amplitud. La participación de terceros es opcional. Evitar sugerir que un precio demuestra un flujo de capital. El ZIP del BCE ocupa 645 319 bytes y supera el objetivo de 200 kB. No sustituirlo por un extracto sin comprobar sus permisos.
 
-Una vez cumplidos estos criterios se necesita autorización expresa para publicar.
+La autorización de la beta pública no habilita la distribución de este paquete privado.
