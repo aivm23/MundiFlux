@@ -23,7 +23,7 @@ async function workspace(root: string) {
   }
   await cp('static', join(app, 'static'), {
     recursive: true,
-    filter: file => !/\/updates-[a-f0-9]{64}\.zip$/.test(resolve(file))
+    filter: file => !/\/updates(?:-[a-f0-9]{64})?\.zip$/.test(resolve(file))
   });
   await cp('src', join(app, 'src'), {
     recursive: true,
@@ -212,11 +212,12 @@ test('daily site serves and checks both original downloads and pins comparisons 
     const edition = await editionId(base.id, packId);
     expect(edition).not.toBe(base.id);
     const filename = 'updates-' + packId + '.zip';
-    await writeFile(join(app, 'static', filename), pack);
+    await writeFile(join(app, 'static/updates.zip'), pack);
     await promisify(execFile)('pnpm', ['build'], { cwd: app });
     const build = join(app, 'build');
     const assets = await readdir(build, { recursive: true });
     expect(assets.some(path => path.split('/').at(-1) === '.mundiflux-base.json')).toBe(false);
+    expect(assets.filter(file => file.startsWith('updates') && file.endsWith('.zip'))).toEqual([filename]);
     expect(await readFile(join(build, filename))).toEqual(Buffer.from(pack));
     const headers = await readFile(join(build, '_headers'), 'utf8');
     const policy = headers.match(/^  Content-Security-Policy: (.+)$/m)![1];
@@ -383,6 +384,9 @@ test('daily prerender rejects missing or invalid inputs instead of emitting a ba
     await writeFile(updates, pack);
     await writeFile(join(cwd, '.mundiflux-base.json'), JSON.stringify({ ...endpoints, id: '0'.repeat(64) }));
     await expect(run()).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('The historical base does not match its SHA-256.') });
+    const first = { ...endpoints.first, quotes: { ...endpoints.first.quotes, CHF: '0.5000' } };
+    await writeFile(join(cwd, '.mundiflux-base.json'), JSON.stringify({ ...endpoints, first }));
+    await expect(run()).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Invalid historical endpoints.') });
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -100,7 +100,7 @@
   </p>
   {#if data.updates}
     <p>
-      <a href={updatesUrl} download="updates.zip">{t.updatesDownload}</a><br />
+      <a href={updatesUrl} rel="external" download="updates.zip">{t.updatesDownload}</a><br />
       <time datetime={data.updates.start}>{date(data.updates.start)}</time> – <time datetime={data.end}>{date(data.end)}</time><br />
       <span class="archive-hash">SHA-256: {data.updates.id}</span><br />
       {t.updatesOriginals}
