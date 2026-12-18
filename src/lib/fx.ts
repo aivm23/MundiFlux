@@ -15,10 +15,11 @@ export function levels(start: Quotes, end: Quotes) {
   return result;
 }
 
-// The reader admits at most eight decimal places. Never sort rounded percentages.
+// Input validation and exact comparisons must use the same decimal scale.
+export const quoteDecimals = 8;
 function units(value: string) {
   const [integer, fraction = ''] = value.split('.');
-  return BigInt(integer + fraction.padEnd(8, '0'));
+  return BigInt(integer + fraction.padEnd(quoteDecimals, '0'));
 }
 
 export function ranking(start: Quotes, end: Quotes) {

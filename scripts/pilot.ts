@@ -1,7 +1,7 @@
-import { digest, readHistory, type Session } from '../src/lib/ecb.ts';
-import { currencies } from '../src/lib/fx.ts';
+import { identifyHistory } from '../src/lib/ecb.ts';
+import { checkContinuity, type Edition } from './install.ts';
 
-export type Edition = { id: string; bytes: Uint8Array; sessions: Session[] };
+export type { Edition };
 
 // The pilot supplies the common sessions due at the simulated cutoff, not calendar days.
 export async function reconcile(
@@ -9,9 +9,8 @@ export async function reconcile(
   expected: readonly string[],
   capture: () => Promise<Uint8Array>
 ): Promise<Edition> {
-  const bytes = await capture();
-  const id = await digest(bytes);
-  const sessions = await readHistory(bytes, id);
+  const candidate = await identifyHistory(await capture());
+  const { sessions } = candidate;
   for (let i = 0; i < Math.max(sessions.length, expected.length); i++) {
     const due = expected[i];
     const observed = sessions[i]?.date;
@@ -19,20 +18,7 @@ export async function reconcile(
     if (observed !== due) throw new Error(`Falta la sesión prevista: ${due}.`);
   }
 
-  if (active) {
-    for (const [i, previous] of active.sessions.entries()) {
-      const { date, quotes } = previous;
-      if (sessions[i]?.date !== date) throw new Error(`Cambio de histórico: ${date}.`);
-      for (const code of currencies) {
-        const next = sessions[i].quotes[code];
-        if (next !== quotes[code]) {
-          throw new Error(`Revisión en cuarentena: ${code}, ${date}, ${quotes[code]} → ${next}.`);
-        }
-      }
-    }
-    if (sessions.length === active.sessions.length) return active;
-  }
-  return { id, bytes, sessions };
+  return active ? checkContinuity(active, candidate) : candidate;
 }
 
 // The control runs independently of capture, even when the scheduled job is omitted.

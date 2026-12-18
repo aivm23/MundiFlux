@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 import * as fc from 'fast-check';
 import { currencies, levels, ranking, exchange, type Quotes } from '../src/lib/fx.ts';
-import { digest, readHistory } from '../src/lib/ecb.ts';
+import { digest, identifyHistory, readHistory } from '../src/lib/ecb.ts';
 
 const initial = Object.fromEntries(currencies.map(code => [code, '1'])) as Quotes;
 
@@ -30,7 +30,7 @@ test('index ratios reproduce the bilateral factor regardless of numeraire', () =
 });
 
 test('decimal ties share a place without counting each other as wins', () => {
-  const tied = ranking({ ...initial, CHF: '0.1', USD: '0.5' }, { ...initial, CHF: '0.04', USD: '0.2' });
+  const tied = ranking({ ...initial, CHF: '0.10000000', USD: '0.5' }, { ...initial, CHF: '0.04', USD: '0.20000000' });
   expect(tied.slice(0, 2)).toMatchObject([{ code: 'CHF', rank: 1, wins: 9 }, { code: 'USD', rank: 1, wins: 9 }]);
   expect(tied[2]).toMatchObject({ rank: 3, wins: 0 });
 });
@@ -50,10 +50,30 @@ test('verify the original, keep decimal literals and only return ascending commo
   await expect(readHistory(zip(header, row), id)).rejects.toThrow(/huella/);
 });
 
+const earlier = row.replace('04-03', '04-02');
+const first = row.replace('04-03', '04-01');
+const columns = 'Columnas del BCE incompletas o duplicadas.';
+const invalidRow = 'Fecha, orden o fila del BCE no válidos.';
+
 test.each([
-  [header.replace('USD', 'GBP'), row], [header, row.replace('1.2', '0')],
-  [header, row.replace('04-03', '02-31')], [header, row, row], [header, row, row.replace('03,', '04,')]
-])('reject invalid columns, rates, dates or order before using a batch: %#', async (...lines) => {
+  [columns, header.replace('USD', 'OLD'), row, earlier],
+  [columns, header + 'USD', row + '1', earlier + '1'],
+  ['Cotización del BCE no válida: USD, 2026-04-03.', header, row.replace('1.2', '0'), earlier],
+  ['Cotización del BCE no válida: CHF, 2026-04-03.', header, row.replace('0.9000', '0.123456789'), earlier],
+  [invalidRow, header, row.replace('04-03', '04-31'), earlier, first],
+  [invalidRow, header, row, row, earlier],
+  [invalidRow, header, earlier, row, first],
+  ['Sin suficientes sesiones comunes del BCE.', header, row]
+])('reject the specific fault before using a batch: %#', async (error, ...lines) => {
   const data = zip(...lines);
-  await expect(readHistory(data, await digest(data))).rejects.toThrow(/BCE/);
+  await expect(readHistory(data, await digest(data))).rejects.toThrow(error);
+});
+
+test('an original gets an identity at intake and an independent check on replay', async () => {
+  const data = zip(header, row.replace('0.9000', '0.90000000'), earlier);
+  const edition = await identifyHistory(data);
+  expect(edition.id).toBe(await digest(data));
+  expect(edition.sessions[1].quotes.CHF).toBe('0.90000000');
+  expect(await readHistory(data, edition.id)).toEqual(edition.sessions);
+  await expect(readHistory(zip(header, row, earlier), edition.id)).rejects.toThrow('No coincide la huella');
 });
