@@ -1,6 +1,7 @@
 import { assert, expect, test } from 'vitest';
 import { currencies, levels, type Quotes } from '../src/lib/fx.ts';
 import { dailyVolatility, dispersion } from '../src/lib/analysis.ts';
+import { isTargetSession } from '../src/lib/target.ts';
 
 const quotes = (values: number[]) => Object.fromEntries(currencies.map((c, i) => [c, String(values[i])])) as Quotes;
 const first = quotes(currencies.map(() => 1));
@@ -47,4 +48,18 @@ test('TARGET closures preserve a flat sample; a missing session breaks it, not t
   const samples = dailyVolatility(days.map(() => levels(first, first)), days, 0);
   expect(samples[2]).toEqual(Object.fromEntries(currencies.map(c => [c, 0])));
   expect(samples.slice(3)).toEqual(['2015-04-08', '2015-04-08']);
+});
+
+test('a repeated close is not a second daily change', () => {
+  const days = ['2026-04-13', '2026-04-14', '2026-04-14', '2026-04-15'];
+  expect(dailyVolatility(days.map(() => levels(first, first)), days, 0))
+    .toEqual([null, null, '2026-04-14', '2026-04-14']);
+});
+
+test('an unreviewed year is not a known TARGET holiday', () => {
+  expect(isTargetSession(new Date('2027-12-25'))).toBe(false);
+  expect(isTargetSession(new Date('2028-01-03'))).toBeUndefined();
+  const days = ['2027-12-30', '2027-12-31', '2028-01-03'];
+  expect(dailyVolatility(days.map(() => levels(first, first)), days, 0))
+    .toEqual([null, null, '2028-01-03']);
 });

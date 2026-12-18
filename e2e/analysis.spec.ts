@@ -50,5 +50,24 @@ test('daily volatility uses the same dates, shows sample size and never treats o
   await expect(panel.getByRole('table', { name: 'Dispersión de las 11 divisas' }).getByRole('cell')).toHaveText(['0,57 %', '0,86 %']);
   await expect(panel).toContainText('3 variaciones diarias');
   await expect(ranking.getByRole('rowheader').first()).toHaveText('SEK');
-  await expect(ranking.getByRole('row').filter({ hasText: 'SEK' })).toContainText('1,28 %');
+  const krona = ranking.getByRole('row').filter({ hasText: 'SEK' });
+  await expect(krona).toContainText('1,28 %');
+
+  // Preview the last two sessions from a base with no committed ranking yet.
+  await page.getByRole('slider').press('Home');
+  await expect(ranking).toHaveCount(0);
+  const plot = page.locator('.plot svg');
+  const width = await plot.evaluate(svg => svg.clientWidth);
+  const end = { position: { x: width - 2, y: 25 } };
+  await plot.hover({ position: { x: Math.round(width * 2 / 3), y: 25 } });
+  await expect(krona.getByRole('cell').first()).toHaveText('6');
+  await expect(krona).toContainText('0,13 %');
+  const rows = ranking.getByRole('rowheader');
+  const order = await rows.allTextContents();
+  await plot.hover(end);
+  await expect(krona.getByRole('cell').first()).toHaveText('1');
+  await expect(krona).toContainText('1,28 %');
+  await expect(rows).toHaveText(order);
+  await plot.click(end);
+  await expect(rows.first()).toHaveText('SEK');
 });

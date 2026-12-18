@@ -12,8 +12,11 @@ export function dueDates(after: string, through: string) {
     const day = date.toISOString().slice(0, 10);
     if (day > through) return days;
     const year = date.getUTCFullYear();
-    if (year < 2026 || year > 2027) throw Error(`Revisar el calendario TARGET para ${year}.`);
-    if (isTargetSession(date)) days.push(day);
+    const session = isTargetSession(date);
+    if (year < 2026 || year > 2027 || session === undefined) {
+      throw Error(`Revisar el calendario TARGET para ${year}.`);
+    }
+    if (session) days.push(day);
   }
 }
 

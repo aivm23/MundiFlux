@@ -13,8 +13,10 @@ for (const friday of goodFridays) {
   easter.add(monday.toISOString().slice(0, 10));
 }
 
-export function isTargetSession(date: Date) {
+// Only false means a known closure; undefined means the year has not been reviewed.
+export function isTargetSession(date: Date): boolean | undefined {
   const day = date.toISOString().slice(0, 10);
-  return day >= '2005-01-01' && day <= '2027-12-31' && date.getUTCDay() % 6 !== 0
+  if (day < '2005-01-01' || day > '2027-12-31') return undefined;
+  return date.getUTCDay() % 6 !== 0
     && !fixed.has(day.slice(5)) && !easter.has(day);
 }

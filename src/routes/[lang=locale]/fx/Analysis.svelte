@@ -21,9 +21,9 @@
 
   // As in the strength ranking, update ranks but keep rows still during preview.
   const order = $derived.by(() => {
-    const fixed = history[committed - base];
-    const scores = fixed && typeof fixed !== 'string' ? fixed : values;
-    return scores ? [...currencies].sort((a, b) => scores[b] - scores[a] || a.localeCompare(b)) : [];
+    const scores = history[committed - base];
+    if (!scores || typeof scores === 'string') return currencies;
+    return [...currencies].sort((a, b) => scores[b] - scores[a] || a.localeCompare(b));
   });
 </script>
 

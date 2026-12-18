@@ -11,7 +11,8 @@ export function dispersion(current: Record<Currency, number>) {
 
 type DailySample = Record<Currency, number> | null | string;
 
-// One pass per window. Each cursor reads its own prefix, never a later session.
+// series starts at the selected base; series[k] belongs to days[base + k] in the full calendar.
+// Each cursor reads its own prefix, never a later session.
 // null: too few returns; ISO date: first break in the common TARGET calendar.
 export function dailyVolatility(series: Record<Currency, number>[], days: string[], base: number) {
   const mean = new Float64Array(currencies.length);
@@ -21,6 +22,10 @@ export function dailyVolatility(series: Record<Currency, number>[], days: string
   return series.map((point, k): DailySample => {
     if (gap) return gap;
     const day = days[base + k];
+    if (k && day <= days[base + k - 1]) {
+      gap = day;
+      return gap;
+    }
     while (date.toISOString().slice(0, 10) < day) {
       date.setUTCDate(date.getUTCDate() + 1);
       if (isTargetSession(date)) break;
