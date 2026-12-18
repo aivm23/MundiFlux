@@ -13,6 +13,8 @@ import { daily, prepare, release } from '../scripts/release.ts';
 
 const cli = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', () => ({ execFileSync: cli }));
+const delay = vi.hoisted(() => vi.fn());
+vi.mock('node:timers/promises', () => ({ setTimeout: delay }));
 
 const sha = 'a'.repeat(40);
 let tag: string;
@@ -43,6 +45,7 @@ let releasedTag: string;
 const commands: string[] = [];
 let foreignSource: string;
 let omitPolicy: boolean;
+let stalePolicies: number;
 let failed: string;
 const events: string[] = [];
 const assets = new Map<string, string | Uint8Array<ArrayBuffer>>();
@@ -95,6 +98,8 @@ beforeEach(() => {
   failed = '';
   foreignSource = '';
   omitPolicy = false;
+  stalePolicies = 0;
+  delay.mockClear();
   events.length = 0;
   assets.clear();
   mkdirSync(join(root, '.svelte-kit'));
@@ -201,8 +206,11 @@ beforeEach(() => {
     const served = origin === 'https://mundiflux.com' ? assets : published.get(origin)!;
     const seen = served.get(path);
     events.push(path);
+    const stale = path === '/pagina-inexistente' && stalePolicies > 0;
+    if (stale) stalePolicies--;
     return new Response(seen ?? served.get('/404.html'), {
-      status: failed === path ? 522 : seen ? 200 : 404, headers: !seen && omitPolicy ? {} : { 'Content-Security-Policy': 'test' }
+      status: failed === path ? 522 : seen ? 200 : 404,
+      headers: !seen && omitPolicy ? {} : { 'Content-Security-Policy': stale ? 'previous' : 'test' }
     });
   });
 });
@@ -286,10 +294,30 @@ it('rejects a linked version folder, even when it points to a valid copy', async
   expect(events).toEqual([]);
 });
 
+it.each(['release', 'daily'])('waits for the new CSP after %s without uploading twice', async command => {
+  const backup = join(root, 'backup');
+  prepare(root);
+  if (command === 'daily') await release(root, backup);
+  events.length = 0;
+  stalePolicies = 2;
+  if (command === 'daily') await daily(root, backup, friday);
+  else await release(root, backup);
+  expect(delay.mock.calls).toEqual([[5000], [5000]]);
+  expect(events.filter(e => e === '/pagina-inexistente')).toHaveLength(3);
+  expect(events.filter(e => !e.startsWith('/'))).toEqual([
+    ...(command === 'daily' ? ['BCE'] : []), 'create', 'in_progress', 'upload', 'success'
+  ]);
+  expect(events).toContain('/en/fx/');
+  expect(events.at(-1)).toBe('success');
+});
+
 it('requires the same security headers on the real 404 response', async () => {
   prepare(root);
   omitPolicy = true;
-  await expect(release(root, join(root, 'backup'))).rejects.toThrow(/Content-Security-Policy/);
+  await expect(release(root, join(root, 'backup'))).rejects.toThrow(/Content-Security-Policy.*pagina-inexistente/);
+  expect(delay.mock.calls).toEqual([[5000], [5000], [5000]]);
+  expect(events.filter(e => e === '/pagina-inexistente')).toHaveLength(4);
+  expect(events.filter(e => e === 'upload')).toHaveLength(1);
   expect(events.at(-1)).toBe('failure');
   expect(events).not.toContain('success');
 });
@@ -312,6 +340,7 @@ it('records failure instead of success when a published file returns 522', async
   prepare(root);
   failed = '/en/fx/';
   await expect(release(root, join(root, 'backup'))).rejects.toThrow(/522/);
+  expect(delay).not.toHaveBeenCalled();
   expect(events.at(-1)).toBe('failure');
   expect(events).not.toContain('success');
 });

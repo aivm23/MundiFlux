@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { hash } from 'node:crypto';
 import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -208,6 +209,8 @@ function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snap
   return { digest, verify, revision };
 }
 
+class PolicyMismatch extends Error {}
+
 async function checkSite(files: Map<string, Buffer>, origin = site) {
   const headers = files.get('_headers')!.toString().trim().split('\n').slice(1);
   for (const [name, bytes] of files) {
@@ -223,7 +226,10 @@ async function checkSite(files: Map<string, Buffer>, origin = site) {
           const [key, value] = rule.trim().split(': ');
           // Pages forces no-store on custom 404 responses, independently of _headers.
           const expected = missing && key === 'Cache-Control' ? 'no-store' : value;
-          if (response.headers.get(key) !== expected) throw Error(`Cabecera distinta: ${key}`);
+          if (response.headers.get(key) !== expected) {
+            if (key === 'Content-Security-Policy') throw new PolicyMismatch(`Cabecera distinta: ${key} en /${path}`);
+            throw Error(`Cabecera distinta: ${key}`);
+          }
         }
       }
     }
@@ -584,7 +590,17 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
       if (!/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(event?.url)) throw Error('Entrega de Pages no confirmada.');
       url = event.url;
       console.log(url);
-      await checkSite(files);
+      // Pages can acknowledge the upload before the domain serves the new CSP.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await checkSite(files);
+          break;
+        } catch (error) {
+          if (!(error instanceof PolicyMismatch) || attempt >= 4) throw error;
+          console.warn(`${error.message}. Nueva comprobación HTTPS en 5 s.`);
+          await delay(5000);
+        }
+      }
     } catch (error) {
       try {
         post(statuses, { state: 'failure', description: 'Falló la carga o la verificación pública.' });
