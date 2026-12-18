@@ -125,7 +125,7 @@ for (const lang of ['es', 'en']) {
     expect(await credit.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     const notice = page.locator('footer details');
     await notice.locator('summary').click();
-    await expect(notice).toContainText(en ? 'not updated daily' : 'no se actualiza a diario');
+    await expect(notice).toContainText(en ? 'weekends or TARGET closing days' : 'fines de semana ni los días de cierre de TARGET');
     await expect(notice).toContainText(en ? 'not official ECB statistics' : 'no son estadísticas oficiales del BCE');
     await expect(notice.getByRole('link', { name: 'aivm23' })).toHaveAttribute('href', 'https://github.com/aivm23');
     await expect(notice).toContainText(en ? 'IP address' : 'dirección IP');

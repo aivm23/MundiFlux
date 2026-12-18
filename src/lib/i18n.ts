@@ -41,8 +41,8 @@ function language(lang: 'es' | 'en') {
     designedBy: text('Diseñado por', 'Designed by'),
     about: text('Créditos y privacidad', 'Credits and privacy'),
     publisher: text('MundiFlux es un proyecto personal de', 'MundiFlux is a personal project by'),
-    fixed: text('Esta edición no se actualiza a diario. La fecha de corte figura junto al título.',
-      'This edition is not updated daily. The cutoff date appears next to the title.'),
+    fixed: text('La fecha junto al título indica la última sesión incluida. El BCE no publica tipos los fines de semana ni los días de cierre de TARGET.',
+      'The date next to the title is the last session included. The ECB does not publish rates on weekends or TARGET closing days.'),
     dataCredit: text(
       'El ZIP contiene los tipos de referencia del euro publicados gratuitamente por el BCE, sin modificaciones. Los cruces, variaciones e índices son cálculos de MundiFlux; no son estadísticas oficiales del BCE ni precios de transacción.',
       'The ZIP contains the unmodified euro reference rates published free of charge by the ECB. Cross rates, changes and indices are calculated by MundiFlux; they are not official ECB statistics or transaction prices.'),

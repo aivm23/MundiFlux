@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { hash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { unzipSync } from 'fflate';
-import { prepare, release } from '../scripts/release.ts';
+import { syntheticZip } from './pilot-fixture.ts';
+import { source } from '../src/lib/ecb.ts';
+import { daily, prepare, release } from '../scripts/release.ts';
 
 const cli = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', () => ({ execFileSync: cli }));
@@ -12,7 +14,12 @@ vi.mock('node:child_process', () => ({ execFileSync: cli }));
 const sha = 'a'.repeat(40);
 const tag = 'v0.1.0-beta.2';
 const url = 'https://1234abcd.mundiflux.pages.dev';
-const original = 'synthetic';
+const dates = ['2026-12-16', '2026-12-17'];
+const original = syntheticZip(dates);
+const newer = syntheticZip([...dates, '2026-12-18']);
+let payload: Record<string, string>;
+let state: string;
+let production: string;
 const id = hash('sha256', original);
 let root: string;
 let onRun: ((cmd: string, cwd: string) => void) | undefined;
@@ -22,11 +29,27 @@ const commands: string[] = [];
 let omitPolicy: boolean;
 let failed: string;
 const events: string[] = [];
-const assets = new Map<string, string>();
+const assets = new Map<string, string | Uint8Array<ArrayBuffer>>();
+
+function build(dir: string, bytes: Uint8Array) {
+  for (const file of ['index.html', 'es/fx/index.html', 'en/fx/index.html', '404.html', '_headers',
+    '_app/immutable/assets/data.zip', 'licencia.txt', 'avisos-terceros.txt', 'manrope-OFL.txt',
+    'mundiflux.svg', 'aivm23-logo.svg', 'aivm23-logo-fondo-claro.svg']) {
+    const content = file.endsWith('.zip') ? new Uint8Array(bytes) : file === '_headers' ? '/*\n  Content-Security-Policy: test\n'
+      : file + ' MundiFlux ' + tag + ' · MF11 ' + hash('sha256', bytes);
+    const path = join(dir, 'build', file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+    assets.set('/' + file.replace(/index\.html$/, ''), content);
+  }
+}
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'mundiflux-test-'));
   onRun = undefined;
+  production = url;
+  payload = {};
+  state = '';
   remote = sha;
   releasedTag = sha;
   commands.length = 0;
@@ -40,16 +63,7 @@ beforeEach(() => {
   writeFileSync(join(root, 'package.json'), JSON.stringify({ version: tag.slice(1) }));
   mkdirSync(join(root, 'src/lib'), { recursive: true });
   writeFileSync(join(root, 'src/lib/eurofxref-hist.zip'), original);
-  for (const file of ['index.html', 'es/fx/index.html', 'en/fx/index.html', '404.html', '_headers',
-    '_app/immutable/assets/data.zip', 'licencia.txt', 'avisos-terceros.txt', 'manrope-OFL.txt',
-    'mundiflux.svg', 'aivm23-logo.svg', 'aivm23-logo-fondo-claro.svg']) {
-    const content = file.endsWith('.zip') ? original : file === '_headers' ? '/*\n  Content-Security-Policy: test\n'
-      : file + ' MundiFlux ' + tag + ' · MF11 ' + id;
-    const path = join(root, 'build', file);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, content);
-    assets.set('/' + file.replace(/index\.html$/, ''), content);
-  }
+  build(root, original);
   cli.mockImplementation((cmd, args, opts) => {
     if (cmd === 'git') {
       if (args[0] === 'ls-tree') return '100644 blob aa\tpackage.json\0' + '100644 blob bb\tsrc/lib/main.ts\0';
@@ -60,22 +74,26 @@ beforeEach(() => {
     if (cmd === 'pnpm') {
       commands.push(args.join(' '));
       if (opts.cwd !== root && args[0] === 'build') {
-        cpSync(join(root, 'build'), join(opts.cwd, 'build'), { recursive: true });
+        build(opts.cwd, readFileSync(join(opts.cwd, 'src/lib/eurofxref-hist.zip')));
       }
       onRun?.(args[0], opts.cwd);
       return '';
     }
     if (cmd === 'gh') {
+      if (!opts.input) return JSON.stringify(args.some((a: string) => a.includes('/statuses'))
+        ? [{ state, log_url: url }] : [{ id: 42, sha, payload }]);
       const data = JSON.parse(opts.input);
+      if (data.state) state = data.state;
+      else payload = data.payload;
       events.push(data.state ?? 'create');
       if (!data.state) expect(data).toMatchObject({ ref: sha, environment: 'production', auto_merge: false });
       if (data.state === 'success') expect(data.log_url).toBe(url);
       return JSON.stringify({ id: 42, sha, state: data.state });
     }
     expect(cmd).toBe('wrangler');
-    if (args[1] === 'deployment') return JSON.stringify([{ Deployment: url }]);
+    if (args[1] === 'deployment') return JSON.stringify([{ Deployment: production }]);
     expect(args).toContain(sha);
-    expect(readFileSync(join(opts.cwd, 'build/es/fx/index.html'), 'utf8')).toContain(id);
+    expect(readFileSync(join(opts.cwd, 'build/es/fx/index.html'), 'utf8')).toContain(payload.edition ?? id);
     events.push('upload');
     writeFileSync(opts.env.WRANGLER_OUTPUT_FILE_PATH, JSON.stringify({
       type: 'pages-deploy', pages_project: 'mundiflux', url
@@ -83,6 +101,10 @@ beforeEach(() => {
     return '';
   });
   vi.stubGlobal('fetch', async (input: string) => {
+    if (input === source) {
+      events.push('BCE');
+      return new Response(new Uint8Array(newer));
+    }
     const path = new URL(input).pathname;
     const seen = assets.get(path);
     events.push(path);
@@ -143,7 +165,7 @@ it('requires the complete local test sequence to issue the proof', () => {
   expect(commands).toEqual(['test', 'check', 'build', 'exec playwright test --project=chromium']);
 });
 
-it('does not replace an existing backup or contact the hosts', async () => {
+it('does not replace an existing backup or change the hosts', async () => {
   prepare(root);
   const path = join(root, 'backup', tag);
   mkdirSync(path);
@@ -193,4 +215,76 @@ it('records failure instead of success when a published file returns 522', async
   await expect(release(root, join(root, 'backup'))).rejects.toThrow(/522/);
   expect(events.at(-1)).toBe('failure');
   expect(events).not.toContain('success');
+});
+
+async function initial() {
+  prepare(root);
+  await release(root, join(root, 'backup'));
+  events.length = commands.length = 0;
+}
+
+const friday = new Date('2026-12-18T16:30Z');
+
+it('publishes one new edition under the same code tag and never republishes unchanged data', async () => {
+  await initial();
+  const before = readFileSync(join(root, '.svelte-kit/mundiflux-verified.json'));
+  const backup = join(root, 'backup');
+  const path = join(backup, tag, 'MundiFlux-' + tag + '.zip');
+  const saved = readFileSync(path);
+  await daily(root, backup, friday);
+  expect(events.slice(0, 4)).toEqual(['BCE', 'create', 'in_progress', 'upload']);
+  expect(events.at(-1)).toBe('success');
+  expect(commands).toEqual(['test', 'check', 'build', 'exec playwright test --project=chromium']);
+  const name = tag + '-2026-12-18';
+  const zip = readFileSync(join(backup, name, 'MundiFlux-' + name + '.zip'));
+  expect(payload).toEqual({ version: tag, archive_sha256: hash('sha256', zip),
+    cutoff: '2026-12-18', edition: hash('sha256', newer) });
+  expect(unzipSync(zip)['build/_app/immutable/assets/data.zip']).toEqual(newer);
+  expect(readFileSync(path)).toEqual(saved);
+  expect(readFileSync(join(root, 'src/lib/eurofxref-hist.zip'))).toEqual(Buffer.from(original));
+  expect(readFileSync(join(root, '.svelte-kit/mundiflux-verified.json'))).toEqual(before);
+  expect(readFileSync(join(root, 'build/es/fx/index.html'), 'utf8')).toContain(id);
+  events.length = commands.length = 0;
+  await daily(root, backup, friday);
+  expect(events).toEqual([]);
+  expect(commands).toEqual([]);
+});
+
+it('prevents a software release from restoring stale data after a daily update', async () => {
+  await initial();
+  const backup = join(root, 'backup');
+  await daily(root, backup, friday);
+  events.length = 0;
+  await expect(release(root, backup)).rejects.toThrow('Usa el ZIP de la última edición publicada.');
+  expect(events).toEqual([]);
+});
+
+it('refuses to use an unconfirmed deployment or a changed backup as the baseline', async () => {
+  await initial();
+  const dir = join(root, 'backup');
+  state = 'in_progress';
+  await expect(daily(root, dir, friday)).rejects.toThrow('Verifica la producción anterior en GitHub.');
+  state = 'success';
+  writeFileSync(join(dir, tag, 'MundiFlux-' + tag + '.zip'), 'damaged');
+  await expect(daily(root, dir, friday)).rejects.toThrow('No coincide el respaldo de producción.');
+  expect(events).toEqual([]);
+  expect(commands).toEqual([]);
+});
+
+it('does not promote an edition if Pages changed since the confirmed GitHub deployment', async () => {
+  await initial();
+  production = 'https://different.mundiflux.pages.dev';
+  await expect(daily(root, join(root, 'backup'), friday)).rejects.toThrow('La producción de Pages ha cambiado.');
+  expect(events).toEqual(['BCE']);
+});
+
+it('does not overlap a publication in progress', async () => {
+  await initial();
+  const dir = join(root, 'backup');
+  const marker = join(dir, '.publicando');
+  mkdirSync(marker);
+  writeFileSync(join(marker, 'owner'), 'other');
+  await expect(daily(root, dir, friday)).rejects.toMatchObject({ code: 'EEXIST' });
+  expect(readFileSync(join(marker, 'owner'), 'utf8')).toBe('other');
+  expect(events).toEqual([]);
 });

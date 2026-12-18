@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { hash } from 'node:crypto';
-import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { unzipSync, zipSync } from 'fflate';
+import { identifyHistory } from '../src/lib/ecb.ts';
+import { nextEdition } from './daily.ts';
 
 const repo = 'aivm23/MundiFlux';
 const site = 'https://mundiflux.com';
@@ -22,9 +24,14 @@ function stagedTree(root: string) {
   return git(root, 'write-tree');
 }
 
-function snapshot(root: string) {
+function version(root: string) {
   const tag = 'v' + JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
   if (!/^v\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(tag)) throw Error('Versión no válida.');
+  return tag;
+}
+
+function snapshot(root: string) {
+  const tag = version(root);
   const dir = join(root, 'build');
   if (lstatSync(dir).isSymbolicLink()) throw Error('No publicar enlaces simbólicos.');
   const files = new Map<string, Buffer>();
@@ -41,18 +48,19 @@ function snapshot(root: string) {
   const zip = [...files.keys()].filter(name => name.endsWith('.zip'));
   const original = readFileSync(join(root, 'src/lib/eurofxref-hist.zip'));
   if (zip.length !== 1 || !files.get(zip[0])!.equals(original)) throw Error('El ZIP no coincide con la edición local.');
+  const edition = hash('sha256', original);
   for (const lang of ['es', 'en']) {
     const html = files.get(`${lang}/fx/index.html`)!;
-    if (!html.includes(`MundiFlux ${tag} · MF11`) || !html.includes(hash('sha256', original))) {
+    if (!html.includes(`MundiFlux ${tag} · MF11`) || !html.includes(edition)) {
       throw Error('La versión o la edición no coincide con el HTML.');
     }
   }
   const sums = [...files].map(([name, bytes]) => `${hash('sha256', bytes)}  build/${name}\n`).join('');
-  return { tag, files, sums, seal: hash('sha256', sums) };
+  return { tag, edition, files, sums, seal: hash('sha256', sums) };
 }
 
-export function prepare(root: string) {
-  rmSync(join(root, stamp), { force: true });
+export function prepare(root: string, data?: Uint8Array) {
+  if (!data) rmSync(join(root, stamp), { force: true });
   const tree = stagedTree(root);
   const work = mkdtempSync(join(tmpdir(), 'mundiflux-verify-'));
   try {
@@ -69,37 +77,46 @@ export function prepare(root: string) {
     }
     cpSync(join(root, 'node_modules'), join(work, 'node_modules'), { recursive: true, verbatimSymlinks: true });
     const original = 'src/lib/eurofxref-hist.zip';
-    copyFileSync(join(root, original), join(work, original), constants.COPYFILE_EXCL);
+    if (data) writeFileSync(join(work, original), data, { flag: 'wx' });
+    else copyFileSync(join(root, original), join(work, original), constants.COPYFILE_EXCL);
     const run = (...args: string[]) => execFileSync('pnpm', args, { cwd: work, stdio: 'inherit' });
     run('test');
     run('check');
     run('build');
-    const { tag, seal } = snapshot(work);
+    const bundle = snapshot(work);
+    const { tag, seal } = bundle;
     run('exec', 'playwright', 'test', '--project=chromium');
     if (tree !== stagedTree(root) || snapshot(work).seal !== seal) throw Error('La entrega cambió durante las pruebas.');
+    if (data) return { ...bundle, tree };
     mkdirSync(join(root, '.svelte-kit'), { recursive: true });
     rmSync(join(root, 'build'), { recursive: true, force: true });
     cpSync(join(work, 'build'), join(root, 'build'), { recursive: true });
     if (snapshot(root).seal !== seal) throw Error('La copia de la entrega no coincide.');
     writeFileSync(join(root, stamp), JSON.stringify({ tree, tag, seal }));
     console.log('Entrega verificada:', tag, seal);
+    return { ...bundle, tree };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 }
 
-function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snapshot>) {
-  const dir = join(backup, tag);
-  const name = `MundiFlux-${tag}.zip`;
+function backupPath(backup: string, tag: string, cutoff?: string) {
+  const key = cutoff ? `${tag}-${cutoff}` : tag;
+  const dir = join(backup, key);
+  const name = `MundiFlux-${key}.zip`;
+  for (const path of [dir, join(dir, name), join(dir, name + '.sha256')]) {
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw Error('El respaldo no admite enlaces simbólicos.');
+  }
+  return { dir, name };
+}
+
+function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snapshot>, cutoff?: string) {
+  const { dir, name } = backupPath(backup, tag, cutoff);
   const entries = Object.fromEntries([...files].map(([path, bytes]) => ['build/' + path, bytes]));
   entries.SHA256SUMS = Buffer.from(sums);
   const archive = zipSync(entries, { mtime: new Date(2000, 0, 1) });
   const digest = hash('sha256', archive);
   const check = `${digest}  ${name}\n`;
-  if (realpathSync(backup) !== resolve(backup)) throw Error('El respaldo no admite enlaces simbólicos.');
-  for (const path of [dir, join(dir, name), join(dir, name + '.sha256')]) {
-    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw Error('El respaldo no admite enlaces simbólicos.');
-  }
   if (!existsSync(dir)) {
     mkdirSync(dir, { mode: 0o700 });
     writeFileSync(join(dir, name), archive, { flag: 'wx', mode: 0o600 });
@@ -138,20 +155,94 @@ async function checkSite(files: Map<string, Buffer>) {
   }
 }
 
-export async function release(root: string, backup: string) {
-  const bundle = snapshot(root);
-  const { tag, files, seal } = bundle;
-  const proof = JSON.parse(readFileSync(join(root, stamp), 'utf8'));
+function checkedCommit(root: string, tag: string) {
   const sha = git(root, 'rev-parse', 'HEAD');
-  if (git(root, 'status', '--porcelain') || proof.tree !== git(root, 'rev-parse', 'HEAD^{tree}') ||
-    proof.seal !== seal || proof.tag !== tag || git(root, 'rev-parse', `${tag}^{commit}`) !== sha) {
+  if (git(root, 'status', '--porcelain') || git(root, 'rev-parse', `${tag}^{commit}`) !== sha) {
     throw Error('HEAD, la etiqueta y la entrega verificada deben coincidir.');
   }
   const remote = git(root, 'ls-remote', `https://github.com/${repo}.git`, 'refs/heads/main', `refs/tags/${tag}^{}`).split('\n');
   if (!remote.includes(`${sha}\trefs/heads/main`) || !remote.includes(`${sha}\trefs/tags/${tag}^{}`)) {
     throw Error('Publica primero main y la etiqueta anotada en GitHub.');
   }
-  const archive = backupSite(backup, bundle);
+  return sha;
+}
+
+function production(path = '?environment=production&per_page=1') {
+  return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com',
+    `repos/${repo}/deployments${path}`], { encoding: 'utf8' }))[0];
+}
+
+function latest(tag: string, sha: string) {
+  const record = production();
+  const status = Number.isSafeInteger(record?.id) && production(`/${record.id}/statuses?per_page=1`);
+  const data = record?.payload;
+  if (status?.state !== 'success' || !/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(status.log_url) ||
+      record.sha !== sha || data?.version !== tag || !/^[a-f0-9]{64}$/.test(data.archive_sha256) ||
+      (data.cutoff !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(data.cutoff))) {
+    throw Error('Verifica la producción anterior en GitHub.');
+  }
+  return { id: record.id, url: status.log_url, cutoff: data.cutoff, digest: data.archive_sha256, edition: data.edition };
+}
+
+async function exclusive(backup: string, run: () => Promise<void>) {
+  if (realpathSync(backup) !== resolve(backup)) throw Error('El respaldo no admite enlaces simbólicos.');
+  const marker = join(backup, '.publicando');
+  mkdirSync(marker, { mode: 0o700 });
+  try {
+    await run();
+  } finally {
+    rmdirSync(marker);
+  }
+}
+
+export async function daily(root: string, backup: string, now = new Date()) {
+  await exclusive(backup, async () => {
+    const tag = version(root);
+    const sha = checkedCommit(root, tag);
+    const previous = latest(tag, sha);
+    const { dir, name } = backupPath(backup, tag, previous.cutoff);
+    const stored = readFileSync(join(dir, name));
+    if (hash('sha256', stored) !== previous.digest) throw Error('No coincide el respaldo de producción.');
+    const entries = unzipSync(stored, { filter: file => file.name.endsWith('.zip') });
+    const zips = Object.values(entries);
+    if (zips.length !== 1) throw Error('La entrega anterior debe contener un único ZIP del BCE.');
+    const active = await identifyHistory(zips[0]);
+    if (previous.edition !== active.id || (previous.cutoff && previous.cutoff !== active.sessions.at(-1)!.date)) {
+      throw Error('La edición archivada no coincide con GitHub.');
+    }
+    const candidate = await nextEdition(active, now);
+    if (!candidate) {
+      console.log(`Sin sesiones pendientes desde ${active.sessions.at(-1)!.date}.`);
+      return;
+    }
+    const cutoff = candidate.sessions.at(-1)!.date;
+    const bundle = prepare(root, candidate.bytes);
+    if (bundle.tree !== git(root, 'rev-parse', sha + '^{tree}') || bundle.tag !== tag || bundle.edition !== candidate.id ||
+        checkedCommit(root, tag) !== sha || latest(tag, sha).id !== previous.id) {
+      throw Error('La versión o el despliegue cambió durante las pruebas.');
+    }
+    await publish(backup, bundle, sha, { cutoff, previous: previous.url });
+  });
+}
+
+export async function release(root: string, backup: string) {
+  const bundle = snapshot(root);
+  const proof = JSON.parse(readFileSync(join(root, stamp), 'utf8'));
+  if (proof.tree !== git(root, 'rev-parse', 'HEAD^{tree}') || proof.seal !== bundle.seal || proof.tag !== bundle.tag) {
+    throw Error('HEAD, la etiqueta y la entrega verificada deben coincidir.');
+  }
+  const sha = checkedCommit(root, bundle.tag);
+  await exclusive(backup, async () => {
+    const current = production()?.payload?.edition;
+    if (current && current !== bundle.edition) throw Error('Usa el ZIP de la última edición publicada.');
+    await publish(backup, bundle, sha);
+  });
+}
+
+async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha: string,
+  update?: { cutoff: string; previous: string }) {
+  const { tag, files } = bundle;
+  const label = update ? `${tag} · BCE ${update.cutoff}` : tag;
   const temp = mkdtempSync(join(tmpdir(), 'mundiflux-release-'));
   function post(path: string, data: object) {
     return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com', '--method', 'POST',
@@ -167,8 +258,11 @@ export async function release(root: string, backup: string) {
     const history = JSON.parse(execFileSync('wrangler', ['pages', 'deployment', 'list', '--project-name', 'mundiflux',
       '--environment', 'production', '--json'], { cwd: temp, encoding: 'utf8', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
     if (!history[0]?.Deployment?.endsWith('.mundiflux.pages.dev')) throw Error('Proyecto de Pages no confirmado.');
+    if (update && history[0].Deployment !== update.previous) throw Error('La producción de Pages ha cambiado.');
+    const archive = backupSite(backup, bundle, update?.cutoff);
     const { id, sha: recorded } = post('', { ref: sha, environment: 'production', auto_merge: false,
-      production_environment: true, description: `MundiFlux ${tag}`, payload: { version: tag, archive_sha256: archive } });
+      production_environment: true, description: `MundiFlux ${label}`,
+      payload: { version: tag, archive_sha256: archive, cutoff: update?.cutoff, edition: bundle.edition } });
     if (!Number.isSafeInteger(id) || recorded !== sha) throw Error('GitHub no confirmó el despliegue.');
     console.log(`GitHub Deployments: ${id}`);
     const statuses = `/${id}/statuses`;
@@ -177,7 +271,7 @@ export async function release(root: string, backup: string) {
     try {
       const output = join(temp, 'wrangler.ndjson');
       execFileSync('wrangler', ['pages', 'deploy', 'build', '--project-name', 'mundiflux', '--branch', 'main',
-        '--commit-hash', sha, '--commit-message', `MundiFlux ${tag}`], {
+        '--commit-hash', sha, '--commit-message', `MundiFlux ${label}`], {
         cwd: temp, stdio: 'inherit', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', WRANGLER_OUTPUT_FILE_PATH: output }
       });
       const event = readFileSync(output, 'utf8').trim().split('\n').map(line => JSON.parse(line))
@@ -194,7 +288,7 @@ export async function release(root: string, backup: string) {
       }
       throw error;
     }
-    const final = post(statuses, { state: 'success', environment_url: site, log_url: url, description: `${tag} · HTTPS verificado` });
+    const final = post(statuses, { state: 'success', environment_url: site, log_url: url, description: `${label} · HTTPS verificado` });
     if (final.state !== 'success') throw Error('GitHub no confirmó el estado final.');
   } finally {
     rmSync(temp, { recursive: true, force: true });
@@ -202,8 +296,11 @@ export async function release(root: string, backup: string) {
 }
 
 if (import.meta.main) {
-  if (process.argv.length !== 3) throw Error('Usa pnpm run verify o pnpm run release sin argumentos adicionales.');
+  const backup = join(homedir(), 'Nextcloud/Proyectos/MundiFlux/Produccion');
+  const usage = 'Usa pnpm run verify, pnpm run release o pnpm run daily sin argumentos adicionales.';
+  if (process.argv.length !== 3) throw Error(usage);
   if (process.argv[2] === 'verify') prepare(process.cwd());
-  else if (process.argv[2] === 'release') await release(process.cwd(), join(homedir(), 'Nextcloud/Proyectos/MundiFlux/Produccion'));
-  else throw Error('Usa pnpm run verify o pnpm run release.');
+  else if (process.argv[2] === 'release') await release(process.cwd(), backup);
+  else if (process.argv[2] === 'daily') await daily(process.cwd(), backup);
+  else throw Error(usage);
 }

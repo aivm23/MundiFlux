@@ -1,6 +1,6 @@
 {
   "name": "mundiflux",
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0-beta.3",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -16,6 +16,7 @@
     "build": "vite build",
     "verify": "node scripts/release.ts verify",
     "release": "node scripts/release.ts release",
+    "daily": "node scripts/release.ts daily",
     "preview": "vite preview"
   },
   "dependencies": {

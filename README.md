@@ -2,7 +2,7 @@
 
 Compara el poder de compra de una divisa frente a otra y su evolución frente a una cesta de once monedas. La fortaleza nominal no mide transferencias de capital ni la rentabilidad de una inversión.
 
-La **beta pública** es una edición fechada, sin actualización diaria. La fecha que aparece junto al título corresponde a la última sesión común del archivo, no al momento de la visita. En **Créditos y privacidad** se identifica al responsable, se distingue la fuente de los cálculos y se explica qué información recibe el alojamiento. Consulta el [alcance de la reutilización de datos](docs/05-data-sources.md#decisión-para-la-beta-pública-de-mundiflux).
+La **beta pública** muestra la última edición comprobada. La fecha que aparece junto al título corresponde a la última sesión común del archivo, no al momento de la visita. En **Créditos y privacidad** se identifica al responsable, se distingue la fuente de los cálculos y se explica qué información recibe el alojamiento. Consulta el [alcance de la reutilización de datos](docs/05-data-sources.md#decisión-para-la-beta-pública-de-mundiflux).
 
 ## Versiones
 
@@ -12,7 +12,7 @@ El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzami
 
 El mantenedor prueba la entrega antes del commit y sube exactamente esos bytes después del push. Los dos comandos son locales: no hay publicación por cada push, integración Git de Pages ni credenciales en GitHub Actions.
 
-1. Incrementa la versión de `package.json`. Conserva el ZIP aprobado del BCE y prepara con `git add` solo los archivos que quieras publicar.
+1. Incrementa la versión de `package.json`. Usa el ZIP de la última edición publicada (descárgalo desde el pie de la web y coteja su SHA-256 con `payload.edition` de GitHub Deployments). Si hay una copia de desarrollo distinta, consérvala aparte antes de sustituirla en `src/lib/eurofxref-hist.zip`. Prepara con `git add` solo los archivos que quieras publicar.
 2. Ejecuta `pnpm run verify`. Exige que no queden cambios sin preparar. Prueba y compila una copia temporal de los archivos del índice, con el ZIP local y las dependencias instaladas. Tras las pruebas, los tipos y Chromium, copia el resultado a `build/` y guarda en `.svelte-kit/` un sello del árbol de Git y de esos archivos.
 3. Revisa `git diff --cached`, haz el commit y crea la etiqueta anotada. Desde la rama de la entrega, publica ambos en una operación sin forzar:
 
@@ -27,6 +27,16 @@ El mantenedor prueba la entrega antes del commit y sube exactamente esos bytes d
 La publicación comprueba la entrega sellada, el commit, `main` y la etiqueta en GitHub. Guarda ZIP y huellas en una carpeta por versión y comprueba la restauración local, no la sincronización remota. Registra el commit en [GitHub Deployments](https://github.com/aivm23/MundiFlux/deployments), sube solo el sitio estático y exige coincidencia por HTTPS en [mundiflux.com](https://mundiflux.com/), incluidas las cabeceras HTML y dos respuestas 404. En estas últimas Pages usa `Cache-Control: no-store`. El respaldo no admite enlaces simbólicos.
 
 Si cambia la entrega, vuelve a probar antes de publicar. Nunca muevas una etiqueta publicada. Si Pages ya aceptó la carga pero falla la comprobación o el registro final, conserva el ID y la URL impresos: comprueba el sitio y corrige el estado de ese despliegue en GitHub, sin repetir la subida. Una comprobación fallida no revierte automáticamente la publicación.
+
+## Actualizar los datos de producción
+
+`pnpm run daily` comprueba el corte de la última entrega confirmada en GitHub contra el respaldo local de Nextcloud. Requiere la versión ya publicada, el árbol limpio, los mismos accesos que `release` y el puerto 4173 libre. No modifica el ZIP de desarrollo ni ejecuta commits o pushes.
+
+El control se fija a las **17:30 en Europe/Berlin**. El [BCE](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) suele publicar alrededor de las 16:00 CET. Se cuentan días laborables salvo [cierres TARGET](https://www.ecb.europa.eu/ecb/contacts/working-hours/html/index.en.html), no todos los festivos de oficina. Antes de 2028 hay que revisar el calendario de `scripts/daily.ts`.
+
+Sin sesiones pendientes no se descarga ni se publica. Si faltan varias, el ZIP debe cubrirlas todas, sin revisiones de las cotizaciones previas. Un error de descarga o comprobación detiene el proceso. La entrega se prueba y compila en aislamiento y se comprueba que la producción no haya cambiado antes de cargarla. Cada nueva edición conserva la etiqueta de la aplicación y añade fecha y SHA-256 del original al despliegue. La copia de recuperación usa `<etiqueta>-AAAA-MM-DD`.
+
+`release` y `daily` se excluyen mediante `.publicando` en la carpeta de producción. Si el proceso se interrumpió, comprueba antes los procesos activos, GitHub Deployments, Pages y las huellas del respaldo. No repitas una carga aceptada. Solo si no queda ningún publicador activo y el estado está conciliado, retira el directorio vacío con `rmdir`. Una carpeta de respaldo incompleta se conserva aparte; nunca se sobrescribe.
 
 ## Probar en local
 
@@ -74,7 +84,7 @@ Si aparece «Revisar el anunciador de SvelteKit antes de publicar.», comprueba 
 
 La entrega se hace en un proyecto de Pages independiente, solo con el contenido comprobado de `build/`. No se publica el ZIP privado de prueba, el repositorio ni el inventario de recuperación. Conserva juntos el árbol de la entrega y sus huellas fuera del alojamiento. Para recuperar una edición, comprueba las huellas y restaura el árbol entero o usa una versión de producción anterior de Pages ya verificada. Comprueba después HTTPS, raíz, ambos idiomas, las cabeceras y la huella del original. Pide una ruta y un recurso inexistentes: ambos deben devolver HTTP 404 con enlaces a `/es/fx/` y `/en/fx/`.
 
-Esta beta fechada no acredita la operación diaria ni las comprobaciones manuales descritas en la [decisión de la prueba privada](docs/16-decision-de-lanzamiento.md).
+Un ciclo ejecutado a mano no demuestra que exista una tarea diaria programada. El [paquete privado inicial](docs/16-decision-de-lanzamiento.md) se conserva por separado.
 
 ## Piloto local sin conexión al BCE
 
