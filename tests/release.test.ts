@@ -7,7 +7,7 @@ import { unzipSync, zipSync } from 'fflate';
 import { syntheticZip } from './pilot-fixture.ts';
 import { digest } from '../src/lib/ecb.ts';
 import { editionId } from '../src/lib/updates.ts';
-import { restoreDaily } from '../scripts/difference.ts';
+import * as differences from '../scripts/difference.ts';
 import { dailyZip, quotes, recentXml } from './updates-fixture.ts';
 import { daily, prepare, release } from '../scripts/release.ts';
 
@@ -347,7 +347,7 @@ it('publishes one new edition under the same code tag and never republishes unch
   expect(commands).toEqual(['test', 'check', 'build', 'exec playwright test --project=chromium']);
   const name = tag + '-2026-12-18-' + payload.archive_sha256;
   const zip = readFileSync(join(backup, name, 'MundiFlux-' + name + '.zip'));
-  const files = restoreDaily(zip, saved);
+  const files = differences.restoreDaily(zip, saved);
   const filename = [...files.keys()].find(k => /^updates-[a-f0-9]{64}\.zip$/.test(k))!;
   const pack = files.get(filename)!;
   expect(filename).toBe('updates-' + await digest(pack) + '.zip');
@@ -391,6 +391,23 @@ it('refuses to upload if the fixed ZIP changes during final confirmation', async
   await expect(daily(root, backup, friday)).rejects.toThrow('No coincide la base del respaldo diario.');
   expect(events).toEqual(['BCE', 'create', 'in_progress', 'failure']);
   expect(readFileSync(path, 'utf8')).toBe('changed');
+});
+
+it('does not overwrite a rollback that happens during the final disk recovery', async () => {
+  await initial();
+  const real = differences.restoreDaily;
+  const recovery = vi.spyOn(differences, 'restoreDaily').mockImplementation((zip, base) => {
+    const restored = real(zip, base);
+    if (state === 'in_progress') production = url;
+    return restored;
+  });
+  try {
+    await expect(daily(root, join(root, 'backup'), friday)).rejects.toThrow('La producción de Pages ha cambiado.');
+    expect(production).toBe(url);
+    expect(events).toEqual(['BCE', 'create', 'in_progress', 'failure']);
+  } finally {
+    recovery.mockRestore();
+  }
 });
 
 it('blocks a daily ZIP if the recent feed revises the previous session or differs on the new one', async () => {
@@ -532,6 +549,35 @@ it('records a lost start response as a failure and can still use the live succes
   expect(events.at(-1)).toBe('success');
 });
 
+function expectSiteReadsOnly() {
+  const paths = [...assets.keys()].filter(path => path !== '/_headers')
+    .flatMap(path => path === '/404.html' ? ['/pagina-inexistente', '/es/fx/recurso-ausente.js'] : [path]);
+  expect(events.toSorted()).toEqual(paths.sort());
+  events.length = 0;
+}
+
+it('still checks the live site when the verified software release is already active', async () => {
+  await initial();
+  failed = '/en/fx/';
+  await expect(release(root, join(root, 'backup'))).rejects.toThrow('HTTP 522: /en/fx/');
+  expect(events.at(-1)).toBe(failed);
+  expect(events.every(event => event.startsWith('/'))).toBe(true);
+});
+
+it('does not upload the same verified software twice or lock out the next daily update', async () => {
+  await initial();
+  const backup = join(root, 'backup');
+  const before = production;
+  const count = deployId;
+  await release(root, backup);
+  expectSiteReadsOnly();
+  expect(deployId).toBe(count);
+  expect(production).toBe(before);
+  await daily(root, backup, friday);
+  expect(events.slice(0, 4)).toEqual(['BCE', 'create', 'in_progress', 'upload']);
+  expect(events.at(-1)).toBe('success');
+});
+
 it('uses the matching verified release after Pages rolls back to an older URL', async () => {
   await initial();
   const before = production;
@@ -544,8 +590,11 @@ it('uses the matching verified release after Pages rolls back to an older URL', 
   expect([...assets.keys()].some(name => name.startsWith('/updates'))).toBe(false);
   events.length = 0;
   await release(root, join(root, 'backup'));
-  expect(events.slice(0, 3)).toEqual(['create', 'in_progress', 'upload']);
-  expect(events.at(-1)).toBe('success');
+  expectSiteReadsOnly();
+  expect(production).toBe(before);
+  await expect(daily(root, join(root, 'backup'), friday)).rejects.toThrow('La entrega ya existe en Pages.');
+  expect(events).toEqual(['BCE']);
+  expect(production).toBe(before);
 });
 
 it.each([404, 503])('reports a historical Pages HTTP %s without losing a unique confirmed match', async status => {
@@ -567,8 +616,11 @@ it.each(['newest', 'restored'])('never substitutes a duplicate for an unavailabl
   await initial();
   const backup = join(root, 'backup');
   const earlier = production;
-  await release(root, backup);
-  expect(production).not.toBe(earlier);
+  // Duplicate left by an external operator, not created by the publisher.
+  past.unshift({ id: deployId++, payload, state, url: earlier });
+  lastSuccess = deployId;
+  confirmed = production = 'https://duplicate.mundiflux.pages.dev';
+  published.set(production, new Map(assets));
   expect(published.get(earlier)).toEqual(published.get(production));
   if (active === 'restored') production = earlier;
   const before = production;

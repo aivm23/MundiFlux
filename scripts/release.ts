@@ -193,7 +193,19 @@ function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snap
     }
   }
   verify();
-  return { digest, verify };
+
+  // Keep the ZIP reads and decompression before the final network check. Detect a
+  // replacement during that check without reopening either archive afterwards.
+  function revision() {
+    const fixed = backupPath(backup, tag);
+    const copy = backupPath(backup, tag, cutoff, digest);
+    return [join(fixed.dir, fixed.name), join(copy.dir, copy.name), join(copy.dir, copy.name + '.sha256')]
+      .map(file => {
+        const { dev, ino, size, ctimeNs } = lstatSync(file, { bigint: true });
+        return `${dev}:${ino}:${size}:${ctimeNs}`;
+      }).join('/');
+  }
+  return { digest, verify, revision };
 }
 
 async function checkSite(files: Map<string, Buffer>) {
@@ -230,7 +242,7 @@ function checkedCommit(root: string, tag: string) {
   return sha;
 }
 
-async function liveProduction(cwd = tmpdir()) {
+async function liveProduction(cwd = tmpdir(), candidate?: ReturnType<typeof snapshot>) {
   const history = JSON.parse(execFileSync('wrangler', ['pages', 'deployment', 'list', '--project-name', 'mundiflux',
     '--environment', 'production', '--json'], { cwd, encoding: 'utf8', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
   // A rollback need not reorder the production deployments.
@@ -255,19 +267,22 @@ async function liveProduction(cwd = tmpdir()) {
       unavailable.add(Deployment);
       continue;
     }
+    if (candidate && html.equals(candidate.files.get('es/fx/index.html')!)) {
+      throw Error('La entrega ya existe en Pages.');
+    }
     if (!live.equals(html)) continue;
     if (match && match !== Deployment) throw Error('No se pudo confirmar la edición pública de Pages.');
     match = Deployment;
   }
   if (!match) throw Error('La producción de Pages ha cambiado.');
-  if (unavailable.size) confirmDistinctDeployments(live, match, unavailable);
+  if (unavailable.size) confirmDistinctDeployments(live, match, unavailable, candidate);
   // Re-sample after the scan: a rollback can happen while historical URLs are pending.
   if (!live.equals(await page(site))) throw Error('La producción de Pages ha cambiado.');
   return match;
 }
 
-async function assertProduction(previous: string, cwd: string) {
-  if (await liveProduction(cwd) !== previous) throw Error('La producción de Pages ha cambiado.');
+async function assertProduction(previous: string, cwd: string, candidate: ReturnType<typeof snapshot>) {
+  if (await liveProduction(cwd, candidate) !== previous) throw Error('La producción de Pages ha cambiado.');
 }
 
 function production(path: string) {
@@ -283,7 +298,8 @@ function deploymentStatus(id: number) {
 }
 
 // Only a confirmed, distinct release can rule out an unreadable URL, in either rollback order.
-function confirmDistinctDeployments(live: Buffer, match: string, unavailable: Set<string>) {
+function confirmDistinctDeployments(live: Buffer, match: string, unavailable: Set<string>,
+  candidate?: ReturnType<typeof snapshot>) {
   const pending = new Set([match, ...unavailable]);
   const confirmed = new Map<string, { version: string; edition?: string }>();
   for (const record of deployments()) {
@@ -305,7 +321,8 @@ function confirmDistinctDeployments(live: Buffer, match: string, unavailable: Se
   }
   for (const url of unavailable) {
     const other = confirmed.get(url);
-    if (!other || (current.version === other.version &&
+    if (!other || (candidate && candidate.tag === other.version &&
+        (!other.edition || other.edition === candidate.edition)) || (current.version === other.version &&
         (!current.edition || !other.edition || current.edition === other.edition))) {
       throw Error('No se pudo confirmar la edición pública de Pages.');
     }
@@ -425,6 +442,14 @@ export async function release(root: string, backup: string) {
     const previous = await latest();
     const active = await restored(backup, previous);
     if (active.id !== bundle.edition) throw Error('Usa el ZIP de la última edición publicada.');
+    if (previous.tag === bundle.tag && previous.sha === sha && !previous.cutoff) {
+      if (backupSite(backup, bundle, active.base).digest !== previous.digest) {
+        throw Error('No coincide el respaldo de producción.');
+      }
+      await checkSite(bundle.files);
+      console.log(`La versión ${bundle.tag} ya está publicada.`);
+      return;
+    }
     await publish(backup, bundle, sha, previous.url, active.base);
   });
 }
@@ -445,8 +470,8 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, bytes);
     }
-    await assertProduction(previous, temp);
-    const { digest: archive, verify } = backupSite(backup, bundle, source, cutoff);
+    await assertProduction(previous, temp, bundle);
+    const { digest: archive, verify, revision } = backupSite(backup, bundle, source, cutoff);
     const { id, sha: recorded } = post('', { ref: sha, environment: 'production', auto_merge: false,
       production_environment: true, description: `MundiFlux ${label}`,
       payload: { version: tag, archive_sha256: archive, cutoff, edition: bundle.edition } });
@@ -456,8 +481,10 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
     let url: string;
     try {
       if (post(statuses, { state: 'in_progress' }).state !== 'in_progress') throw Error('GitHub no confirmó el inicio.');
-      await assertProduction(previous, temp);
+      const before = cutoff ? revision() : undefined;
       if (cutoff) verify();
+      await assertProduction(previous, temp, bundle);
+      if (cutoff && revision() !== before) throw Error('No coincide la base del respaldo diario.');
       const output = join(temp, 'wrangler.ndjson');
       execFileSync('wrangler', ['pages', 'deploy', 'build', '--project-name', 'mundiflux', '--branch', 'main',
         '--commit-hash', sha, '--commit-message', `MundiFlux ${label}`], {
