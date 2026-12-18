@@ -1,6 +1,6 @@
 {
   "name": "mundiflux",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -14,6 +14,8 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run tests",
     "build": "vite build",
+    "verify": "node scripts/release.ts verify",
+    "release": "node scripts/release.ts release",
     "preview": "vite preview"
   },
   "dependencies": {

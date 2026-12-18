@@ -1,0 +1,143 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { hash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { unzipSync } from 'fflate';
+import { prepare, release } from '../scripts/release.ts';
+
+const cli = vi.hoisted(() => vi.fn());
+vi.mock('node:child_process', () => ({ execFileSync: cli }));
+
+const sha = 'a'.repeat(40);
+const tag = 'v0.1.0-beta.2';
+const url = 'https://1234abcd.mundiflux.pages.dev';
+const original = 'synthetic';
+const id = hash('sha256', original);
+let root: string;
+let remote: string;
+let releasedTag: string;
+const commands: string[] = [];
+let failed: string;
+const events: string[] = [];
+const assets = new Map<string, string>();
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'mundiflux-test-'));
+  remote = sha;
+  releasedTag = sha;
+  commands.length = 0;
+  failed = '';
+  events.length = 0;
+  assets.clear();
+  mkdirSync(join(root, '.svelte-kit'));
+  mkdirSync(join(root, 'backup'));
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: tag.slice(1) }));
+  mkdirSync(join(root, 'src/lib'), { recursive: true });
+  writeFileSync(join(root, 'src/lib/eurofxref-hist.zip'), original);
+  for (const file of ['index.html', 'es/fx/index.html', 'en/fx/index.html', '404.html', '_headers',
+    '_app/immutable/assets/data.zip', 'licencia.txt', 'avisos-terceros.txt', 'manrope-OFL.txt',
+    'mundiflux.svg', 'aivm23-logo.svg', 'aivm23-logo-fondo-claro.svg']) {
+    const content = file.endsWith('.zip') ? original : file === '_headers' ? '/*\n  Content-Security-Policy: test\n'
+      : file + ' MundiFlux ' + tag + ' · MF11 ' + id;
+    const path = join(root, 'build', file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+    assets.set('/' + file.replace(/index\.html$/, ''), content);
+  }
+  cli.mockImplementation((cmd, args, opts) => {
+    if (cmd === 'git') {
+      if (args[0] === 'ls-remote') return remote + '\trefs/heads/main\n' + releasedTag + '\trefs/tags/' + tag + '^{}\n';
+      return ['rev-parse', 'write-tree'].includes(args[0]) ? sha : '';
+    }
+    if (cmd === 'pnpm') {
+      commands.push(args.join(' '));
+      return '';
+    }
+    if (cmd === 'gh') {
+      const data = JSON.parse(opts.input);
+      events.push(data.state ?? 'create');
+      if (!data.state) expect(data).toMatchObject({ ref: sha, environment: 'production', auto_merge: false });
+      if (data.state === 'success') expect(data.log_url).toBe(url);
+      return JSON.stringify({ id: 42, sha, state: data.state });
+    }
+    expect(cmd).toBe('wrangler');
+    if (args[1] === 'deployment') return JSON.stringify([{ Deployment: url }]);
+    expect(args).toContain(sha);
+    expect(readFileSync(join(opts.cwd, 'build/es/fx/index.html'), 'utf8')).toContain(id);
+    events.push('upload');
+    writeFileSync(opts.env.WRANGLER_OUTPUT_FILE_PATH, JSON.stringify({
+      type: 'pages-deploy', pages_project: 'mundiflux', url
+    }));
+    return '';
+  });
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    const seen = assets.get(path);
+    events.push(path);
+    return new Response(seen ?? assets.get('/404.html'), {
+      status: failed === path ? 522 : seen ? 200 : 404, headers: { 'Content-Security-Policy': 'test' }
+    });
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  rmSync(root, { recursive: true, force: true });
+});
+
+it('publishes only the tested, committed and pushed release, archiving every file first', async () => {
+  prepare(root);
+  await release(root, join(root, 'backup'));
+  expect(events.slice(0, 3)).toEqual(['create', 'in_progress', 'upload']);
+  expect(events).toContain('/en/fx/');
+  expect(events).toContain('/_app/immutable/assets/data.zip');
+  expect(events.at(-1)).toBe('success');
+  const zip = readFileSync(join(root, 'backup', tag, 'MundiFlux-' + tag + '.zip'));
+  expect(Object.keys(unzipSync(zip))).toHaveLength(assets.size + 1);
+});
+
+it('does not deploy an unpushed tag even when main matches', async () => {
+  prepare(root);
+  releasedTag = 'b'.repeat(40);
+  await expect(release(root, join(root, 'backup'))).rejects.toThrow(/etiqueta/);
+  expect(events).toEqual([]);
+});
+
+it('requires the complete local test sequence to issue the proof', () => {
+  prepare(root);
+  expect(commands).toEqual(['test', 'check', 'build', 'exec playwright test --project=chromium']);
+});
+
+it('does not replace an existing backup or contact the hosts', async () => {
+  prepare(root);
+  const path = join(root, 'backup', tag);
+  mkdirSync(path);
+  const zip = join(path, 'MundiFlux-' + tag + '.zip');
+  writeFileSync(zip, 'protected');
+  await expect(release(root, join(root, 'backup'))).rejects.toThrow(/sobrescribirá/);
+  expect(readFileSync(zip, 'utf8')).toBe('protected');
+  expect(events).toEqual([]);
+});
+
+it('stops before remote changes if main no longer matches', async () => {
+  prepare(root);
+  remote = 'b'.repeat(40);
+  await expect(release(root, join(root, 'backup'))).rejects.toThrow(/main/);
+  expect(events).toEqual([]);
+});
+
+it('rejects a changed client after verification without contacting either host', async () => {
+  prepare(root);
+  writeFileSync(join(root, 'build/index.html'), 'changed');
+  await expect(release(root, join(root, 'backup'))).rejects.toThrow(/verificada/);
+  expect(events).toEqual([]);
+});
+
+it('records failure instead of success when a published file returns 522', async () => {
+  prepare(root);
+  failed = '/en/fx/';
+  await expect(release(root, join(root, 'backup'))).rejects.toThrow(/522/);
+  expect(events.at(-1)).toBe('failure');
+  expect(events).not.toContain('success');
+});

@@ -8,6 +8,26 @@ La **beta pública** es una edición fechada, sin actualización diaria. La fech
 
 El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzamiento tiene una etiqueta Git `v<versión>`. Para una nueva beta del mismo ciclo se incrementa el último número de `-beta.N`. La versión de la aplicación no sustituye a la del método MF-FX ni a la huella del ZIP. Para consultar el SHA-256 completo, abre el botón de versión o, sin JavaScript, despliega la metodología. Los enlaces compartidos siguen identificando los datos por su huella.
 
+## Publicar una versión
+
+El mantenedor prueba la entrega antes del commit y sube exactamente esos bytes después del push. Los dos comandos son locales: no hay publicación por cada push, integración Git de Pages ni credenciales en GitHub Actions.
+
+1. Incrementa la versión de `package.json`. Conserva el ZIP aprobado del BCE y prepara con `git add` solo los archivos que quieras publicar.
+2. Ejecuta `pnpm run verify`. Exige que no queden cambios sin preparar. Ejecuta pruebas, tipos, compilación y Chromium, y sella el árbol del índice y los archivos de `build/` en `.svelte-kit/`.
+3. Revisa `git diff --cached`, haz el commit y crea la etiqueta anotada. Desde la rama de la entrega, publica ambos en una operación sin forzar:
+
+   ```sh
+   version="v$(node -p "require('./package.json').version")"
+   git tag -a "$version" -m "MundiFlux $version"
+   git push --atomic origin HEAD:refs/heads/main "refs/tags/$version"
+   ```
+
+4. Ejecuta `pnpm run release` con GitHub CLI y Wrangler 4 en el `PATH`, autenticados previamente para el repositorio y el proyecto Pages `mundiflux`. Debe existir la carpeta local `~/Nextcloud/Proyectos/MundiFlux/Produccion/`. Ningún paso descarga ni actualiza datos.
+
+La publicación comprueba la entrega sellada, el commit, `main` y la etiqueta en GitHub. Guarda ZIP y huellas en una carpeta por versión y comprueba la restauración local, no la sincronización remota. Registra el commit en [GitHub Deployments](https://github.com/aivm23/MundiFlux/deployments), sube solo el sitio estático y exige coincidencia por HTTPS en [mundiflux.com](https://mundiflux.com/), incluidas las cabeceras HTML y dos respuestas 404.
+
+Si cambia la entrega, vuelve a probar antes de publicar. Nunca muevas una etiqueta publicada. Si Pages ya aceptó la carga pero falla la comprobación o el registro final, conserva el ID y la URL impresos: comprueba el sitio y corrige el estado de ese despliegue en GitHub, sin repetir la subida. Una comprobación fallida no revierte automáticamente la publicación.
+
 ## Probar en local
 
 Con Node 24.16 o superior y pnpm 12.18, desde la raíz:
