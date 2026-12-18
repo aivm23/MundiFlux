@@ -22,7 +22,7 @@ El mantenedor prueba la entrega antes del commit y sube exactamente esos bytes d
    git push --atomic origin HEAD:refs/heads/main "refs/tags/$version"
    ```
 
-4. Ejecuta `pnpm run release` con GitHub CLI y Wrangler 4 en el `PATH`, autenticados previamente para el repositorio y el proyecto Pages `mundiflux`. Debe existir la carpeta local `~/Nextcloud/Proyectos/MundiFlux/Produccion/`. Ningún paso descarga ni actualiza datos.
+4. Ejecuta `pnpm run release` con GitHub CLI y Wrangler 4 en el `PATH`, autenticados previamente para el repositorio y el proyecto Pages `mundiflux`. Debe existir la carpeta privada de respaldos, por defecto `~/Nextcloud/Proyectos/MundiFlux/Produccion/` o la [ubicación configurada](#trasladar-el-publicador-a-otra-máquina). Ningún paso descarga ni actualiza datos.
 
 La publicación comprueba la entrega sellada, el commit, `main` y la etiqueta en GitHub. Guarda ZIP y huellas en una carpeta por versión y comprueba la restauración local, no la sincronización remota. Registra el commit en [GitHub Deployments](https://github.com/aivm23/MundiFlux/deployments), sube solo el sitio estático y exige coincidencia por HTTPS en [mundiflux.com](https://mundiflux.com/), incluidas las cabeceras HTML y dos respuestas 404. En estas últimas Pages usa `Cache-Control: no-store`. El respaldo no admite enlaces simbólicos.
 
@@ -30,7 +30,7 @@ Repetir `pnpm run release` con la misma versión activa, commit y copia verifica
 
 ## Actualizar los datos de producción
 
-`pnpm run daily` comprueba el corte de la última entrega confirmada en GitHub contra el respaldo local de Nextcloud. Requiere la versión ya publicada, el árbol limpio, los mismos accesos que `release` y el puerto 4173 libre. No modifica el ZIP de desarrollo ni ejecuta commits o pushes.
+`pnpm run daily` comprueba el corte de la última entrega confirmada en GitHub contra el respaldo local de producción. Requiere la versión ya publicada, el árbol limpio, los mismos accesos que `release` y el puerto 4173 libre. No modifica el ZIP de desarrollo ni ejecuta commits o pushes.
 
 El control se fija a las **17:30 en Europe/Berlin**. El [BCE](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) suele publicar alrededor de las 16:00 CET. Se cuentan días laborables salvo [cierres TARGET](https://www.ecb.europa.eu/ecb/contacts/working-hours/html/index.en.html), no todos los festivos de oficina. Antes de 2028 hay que revisar el calendario de `src/lib/updates.ts`.
 
@@ -55,6 +55,23 @@ Si alguien restaura una entrega anterior en Pages, `daily` no deshace esa decisi
 3. Comprueba la fecha y las descargas en ambos idiomas del dominio. Ejecuta `pnpm run daily` para verificar qué edición está activa y procesar solo las sesiones pendientes. Sin novedades, no repite la carga.
 
 Si el mensaje solo dice «La entrega ya existe en Pages», no hay una reactivación verificada. Concilia primero la URL, GitHub y el respaldo.
+
+### Trasladar el publicador a otra máquina
+
+`pnpm run daily` comprueba las sesiones pendientes una vez y termina. **No requiere systemd ni Nextcloud**. El programador solo debe ejecutarlo desde la raíz de la versión publicada a las 17:30 de Berlín (incluido el horario de verano) y avisar si el proceso falla. No uses la carpeta de desarrollo para una ejecución desatendida.
+
+1. **Detén el programador de origen** y espera a que termine la ejecución activa. Concilia antes cualquier intento incompleto. Solo debe haber un publicador: `.publicando` no coordina dos máquinas con copias sincronizadas.
+2. En el destino, prepara una copia limpia del commit etiquetado de producción, con su etiqueta anotada y acceso al remoto. Instala Node ≥24.16, pnpm 12.18, Git, GitHub CLI, Wrangler 4 y Chromium. Ejecuta `pnpm install --frozen-lockfile` con las dependencias de desarrollo. No copies `node_modules`, perfiles ni credenciales. Autoriza GitHub y Pages por separado en el destino y comprueba que funcionan sin interacción.
+3. Traslada el directorio privado de respaldos fuera del repositorio. Conserva nombres, permisos y huellas; verifica la [base y la diferencia activa](docs/06-data-engineering.md#recuperar-una-edición-diaria) contra GitHub. El clon no contiene los datos. No necesitas el ZIP de desarrollo ni ejecutar `pnpm data`.
+4. Configura en el proceso y en su programador las rutas absolutas que correspondan. Por ejemplo:
+
+   ```sh
+   export MUNDIFLUX_BACKUP_DIR=/srv/mundiflux/respaldos
+   export MUNDIFLUX_CHROMIUM=/opt/chromium/chrome
+   ```
+
+   `release` y `daily` deben usar **la misma carpeta** existente, escribible y sin enlaces simbólicos. Si omites las variables se conservan los valores locales anteriores. Una ruta explícita vacía o relativa es un error; no se busca otra copia. Define también el `PATH` de las herramientas en el entorno del programador.
+5. Con el puerto 4173 libre, ejecuta `pnpm run daily` **solo en el destino**. Es una ejecución real: si faltan sesiones puede publicar. Comprueba el corte y el estado de GitHub y Pages. Activa el nuevo horario únicamente después de verificar el resultado. Para volver al origen, aplica el mismo procedimiento en sentido inverso con las copias vigentes.
 
 ## Probar en local
 
@@ -92,7 +109,7 @@ Elige un par en los selectores o pulsa una fila de la clasificación para cambia
 
 **Compartir** copia un enlace fijado a la edición, el par, las fechas y la vista de clasificación o cruces. Funciona entre navegadores con acceso al mismo sitio, no expone el servidor local a Internet. Si la edición no coincide, elegir los datos actuales es una acción explícita. El navegador verifica la base y, si existen, las novedades y la identidad combinada antes de mostrar el explorador. Reutiliza la base con nombre inmutable si sigue en caché y revalida `/updates-<SHA-256>.zip`. Si la edición cambia, el enlace anterior conserva su propia huella y puede dejar de estar disponible; nunca apunta al paquete nuevo. Si falla una comprobación, no mezcla ediciones. La primera visita requiere unos 645 kB de histórico original, por encima del objetivo inicial de 200 kB, más las novedades.
 
-Con el sitio compilado y Chromium instalado en `/usr/bin/chromium`, ejecuta `pnpm exec playwright test --project=chromium`. Las pruebas sirven temporalmente la compilación en el puerto 4173.
+Con el sitio compilado y Chromium instalado en `/usr/bin/chromium` o en la ruta indicada por `MUNDIFLUX_CHROMIUM`, ejecuta `pnpm exec playwright test --project=chromium`. Las pruebas sirven temporalmente la compilación en el puerto 4173.
 
 La compilación incluye las licencias de las bibliotecas en `build/avisos-terceros.txt`. Sirve `build/` completo en la raíz del servidor. Si tienes el [paquete privado de prueba](docs/16-decision-de-lanzamiento.md), verifica su inventario antes de abrirlo. El paquete y su `SHA256SUMS` se preparan aparte, no los genera `pnpm build` ni se distribuyen con el repositorio.
 

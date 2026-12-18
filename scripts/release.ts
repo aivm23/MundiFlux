@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { hash } from 'node:crypto';
 import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { unzipSync, zipSync } from 'fflate';
 import { identifyHistory, type Session } from '../src/lib/ecb.ts';
 import { readUpdates } from '../src/lib/updates.ts';
@@ -456,6 +456,12 @@ async function restored(backup: string, previous: Published) {
   return { id, base, last, original, pack, dailyFiles, software: cutoff && !marker ? undefined : software };
 }
 
+function backupDirectory() {
+  const dir = process.env.MUNDIFLUX_BACKUP_DIR ?? join(homedir(), 'Nextcloud/Proyectos/MundiFlux/Produccion');
+  if (!isAbsolute(dir)) throw Error('MUNDIFLUX_BACKUP_DIR debe ser una ruta absoluta.');
+  return dir;
+}
+
 async function exclusive(backup: string, run: () => Promise<void>) {
   if (realpathSync(backup) !== resolve(backup)) throw Error('El respaldo no admite enlaces simbólicos.');
   const marker = join(backup, '.publicando');
@@ -485,7 +491,7 @@ async function reactivation(backup: string, active: Published, last: string, tar
     'comprueba que la activa no cambió y usa Workers & Pages → mundiflux → Deployments → All deployments → ⋯ → Rollback to this deployment. Después ejecuta pnpm run daily.');
 }
 
-export async function daily(root: string, backup: string, now = new Date()) {
+export async function daily(root: string, backup = backupDirectory(), now = new Date()) {
   await exclusive(backup, async () => {
     const tag = version(root);
     const sha = checkedCommit(root, tag);
@@ -514,7 +520,7 @@ export async function daily(root: string, backup: string, now = new Date()) {
   });
 }
 
-export async function release(root: string, backup: string) {
+export async function release(root: string, backup = backupDirectory()) {
   const bundle = snapshot(root);
   const proof = JSON.parse(readFileSync(join(root, stamp), 'utf8'));
   if (proof.tree !== git(root, 'rev-parse', 'HEAD^{tree}') || proof.seal !== bundle.seal || proof.tag !== bundle.tag) {
@@ -595,11 +601,10 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
 }
 
 if (import.meta.main) {
-  const backup = join(homedir(), 'Nextcloud/Proyectos/MundiFlux/Produccion');
   const usage = 'Usa pnpm run verify, pnpm run release o pnpm run daily sin argumentos adicionales.';
   if (process.argv.length !== 3) throw Error(usage);
   if (process.argv[2] === 'verify') prepare(process.cwd());
-  else if (process.argv[2] === 'release') await release(process.cwd(), backup);
-  else if (process.argv[2] === 'daily') await daily(process.cwd(), backup);
+  else if (process.argv[2] === 'release') await release(process.cwd());
+  else if (process.argv[2] === 'daily') await daily(process.cwd());
   else throw Error(usage);
 }

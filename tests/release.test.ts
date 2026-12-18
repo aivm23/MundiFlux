@@ -208,6 +208,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   rmSync(root, { recursive: true, force: true });
 });
@@ -342,6 +343,64 @@ async function initial() {
 }
 
 const friday = new Date('2026-12-18T16:30Z');
+
+it('moves the publisher and its recovery pair without a development ZIP or a scheduler', async () => {
+  const store = join(root, 'private backups');
+  renameSync(join(root, 'backup'), store);
+  vi.stubEnv('MUNDIFLUX_BACKUP_DIR', store);
+  prepare(root);
+  await release(root);
+  expect(events.at(-1)).toBe('success');
+
+  const runner = join(root, 'other checkout');
+  mkdirSync(join(runner, 'node_modules'), { recursive: true });
+  writeFileSync(join(runner, 'package.json'), readFileSync(join(root, 'package.json')));
+  events.length = commands.length = 0;
+  await daily(runner, undefined, friday);
+  expect(events.filter(event => !event.startsWith('/'))).toEqual(['BCE', 'create', 'in_progress', 'upload', 'success']);
+  expect(payload.cutoff).toBe('2026-12-18');
+  const copies = readdirSync(store);
+  expect(copies).toContain(tag);
+  expect(copies).toContain(tag + '-2026-12-18-' + payload.archive_sha256);
+
+  const relocated = join(root, 'moved store');
+  renameSync(store, relocated);
+  vi.stubEnv('MUNDIFLUX_BACKUP_DIR', relocated);
+  events.length = commands.length = 0;
+  const count = deployId;
+  await daily(runner, undefined, friday);
+  expect(events).toEqual([]);
+  expect(commands).toEqual([]);
+  expect(deployId).toBe(count);
+  expect(reconciliations).toBe(1);
+  expect(readdirSync(relocated)).toEqual(copies);
+  expect(readdirSync(runner).sort()).toEqual(['node_modules', 'package.json']);
+});
+
+it('keeps the original backup directory when no location is set', async () => {
+  vi.stubEnv('HOME', root);
+  vi.stubEnv('MUNDIFLUX_BACKUP_DIR', undefined);
+  const dir = join(root, 'Nextcloud/Proyectos/MundiFlux/Produccion');
+  mkdirSync(dirname(dir), { recursive: true });
+  renameSync(join(root, 'backup'), dir);
+  prepare(root);
+  await release(root);
+  expect(events.at(-1)).toBe('success');
+  events.length = 0;
+  await daily(root, undefined, new Date('2026-12-18T12:00Z'));
+  expect(events).toEqual([]);
+  expect(readdirSync(dir)).toContain(tag);
+});
+
+it.each(['', 'relative'])('does not silently use a default for an invalid backup path %j', async path => {
+  vi.stubEnv('MUNDIFLUX_BACKUP_DIR', path);
+  const message = 'MUNDIFLUX_BACKUP_DIR debe ser una ruta absoluta.';
+  await expect(daily(root, undefined, friday)).rejects.toThrow(message);
+  await expect(release(root)).rejects.toThrow(message);
+  expect(events).toEqual([]);
+  expect(commands).toEqual([]);
+  expect(readdirSync(join(root, 'backup'))).toEqual(['v0.1.0-beta.2']);
+});
 
 it('publishes one new edition under the same code tag and never republishes unchanged data', async () => {
   await initial();
