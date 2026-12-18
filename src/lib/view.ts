@@ -16,7 +16,7 @@ export function startOf(days: string[], period: Period) {
 }
 
 export function inEdition(days: string[], value: string) {
-  if (value.length !== 10 || value < days[0] || value > days.at(-1)!) return false;
+  if (!days.length || value.length !== 10 || value < days[0] || value > days.at(-1)!) return false;
   const date = new Date(value);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }

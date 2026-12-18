@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFile } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -82,6 +82,18 @@ test('local pilot: overlapping releases and full restoration from an independent
     const b = await reconcile(a, days, async () => syntheticZip(days, '0.9600'));
     const backupB = await build(app, join(root, 'B'), b);
     const c = await reconcile(a, days, async () => syntheticZip(days, '0.9800'));
+    // Observe the public choose callback in C only, before the URL hides implicit endpoints.
+    const fx = join(app, 'src/routes/[lang=locale]/fx');
+    await rename(join(fx, 'Explorer.svelte'), join(fx, 'Original.svelte'));
+    await writeFile(join(fx, 'Explorer.svelte'), `
+      <script>
+        import Explorer from './Original.svelte';
+        let { choose, ...props } = $props();
+        let emitted = $state();
+      </script>
+      <Explorer {...props} choose={next => { emitted = next; choose(next); }} />
+      <output data-testid="selection">{emitted ? JSON.stringify([emitted.at, Object.hasOwn(emitted, 'end'), emitted.end]) : ''}</output>
+    `);
     const backupC = await build(app, join(root, 'C'), c);
     await rm(app, { recursive: true });
     const promote = site.prepare(backupB);
@@ -97,6 +109,13 @@ test('local pilot: overlapping releases and full restoration from an independent
     cached = previewC;
     await page.goto('/en/fx/');
     await expect(page.getByTestId('change')).toHaveText('+2.04%');
+    for (const at of [days.length - 2, days.length - 1]) {
+      await page.getByRole('button', { name: 'Choose dates' }).click();
+      await page.getByLabel('To', { exact: true }).fill(days[at]);
+      await page.getByRole('button', { name: 'Apply dates' }).click();
+      const expected = at === days.length - 1 ? [at, false, null] : [at, true, at];
+      await expect(page.getByTestId('selection')).toHaveText(JSON.stringify(expected));
+    }
     expect(site.state).toEqual(stateA);
     promote();
     expect(stale).toThrow('Generación obsoleta');

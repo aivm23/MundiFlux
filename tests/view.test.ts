@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { decode, encode, normalizeEnd, resolveRange, startOf } from '../src/lib/view.ts';
+import { decode, encode, inEdition, normalizeEnd, rangeIssue, resolveRange, startOf } from '../src/lib/view.ts';
 
 const days = ['2016-12-15', '2016-12-16', '2016-12-19', '2026-12-17'];
 
@@ -35,6 +35,20 @@ test('selecting the last day has the same state and v1 link as omitting the end'
     expect(encode(selected, days, 'demo')).toBe(hash);
     expect(decode(hash, days, 'demo')).toStrictEqual(selected);
   }
+});
+
+test('an empty edition contains no selectable dates', () => {
+  expect(inEdition([], '2019-02-28')).toBe(false);
+});
+
+test.each([
+  [days[0], '2024-02-30', 'outside'],
+  [days[2], days[1], 'order'],
+  [days[1], days[1], null],
+  ['', days[2], 'incomplete']
+] as const)('diagnose %s to %s before settling on distinct sessions', (start, finish, issue) => {
+  expect(rangeIssue(days, start, finish)).toBe(issue);
+  expect(resolveRange(days, start, finish)).toBeNull();
 });
 
 test('a historical end is distinct from the cursor; old links still cover the whole edition', () => {
