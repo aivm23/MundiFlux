@@ -41,6 +41,15 @@ test('an outage or an incomplete response never changes the prior series or its 
   expect(active).toEqual(prior);
 });
 
+test('an older pilot cutoff keeps the historical diagnostic', async () => {
+  const dates = expected.slice(0, 3);
+  const active = await reconcile(undefined, dates, async () => syntheticZip(dates));
+  const before = structuredClone(active);
+  await expect(reconcile(active, initial, async () => syntheticZip(initial)))
+    .rejects.toMatchObject({ message: 'Cambio de histórico: 2025-04-16.' });
+  expect(active).toEqual(before);
+});
+
 test('an extra holiday row is not a missing session after the break', async () => {
   const active = await start();
   const prior = structuredClone(active);

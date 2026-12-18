@@ -6,9 +6,6 @@ export type Edition = Awaited<ReturnType<typeof identifyHistory>>;
 
 export function checkContinuity(active: Edition, candidate: Edition) {
   const { sessions } = candidate;
-  const last = active.sessions.at(-1)!.date;
-  const cutoff = sessions.at(-1)!.date;
-  if (cutoff < last) throw new Error(`El corte retrocede: ${last} → ${cutoff}.`);
   for (const [i, { date, quotes }] of active.sessions.entries()) {
     if (sessions[i]?.date !== date) throw new Error(`Cambio de histórico: ${date}.`);
     for (const code of currencies) {
@@ -41,7 +38,12 @@ export async function installHistory(target: URL, bytes: Uint8Array) {
   try {
     try {
       const active = await installed(target);
-      if (active && checkContinuity(active, candidate) === active) return active;
+      if (active) {
+        const last = active.sessions.at(-1)!.date;
+        const cutoff = candidate.sessions.at(-1)!.date;
+        if (cutoff < last) throw new Error(`El corte retrocede: ${last} → ${cutoff}.`);
+        if (checkContinuity(active, candidate) === active) return active;
+      }
       await file.writeFile(candidate.bytes);
     } finally {
       await file.close();
