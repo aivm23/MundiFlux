@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { digest, readHistory } from '../../../lib/ecb.ts';
 import { exchange, ranking } from '../../../lib/fx.ts';
 
+export const entries = () => [{ lang: 'es' }, { lang: 'en' }];
+
 // This runs at prerender time, not on a public server.
 export async function load() {
   const bytes = await readFile('src/lib/eurofxref-hist.zip');

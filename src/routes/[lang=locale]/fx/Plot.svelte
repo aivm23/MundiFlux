@@ -2,7 +2,9 @@
   import { line, area } from 'd3-shape';
   import { scaleLinear } from 'd3-scale';
   import type { Currency } from '../../../lib/fx.ts';
-  import { date } from '../../../lib/format.ts';
+  import { ui } from '../../../lib/i18n.ts';
+
+  const { date, locale } = $derived(ui());
 
   type Point = Record<Currency, number>;
   let { series, from, to, days, base, at, highlight, inspect, commit }: {
@@ -28,7 +30,7 @@
     const count = years >= 5 && years <= 10 && maxTicks > 5 ? 6 : maxTicks;
     const opts: Intl.DateTimeFormatOptions = series.length > 700 ? { year: 'numeric' }
       : series.length > 60 ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' };
-    const formatter = new Intl.DateTimeFormat('es-ES', { ...opts, timeZone: 'UTC' });
+    const formatter = new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' });
     return Array.from({ length: count }, (_, i) => {
       const n = Math.round((series.length - 1) * i / (count - 1));
       return { x: x(n), text: formatter.format(new Date(days[base + n])) };
@@ -66,7 +68,7 @@
     {#each ticks as value}
       {#if Math.abs(y(value) - y(100)) > 18}
         <line x1="40" x2={right} y1={y(value)} y2={y(value)} stroke="var(--hair)" />
-        <text x="0" y={y(value)+4}>{value.toLocaleString('es-ES')}</text>
+        <text x="0" y={y(value)+4}>{value.toLocaleString(locale)}</text>
       {/if}
     {/each}
     {#each labels as label, i}

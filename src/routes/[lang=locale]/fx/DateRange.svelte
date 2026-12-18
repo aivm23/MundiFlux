@@ -1,13 +1,14 @@
 <script lang="ts">
   import Calendar from './Calendar.svelte';
   import Icon from '../../../lib/Icon.svelte';
-  import { date } from '../../../lib/format.ts';
+  import { ui } from '../../../lib/i18n.ts';
   import { resolveRange } from '../../../lib/view.ts';
 
   let { days, base, end, custom, apply }: {
     days: string[]; base: number; end: number; custom: boolean;
     apply: (range: { base: number; end: number }) => void;
   } = $props();
+  const { t, date } = $derived(ui());
   let dialog: HTMLDialogElement;
   let editingStart = $state(true);
   let start = $state('');
@@ -27,23 +28,23 @@
   }
 </script>
 
-<button class="dates" class:custom aria-label="Elegir fechas" aria-haspopup="dialog" title={interval} onclick={open}>
+<button class="dates" class:custom aria-label={t.choose} aria-haspopup="dialog" title={interval} onclick={open}>
   <Icon name="calendar" size={16} />
-  {#if custom}{interval}{:else}<span>Fechas</span>{/if}
+  {#if custom}{interval}{:else}<span>{t.dates}</span>{/if}
 </button>
 
 <dialog bind:this={dialog} aria-labelledby="range-heading">
   <form method="dialog" onsubmit={() => range && apply(range)}>
     <div class="between">
-      <h2 id="range-heading">Elegir fechas</h2>
-      <button type="button" aria-label="Cerrar" onclick={() => dialog.close()}><Icon name="close" /></button>
+      <h2 id="range-heading">{t.choose}</h2>
+      <button type="button" aria-label={t.close} onclick={() => dialog.close()}><Icon name="close" /></button>
     </div>
-    <p>Histórico: {date(min)} – {date(max)}</p>
+    <p>{t.available}: {date(min)} – {date(max)}</p>
     <div class="fields">
-      <label class:active={editingStart}>Desde
+      <label class:active={editingStart}>{t.from}
         <input type="date" {min} {max} required bind:value={start} onfocus={() => editingStart = true} />
       </label>
-      <label class:active={!editingStart}>Hasta
+      <label class:active={!editingStart}>{t.until}
         <input type="date" {min} {max} required bind:value={finish} onfocus={() => editingStart = false} />
       </label>
     </div>
@@ -54,21 +55,21 @@
     <div role="status" class:invalid={!range}>
       {#if range}
         <strong>{date(days[range.base])} – {date(days[range.end])}</strong>
-        <span>{range.end - range.base + 1} sesiones comunes</span>
+        <span>{range.end - range.base + 1} {t.sessions}</span>
       {:else if !start || !finish}
-        Completa las dos fechas.
+        {t.incomplete}
       {:else if start.length !== 10 || finish.length !== 10 || start < min || finish < min || start > max || finish > max}
-        Elige fechas dentro del histórico disponible.
+        {t.outside}
       {:else if start > finish}
-        La fecha inicial debe ser anterior a la final.
+        {t.order}
       {:else}
-        Elige dos sesiones distintas para comparar.
+        {t.distinct}
       {/if}
     </div>
-    <p>Sin datos en la fecha elegida, se usa la sesión anterior. El inicio fija la base 100.</p>
+    <p>{t.dateHelp}</p>
     <div class="buttons">
-      <button type="button" onclick={() => dialog.close()}>Cancelar</button>
-      <button class="solid" type="submit" disabled={!range}>Aplicar fechas</button>
+      <button type="button" onclick={() => dialog.close()}>{t.cancel}</button>
+      <button class="solid" type="submit" disabled={!range}>{t.apply}</button>
     </div>
   </form>
 </dialog>

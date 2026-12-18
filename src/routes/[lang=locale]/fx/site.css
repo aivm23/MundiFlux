@@ -32,6 +32,9 @@ nav { gap: 32px; align-self: stretch; margin-left: clamp(48px, 6vw, 96px); font-
 nav a { display: grid; place-items: center; text-decoration: none; font-weight: 800; color: var(--violet); height: 100%; box-shadow: inset 0 -3px; }
 nav button { color: var(--muted); }
 .actions { margin-left: auto; gap: 18px; }
+.language { display: grid; place-items: center; min-width: 32px; min-height: 40px; text-decoration: none; color: var(--muted); font-size: .84rem; font-weight: 800; }
+.language:hover { color: var(--violet); }
+.snapshot summary { margin-block: 12px; cursor: pointer; font-weight: 700; color: var(--violet); }
 .theme, dialog .between button { width: 40px; height: 40px; border-radius: 50%; }
 .theme:hover, .swap:hover, dialog .between button:hover { background: var(--tint); }
 .solid { min-height: 41px; padding: 0 18px; border-radius: 9px; background: var(--ink); color: var(--surface); font-size: .88rem; }
@@ -180,6 +183,8 @@ dialog small { overflow-wrap: anywhere; color: var(--muted); }
   .snapshot table { white-space: normal; }
 }
 @media (max-width: 410px) {
+  .brand { font-size: 1.1rem; gap: 4px; }
+  .brand img { width: 30px; }
   .wrap { width: 92%; }
   .legend { gap: 12px; }
   .stroke { width: 14px; }

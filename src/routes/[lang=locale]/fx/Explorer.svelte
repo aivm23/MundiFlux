@@ -3,7 +3,7 @@
   import { currencies, exchange, levels, ranking, type Currency } from '../../../lib/fx.ts';
   import type { Session } from '../../../lib/ecb.ts';
   import { periods, startOf, type Selection } from '../../../lib/view.ts';
-  import { change, date, index, price } from '../../../lib/format.ts';
+  import { ui } from '../../../lib/i18n.ts';
   import Flag from '../../../lib/Flag.svelte';
   import Icon from '../../../lib/Icon.svelte';
   import Plot from './Plot.svelte';
@@ -16,7 +16,7 @@
     choose: (s: Selection) => void; explain: () => void;
   } = $props();
 
-  const names = new Intl.DisplayNames('es', { type: 'currency' });
+  const { t, change, date, index, price, names } = $derived(ui());
   const from = $derived(selected.from);
   const to = $derived(selected.to);
   const base = $derived(selected.base);
@@ -63,7 +63,7 @@
 {#snippet picker(side: 'from' | 'to', code: Currency)}
   <div class="picker">
     <Flag {code} size={30} /><b>{code}</b><Icon name="down" />
-    <select aria-label={side === 'from' ? 'Divisa de origen' : 'Divisa de destino'} value={code}
+    <select aria-label={side === 'from' ? t.fromCurrency : t.toCurrency} value={code}
       onchange={e => setCurrency(side, e.currentTarget.value as Currency)}>
       {#each currencies as c}<option value={c}>{c} · {names.of(c)}</option>{/each}
     </select>
@@ -73,11 +73,11 @@
 <svelte:window onhashchange={() => preview = null} />
 
 <div class="board" class:crosses={selected.crosses}>
-  <section class="studio" aria-label="Comparador de divisas">
+  <section class="studio" aria-label={t.comparator}>
     <div class="pair">
       <div class="pickers">
         {@render picker('from', from)}
-        <button class="swap" aria-label="Invertir par" onclick={() => select({ from: to, to: from })}><Icon name="swap" size={20}/></button>
+        <button class="swap" aria-label={t.swap} onclick={() => select({ from: to, to: from })}><Icon name="swap" size={20}/></button>
         {@render picker('to', to)}
       </div>
       <div class="quote">
@@ -86,17 +86,17 @@
       </div>
     </div>
     <div class="tools">
-      <div class="periods" role="group" aria-label="Intervalo desde la base">
+      <div class="periods" role="group" aria-label={t.period}>
         {#each windows as period}
           <button aria-pressed={base === period.base && end === last}
-            onclick={() => select({ base: period.base, end: last, at: last })}>{period.label}</button>
+            onclick={() => select({ base: period.base, end: last, at: last })}>{t.preset(period.label)}</button>
         {/each}
       </div>
       <DateRange {days} {base} {end} custom={end !== last || !windows.some(w => w.base === base)}
         apply={range => select({ ...range, at: range.end })} />
-      <div class="modes" role="group" aria-label="Visualización">
-        <button aria-label="Gráfico" title="Gráfico" aria-pressed={!table} onclick={() => table = false}><Icon name="chart" /></button>
-        <button aria-label="Tabla" title="Tabla" aria-pressed={table} onclick={() => table = true}><Icon name="table" /></button>
+      <div class="modes" role="group" aria-label={t.display}>
+        <button aria-label={t.chart} title={t.chart} aria-pressed={!table} onclick={() => table = false}><Icon name="chart" /></button>
+        <button aria-label={t.table} title={t.table} aria-pressed={table} onclick={() => table = true}><Icon name="table" /></button>
       </div>
     </div>
     <div class="legend">
@@ -107,8 +107,8 @@
     {#if table}
       <div class="history">
         <table>
-          <caption class="sr">Evolución de {from} y {to}, últimos registros hasta el cursor</caption>
-          <thead><tr><th>Fecha</th><th>{from}</th><th>{to}</th><th>{from}/{to}</th></tr></thead>
+          <caption class="sr">{t.history(from, to)}</caption>
+          <thead><tr><th>{t.day}</th><th>{from}</th><th>{to}</th><th>{from}/{to}</th></tr></thead>
           <tbody>
             {#each Array(Math.min(at - base + 1, 12)) as _, i}
               {@const point = series[at - base - i]}
@@ -128,55 +128,56 @@
     <div class="ruler">
       <div class="date"><Icon name="calendar" size={16}/>{date(days[base])}</div>
       <div class="slider">
-        <input type="range" min={base} max={end} value={at} aria-label="Sesión"
+        <input type="range" min={base} max={end} value={at} aria-label={t.session}
           aria-valuetext={date(days[at])} oninput={e => preview = +e.currentTarget.value}
           onchange={e => select({ at: +e.currentTarget.value })} />
       </div>
       <div class="steppers">
-        <button aria-label="Sesión anterior" disabled={at === base} onclick={() => select({ at: at - 1 })}><Icon name="previous" size={16}/></button>
+        <button aria-label={t.previous} disabled={at === base} onclick={() => select({ at: at - 1 })}><Icon name="previous" size={16}/></button>
         <strong>{date(days[at])}</strong>
-        <button aria-label="Sesión siguiente" disabled={at === end} onclick={() => select({ at: at + 1 })}><Icon name="next" size={16}/></button>
+        <button aria-label={t.next} disabled={at === end} onclick={() => select({ at: at + 1 })}><Icon name="next" size={16}/></button>
       </div>
     </div>
     <p class="reading" aria-live={preview === null ? 'polite' : 'off'}>
       {#if at === base}
-        Todas las divisas parten de 100. Avanza una sesión para comparar.
+        {t.base}
       {:else}
-        {@const point = current}
-        <strong>{from}</strong> {point[from] > point[to] ? 'gana' : point[from] < point[to] ? 'pierde' : 'no cambia'}
-        {#if point[from] !== point[to]}un {index(Math.abs(factor - 1) * 100)} %{/if}
-        frente al <strong>{to}</strong>.
-        {#if point[from] > 100 && point[to] > 100}Ambas divisas suben frente a la cesta.
-        {:else if point[from] < 100 && point[to] < 100}Ambas divisas bajan frente a la cesta.
-        {:else}El {from} supera a {rows.find(r => r.code === from)!.wins} de las otras 10 divisas.{/if}
+        <strong>{from}</strong> {t.performance(factor)} <strong>{to}</strong>.
+        {#if current[from] > 100 && current[to] > 100}{t.bothUp}
+        {:else if current[from] < 100 && current[to] < 100}{t.bothDown}
+        {:else}{t.breadth(from, rows.find(r => r.code === from)!.wins)}{/if}
       {/if}
     </p>
     <FrancEpisode {days} {base} {end} {at} {select}
       reset={() => { table = false; location.hash = ''; }} />
   </section>
   <aside>
-    <h2 class="sr">{selected.crosses ? 'Cruces' : 'Clasificación'}</h2>
+    <h2 class="sr">{selected.crosses ? t.crosses : t.ranking}</h2>
     <div class="between">
-      <div class="readings" role="group" aria-label="Vista de las once divisas">
-        <button aria-pressed={!selected.crosses} onclick={() => select({ crosses: false })}>Clasificación</button>
-        <button aria-pressed={!!selected.crosses} onclick={() => select({ crosses: true })}>Cruces</button>
+      <div class="readings" role="group" aria-label={t.views}>
+        <button aria-pressed={!selected.crosses} onclick={() => select({ crosses: false })}>{t.ranking}</button>
+        <button aria-pressed={!!selected.crosses} onclick={() => select({ crosses: true })}>{t.crosses}</button>
       </div>
-      <button class="help" onclick={explain} aria-label="Cómo se calcula MF11">MF11 <Icon name="info" size={15}/></button>
+      <button class="help" onclick={explain} aria-label={t.help}>MF11 <Icon name="info" size={15}/></button>
     </div>
     {#if selected.crosses}
       <Crosses {series} {current} {from} {to} start={date(days[base])} cursor={date(days[at])} end={date(days[end])}
         choose={(from, to) => select({ from, to })} />
     {:else}
       <table class="ranks">
-        <caption class="sr">Clasificación del {date(days[base])} al {date(days[at])}</caption>
-        <thead><tr><th scope="col">N.º</th><th scope="col">Divisa</th><th class="mini" scope="col" title="Trayectoria del período completo"><span class="sr">Trayectoria del período completo</span></th><th scope="col">Cambio</th><th scope="col">Supera a</th></tr></thead>
+        <caption class="sr">{t.rankingTitle(date(days[base]), date(days[at]))}</caption>
+        <thead><tr>
+          <th scope="col">{t.rank}</th><th scope="col">{t.currency}</th>
+          <th class="mini" scope="col" title={t.trend}><span class="sr">{t.trend}</span></th>
+          <th scope="col">{t.change}</th><th scope="col">{t.beats}</th>
+        </tr></thead>
         <tbody>
           {#each rows as row (row.code)}
             {@const code = row.code}
             <tr class:first={code === from} class:second={code === to}>
               <td>{row.rank}</td>
               <th scope="row">
-                <button title={names.of(code)} aria-label={`Comparar ${code}`} onclick={() => setCurrency('from', code)}
+                <button title={names.of(code)} aria-label="{t.compare} {code}" onclick={() => setCurrency('from', code)}
                   onmouseenter={() => highlight = code} onmouseleave={() => highlight = undefined}
                   onfocus={() => highlight = code} onblur={() => highlight = undefined}>
                   <Flag {code}/>{code}

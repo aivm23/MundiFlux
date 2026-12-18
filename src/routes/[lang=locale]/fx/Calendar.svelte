@@ -1,15 +1,25 @@
 <script lang="ts">
   import Icon from '../../../lib/Icon.svelte';
+  import { ui } from '../../../lib/i18n.ts';
+
+  const { t, locale } = $derived(ui());
 
   let { min, max, value, pick }: {
     min: string; max: string; value: string; pick: (value: string) => void;
   } = $props();
-  const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const months = $derived.by(() => {
+    const format = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
+    return Array.from({ length: 12 }, (_, i) => {
+      const name = format.format(new Date(Date.UTC(2000, i, 1)));
+      return name[0].toUpperCase() + name.slice(1);
+    });
+  });
   const first = $derived(Number(min.slice(0, 4)));
   const years = $derived(Array.from({ length: Number(max.slice(0, 4)) - first + 1 }, (_, i) => first + i));
   const [year, month, day] = $derived(value.split('-').map(Number));
   const offset = $derived((new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7);
-  let panel = $state('Año');
+  const parts = ['year', 'month', 'dayOfMonth'] as const;
+  let panel = $state('year');
 
   function daysIn(y: number, m: number) {
     return new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -39,40 +49,40 @@
   }
 </script>
 
-<div class="panels" role="group" aria-label="Parte de la fecha">
-  {#each ['Año', 'Mes', 'Día'] as part}
-    <button type="button" aria-pressed={panel === part} onclick={() => panel = part}>{part}</button>
+<div class="panels" role="group" aria-label={t.datePart}>
+  {#each parts as part}
+    <button type="button" aria-pressed={panel === part} onclick={() => panel = part}>{t[part]}</button>
   {/each}
 </div>
 <div class="calendar">
-  <div class="years" class:visible={panel === 'Año'}>
-    <h3>Año</h3>
-    <div class="tiles" role="group" aria-label="Año">
+  <div class="years" class:visible={panel === 'year'}>
+    <h3>{t.year}</h3>
+    <div class="tiles" role="group" aria-label={t.year}>
       {#each years as y}
         <button type="button" aria-pressed={y === year} tabindex={y === year ? 0 : -1}
           onkeydown={e => navigate(e, 5)} onclick={() => move(y, month)}>{y}</button>
       {/each}
     </div>
   </div>
-  <div class="months" class:visible={panel === 'Mes'}>
-    <h3>Mes</h3>
-    <div class="tiles" role="group" aria-label="Mes">
+  <div class="months" class:visible={panel === 'month'}>
+    <h3>{t.month}</h3>
+    <div class="tiles" role="group" aria-label={t.month}>
       {#each months as name, i}
         <button type="button" aria-label={name} disabled={outside(year, i + 1)} aria-pressed={i + 1 === month}
           tabindex={i + 1 === month ? 0 : -1} onkeydown={e => navigate(e, 4)} onclick={() => move(year, i + 1)}>{name.slice(0, 3)}</button>
       {/each}
     </div>
   </div>
-  <div class="days" class:visible={panel === 'Día'}>
+  <div class="days" class:visible={panel === 'dayOfMonth'}>
     <div class="between">
-      <button type="button" aria-label="Mes anterior" disabled={outside(year, month - 1)} onclick={() => move(year, month - 1)}><Icon name="previous" /></button>
+      <button type="button" aria-label={t.previousMonth} disabled={outside(year, month - 1)} onclick={() => move(year, month - 1)}><Icon name="previous" /></button>
       <strong>{months[month - 1]} {year}</strong>
-      <button type="button" aria-label="Mes siguiente" disabled={outside(year, month + 1)} onclick={() => move(year, month + 1)}><Icon name="next" /></button>
+      <button type="button" aria-label={t.nextMonth} disabled={outside(year, month + 1)} onclick={() => move(year, month + 1)}><Icon name="next" /></button>
     </div>
     <div class="tiles weekdays" aria-hidden="true">
-      {#each ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as label}<span>{label}</span>{/each}
+      {#each t.weekdays as label}<span>{label}</span>{/each}
     </div>
-    <div class="tiles" role="group" aria-label="Día">
+    <div class="tiles" role="group" aria-label={t.dayOfMonth}>
       {#each Array(daysIn(year, month)) as _, i}
         {@const key = iso(year, month, i + 1)}
         <button type="button" style:grid-column={i === 0 ? offset + 1 : undefined} disabled={key < min || key > max}

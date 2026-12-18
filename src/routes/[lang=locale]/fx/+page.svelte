@@ -1,0 +1,150 @@
+<script lang="ts">
+  import '@fontsource-variable/manrope/index.css';
+  import './site.css';
+  import { onMount } from 'svelte';
+  import type { PageProps } from './$types';
+  import { source, readHistory, type Session } from '../../../lib/ecb.ts';
+  import { afterNavigate } from '$app/navigation';
+  import { ui } from '../../../lib/i18n.ts';
+  import { decode, encode, type Selection } from '../../../lib/view.ts';
+  import original from '../../../lib/eurofxref-hist.zip?url';
+  import Icon from '../../../lib/Icon.svelte';
+  import Explorer from './Explorer.svelte';
+
+  let { data }: PageProps = $props();
+  const { lang, t, date, index, price } = $derived(ui());
+  const other = $derived(lang === 'es' ? 'en' : 'es');
+  let fragment = $state('');
+  let sessions = $state.raw<Session[]>([]);
+  const days = $derived(sessions.map(s => s.date));
+  let selected = $state.raw<Selection | null>(null);
+  let failed = $state(false);
+  let dark = $state(false);
+  let copied = $state(false);
+  let manualLink = $state('');
+  let method: HTMLDialogElement;
+
+  function restore() {
+    fragment = location.hash;
+    if (sessions.length) selected = decode(fragment, days, data.id);
+    copied = false;
+    manualLink = '';
+  }
+
+  function choose(next: Selection) {
+    location.hash = encode(next, days, data.id);
+    restore();
+  }
+
+  afterNavigate(restore);
+  $effect(() => { document.documentElement.lang = lang; });
+
+  onMount(() => {
+    dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    async function open() {
+      try {
+        const response = await fetch(original);
+        if (!response.ok) throw new Error('ZIP no disponible');
+        sessions = await readHistory(new Uint8Array(await response.arrayBuffer()), data.id);
+        restore();
+      } catch {
+        failed = true;
+      }
+    }
+    void open();
+  });
+
+  async function share() {
+    if (!selected) return;
+    const link = new URL(encode(selected, days, data.id), location.href).href;
+    try {
+      await navigator.clipboard.writeText(link);
+      copied = true;
+    } catch {
+      manualLink = link;
+    }
+  }
+</script>
+
+<svelte:window onhashchange={restore} />
+<svelte:head>
+  <title>{t.heading} | MundiFlux</title>
+  <link rel="canonical" href="/{lang}/fx/" />
+  <link rel="alternate" hreflang="es" href="/es/fx/" />
+  <link rel="alternate" hreflang="en" href="/en/fx/" />
+  <link rel="icon" type="image/svg+xml" href="/mundiflux.svg" />
+  <meta name="description" content={t.description} />
+</svelte:head>
+
+<div class="app" class:dark>
+  <header>
+    <div class="wrap topbar">
+      <a class="brand" href="/{lang}/fx/" aria-label={t.home}>
+        <img src="/mundiflux.svg" width="48" height="42" alt="MundiFlux" />
+        <span aria-hidden="true">MundiFlux</span>
+      </a>
+      <nav aria-label={t.navigation}>
+        <a href="/{lang}/fx/" aria-current="page">{t.currencies}</a>
+        <button onclick={() => method.showModal()} aria-label={t.method}><Icon name="book" /><span>{t.method}</span></button>
+      </nav>
+      <div class="actions">
+        <a class="language" href="/{other}/fx/{fragment}" lang={other} hreflang={other}
+          aria-label={other === 'en' ? 'English' : 'Español'}>{other.toUpperCase()}</a>
+        <button class="theme" onclick={() => dark = !dark} aria-pressed={dark} aria-label={t.theme}><Icon name={dark ? 'sun' : 'moon'} size={20} /></button>
+        <button class="solid" disabled={!selected} onclick={share} aria-label={t.share} title={t.copy}>
+          <Icon name={copied ? 'check' : 'share'} size={17} /><span>{copied ? t.copied : t.share}</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="heading">
+      <h1>{t.heading}</h1>
+      <div class="asof"><i></i>{t.asOf} {date(data.end)}</div>
+    </div>
+    {#if copied}<span class="sr" role="status">{t.confirmation}</span>{/if}
+    {#if manualLink}<label>{t.manual} <input readonly value={manualLink} onfocus={e => e.currentTarget.select()} /></label>{/if}
+    {#if selected}
+      <Explorer {sessions} {days} {selected} {choose} explain={() => method.showModal()} />
+    {:else if failed || sessions.length}
+      <div class="notice">
+        <p role="alert">{failed ? t.failed : t.invalid}</p>
+        {#if failed}<button class="solid" onclick={() => location.reload()}>{t.retry}</button>
+        {:else}<button class="solid" onclick={() => choose(decode('', days, data.id)!)}>{t.current}</button>{/if}
+      </div>
+    {:else}
+      <div class="snapshot">
+        <p>{t.snapshot(price(data.rate), date(data.end))}</p>
+        <noscript>{t.enable}</noscript>
+        <details>
+          <summary>{t.methodTitle}</summary>
+          {#each t.methodText as paragraph}<p>{paragraph}</p>{/each}
+        </details>
+        <table>
+          <caption>{t.snapshotTitle(date(data.start), date(data.end))}</caption>
+          <thead><tr><th>{t.currency}</th><th>{t.index}</th><th>{t.ahead}</th></tr></thead>
+          <tbody>
+            {#each data.rows as row}
+              <tr><th scope="row">{row.code}</th><td>{index(row.level)}</td><td>{row.wins} {t.outOf}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  </main>
+  <footer class="wrap">
+    <span>{t.source}: <a href={source}>{t.bank} <Icon name="link" size={14} /></a></span>
+    <span>{t.credit}</span>
+    <button onclick={() => method.showModal()}>MF11 · {t.edition} {data.id.slice(0, 8)} <Icon name="info" size={15} /></button>
+  </footer>
+  <dialog bind:this={method} aria-labelledby="method-title">
+    <div class="between">
+      <h2 id="method-title">{t.methodTitle}</h2>
+      <button aria-label={t.close} onclick={() => method.close()}><Icon name="close"/></button>
+    </div>
+    {#each t.methodText as paragraph}<p>{paragraph}</p>{/each}
+    <p>MF-FX 1.0 · {date(data.start)} – {date(data.end)}.<br />
+      <a href={original} download="eurofxref-hist.zip">{t.download}</a></p>
+    <small>SHA-256: {data.id}</small>
+  </dialog>
+</div>

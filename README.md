@@ -12,13 +12,15 @@ pnpm data
 pnpm dev
 ```
 
-Abre `/es/fx/` en la dirección que indique Vite. Si usas mise y tu versión activa de Node no incluye pnpm, antepón `mise exec node@24.16.0 -- ` a cada comando en una instalación con esa versión.
+Abre `/es/fx/` en español o `/en/fx/` en inglés en la dirección que indique Vite. Si usas mise y tu versión activa de Node no incluye pnpm, antepón `mise exec node@24.16.0 -- ` a cada comando en una instalación con esa versión.
 
 `pnpm data` descarga el [ZIP histórico del BCE](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip) sin alterarlo y muestra su SHA-256. Comprueba formato, fechas y cotizaciones antes de sustituir la copia local ignorada por Git. La muestra incluye únicamente fechas comunes de MF11. Repite la descarga y vuelve a compilar cuando quieras actualizar el corte; para reproducir una edición, conserva el original con la huella correspondiente. La huella identifica los bytes, no autentica al proveedor.
 
 `pnpm test` usa casos sintéticos sin consultar al BCE. `pnpm check` comprueba tipos y componentes. `pnpm build` genera el sitio estático en `build/` y `pnpm preview` sirve esa compilación localmente.
 
-### Probar la primera entrega
+### Probar el explorador
+
+**EN** y **ES** cambian el idioma de la página sin alterar la comparación. La ruta indica el idioma y el fragmento conserva la edición, el método, la vista, el par, las fechas y el cursor. Sin JavaScript se puede consultar la referencia de la edición y desplegar la metodología; la selección del enlace requiere JavaScript.
 
 Elige un par en los selectores o pulsa una fila de la clasificación para cambiar la primera moneda. Los intervalos (1M a Máx.) fijan una nueva base 100. Mueve el puntero sobre el gráfico para inspeccionar; pulsa para fijar una sesión o utiliza el deslizador con las flechas, Inicio y Fin. La tabla muestra hasta doce sesiones anteriores, incluida la seleccionada. Las miniaturas de la clasificación representan el período completo con escala propia.
 

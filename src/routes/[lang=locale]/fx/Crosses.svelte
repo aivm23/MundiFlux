@@ -1,8 +1,9 @@
 <script lang="ts">
   import { currencies, type Currency } from '../../../lib/fx.ts';
-  import { change } from '../../../lib/format.ts';
+  import { ui } from '../../../lib/i18n.ts';
   import Flag from '../../../lib/Flag.svelte';
 
+  const { t, change } = $derived(ui());
   type Point = Record<Currency, number>;
   let { series, current, from, to, start, cursor, end, choose }: {
     series: Point[]; current: Point; from: Currency; to: Currency;
@@ -49,19 +50,19 @@
 </script>
 
 <div class="caption">
-  <span>Cambio: {comparison}</span>
-  <button class="expand" aria-expanded={full} onclick={() => full = !full}>{full ? 'Ver por fila' : 'Matriz completa'}</button>
+  <span>{t.change}: {comparison}</span>
+  <button class="expand" aria-expanded={full} onclick={() => full = !full}>{full ? t.byRow : t.matrix}</button>
 </div>
 <div class="single" class:full>
   <table>
-    <caption class="sr">Cruces de {from}</caption>
-    <thead><tr><th>Origen</th><th>Destino</th><th>Cambio</th></tr></thead>
+    <caption class="sr">{t.row} {from}</caption>
+    <thead><tr><th>{t.origin}</th><th>{t.destination}</th><th>{t.change}</th></tr></thead>
     <tbody>
       {#each currencies.filter(code => code !== from) as code}
         {@const factor = current[from] / current[code]}
         <tr>
           <th scope="row">{from}</th>
-          <td><button aria-label="{from} frente a {code}" aria-pressed={to === code} onclick={() => choose(from, code)}><Flag {code} />{code}</button></td>
+          <td><button aria-label="{from} {t.against} {code}" aria-pressed={to === code} onclick={() => choose(from, code)}><Flag {code} />{code}</button></td>
           <td style:background={shade(factor)}>{change(factor)}</td>
         </tr>
       {/each}
@@ -69,10 +70,10 @@
   </table>
 </div>
 <div class="matrix" class:full>
-  <p>La divisa de la fila compra la de la columna. Pulsa un porcentaje para comparar.</p>
+  <p>{t.explainGrid}</p>
   <div class="scroll">
     <table>
-      <caption class="sr">Matriz de cruces en porcentaje, {comparison}</caption>
+      <caption class="sr">{t.matrixTitle}, {comparison}</caption>
       <thead>
         <tr><th scope="col">%</th>
           {#each currencies as code}
@@ -94,7 +95,7 @@
                   {@const pair = row + col}
                   {@const percent = change(factor)}
                   <button style:background={shade(factor)} aria-pressed={selected}
-                    aria-label="{row} frente a {col}: {percent}" title="{row}/{col} · {percent}"
+                    aria-label="{row} {t.against} {col}: {percent}" title="{row}/{col} · {percent}"
                     data-pair={pair} tabindex={(focused ? focused === pair : selected) ? 0 : -1}
                     onfocus={() => focused = pair} onblur={() => focused = undefined}
                     onkeydown={e => navigate(e, i, j)}
@@ -107,9 +108,9 @@
       </tbody>
     </table>
   </div>
-  <small class="hint">Desliza la matriz para ver todas las columnas.</small>
+  <small class="hint">{t.swipe}</small>
 </div>
-<div role="group" aria-label="Escala de color">
+<div role="group" aria-label={t.scale}>
   <div class="scale">
     <span>{change(Math.exp(-limit))}</span>
     {#each [-5,-4,-3,-2,-1,0,1,2,3,4,5] as band}
@@ -117,7 +118,7 @@
     {/each}
     <span>{change(Math.exp(limit))}</span>
   </div>
-  <small>Escala logarítmica fija: {start} – {end}.</small>
+  <small>{t.fixedScale}: {start} – {end}.</small>
 </div>
 
 <style>

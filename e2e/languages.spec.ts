@@ -1,0 +1,79 @@
+import { expect, test } from '@playwright/test';
+
+test('switching languages preserves the comparison, controls, theme and share link', async ({ page, context }) => {
+  await page.goto('/es/fx/');
+  const english = page.getByRole('link', { name: 'English' });
+  await expect(english).toBeVisible();
+  await page.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await page.getByRole('button', { name: 'Cruces', exact: true }).click();
+  await page.getByRole('button', { name: 'Tabla', exact: true }).click();
+  await page.getByRole('button', { name: 'Cambiar tema' }).click();
+  const spanish = page.url();
+  await english.click();
+  await expect(page).toHaveURL(spanish.replace('/es/', '/en/'));
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('heading', { name: 'Currency strength' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Change theme' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('table', { name: /CHF and EUR/ })).toContainText('114.00');
+  await expect(page.getByTestId('change')).toHaveText('+16.83%');
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', '15 Jan 2015');
+  await expect(page.getByRole('button', { name: /CHF against EUR:/ })).toHaveText('+16.83');
+  await expect(page.getByRole('button', { name: /Announcement/ })).toHaveAttribute('aria-pressed', 'true');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Share' }).click();
+  await expect(page.getByRole('status')).toHaveText('Comparison link copied');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toBe(page.url());
+  const other = await context.newPage();
+  await other.goto(link);
+  await expect(other.getByRole('button', { name: 'Crosses', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(other.getByTestId('change')).toHaveText('+16.83%');
+  await page.getByRole('link', { name: 'Español' }).click();
+  await expect(page).toHaveURL(spanish);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByTestId('change')).toHaveText('+16,83 %');
+});
+
+test('English on a phone uses the same dates, periods, methodology and rejection rules', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/en/fx/');
+  await expect(page.getByRole('heading', { name: 'Currency strength' })).toBeVisible();
+  await page.getByRole('button', { name: 'Max', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose dates' }).click();
+  await page.getByRole('button', { name: '2022', exact: true }).click();
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('2022-04-01');
+  await page.getByRole('button', { name: 'Apply dates' }).click();
+  await expect(page).toHaveURL(/base=2022-04-01/);
+  await page.getByRole('button', { name: '1Y', exact: true }).click();
+  await expect(page.getByRole('button', { name: '1Y', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Methodology' }).click();
+  await expect(page.getByRole('dialog')).toContainText('geometric mean');
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const bad = page.url().replace(/edition=.+$/, 'edition=other');
+  await page.goto(bad);
+  await expect(page.getByRole('alert')).toContainText('edition');
+  await page.getByRole('link', { name: 'Español' }).click();
+  await expect(page).toHaveURL(bad.replace('/en/', '/es/'));
+  await expect(page.getByRole('alert')).toContainText('edición');
+});
+
+test('both static pages declare their own language, original source and method without scripts', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  const page = await context.newPage();
+  for (const lang of ['es', 'en']) {
+    const response = await page.goto('/' + lang + '/fx/');
+    expect(response?.status()).toBe(200);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page).toHaveTitle(lang === 'en' ? 'Currency strength | MundiFlux' : 'Fortaleza de las divisas | MundiFlux');
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', '/' + lang + '/fx/');
+    for (const code of ['es', 'en']) {
+      await expect(page.locator('link[hreflang=' + code + ']')).toHaveAttribute('href', '/' + code + '/fx/');
+    }
+    await expect(page.getByRole('table').getByRole('row')).toHaveCount(12);
+    await expect(page.getByRole('link', { name: /Banco Central Europeo|European Central Bank/ })).toBeVisible();
+    await page.locator('summary').click();
+    await expect(page.locator('details')).toContainText(lang === 'en' ? 'geometric mean' : 'media geométrica');
+  }
+  await context.close();
+});
