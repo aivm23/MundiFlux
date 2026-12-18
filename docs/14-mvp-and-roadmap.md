@@ -21,11 +21,19 @@
 | 5 · Decisión de lanzamiento | Paquete estático portable, datos autorizados y atribuidos. | Revisar seguridad, accesibilidad, derechos, condiciones del alojamiento, identidad y copia independiente. **La publicación exige autorización separada.** |
 | 6 · FX analítico | Volatilidad, dispersión, correlaciones, reproducción controlada y exportaciones permitidas. | Comparación con oráculo, ventana y n visibles, sin correlación en muestras insuficientes; pausa y tabla equivalentes. Descargar valores completos, no trazado reducido. |
 | 7 · Tipos efectivos y precios | NEER/REER oficiales junto al índice común; precios mensuales publicados. | Frecuencia, signo, pesos, revisiones y fuentes visibles. Frente a un corte anterior a publicación, el IPC futuro no aparece. No llamar REER a una simple deflación de cartera. |
-| 8 · Inversiones | Escenarios locales sin datos de cartera en servidor. | Composición, compensación y desglose multimoneda comprobados. Solo extraer paquete independiente si otro consumidor verifica los mismos vectores. |
+| 8 · Inversiones | [Riesgo de divisa al liquidar una inversión](#si-vendo-hoy-cuánto-recibo-en-euros). Escenarios locales sin datos de cartera en servidor. | Composición, compensación y desglose multimoneda comprobados. Solo extraer paquete independiente si otro consumidor verifica los mismos vectores. |
 | 9 · Capital, condicional | Una serie de compras y ventas TIC con una contraparte y periodo definidos; TFF solo como posicionamiento. | Verificar archivo de transacciones, discontinuidad de 2023, signo y conciliación de totales. Prohibir flechas basadas en diferencias de saldos. No afirmar cobertura mundial. |
 | 10 · Liquidity, condicional | Piloto de una serie de balance o curva oficial, sin «liquidez global» inventada. | Verificar unidades, vencimientos, FX de conversión, consolidación y política de revisiones. Solo agregar con definición defendible y cobertura comparable. |
 
 Los hitos 6–10 no son compromisos de alcance. Priorizar el siguiente según preguntas reales y coste de mantenimiento. Antes de cualquier integración con otro repositorio, presentar una propuesta independiente con versiones, derechos y pruebas, no importar configuraciones ajenas.
+
+## Si vendo hoy, ¿cuánto recibo en euros?
+
+**Caso previsto para el hito 8.** «Invertí en dólares en 2023 y aún mantengo la inversión. ¿Cuánto ganaría o perdería por el cambio si vendiera en euros?» No basta el año de compra: la persona indicará la fecha y el importe inicial en USD y el valor actual en USD. Para simular la venta de hoy, mostrar la última referencia disponible y su fecha, no un precio de ejecución. Mostrar también la referencia de compra. En ambos casos, expresar el tipo como euros por dólar.
+
+Comparar el valor actual convertido al tipo de venta con ese mismo valor al tipo de compra. La diferencia aísla el [efecto total de la divisa](07-financial-methodology.md#8-impacto-sobre-inversiones-especificación-independiente), incluida la interacción con el activo. Separarlo del resultado del activo a cambio constante y mostrar el resultado conjunto en euros y en porcentaje.
+
+**Ejemplo ilustrativo, no cotizaciones de 2023.** Una compra de 10 000 USD a 0,95 EUR por dólar equivale a 9 500 EUR. Si hoy vale 12 000 USD, serían 11 400 EUR al cambio inicial, pero solo 10 800 EUR a 0,90. El activo aporta 1 900 EUR y el cambio resta 600 EUR. Resultado: **+1 300 EUR (+13,68 %)**. Supuesto sin movimientos intermedios, cobertura, comisiones ni impuestos. Los importes se calcularán en el navegador y no se enviarán al servidor ni se incluirán en enlaces.
 
 ## Instrucciones para el primer encargo futuro
 
