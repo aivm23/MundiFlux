@@ -17,7 +17,7 @@ export function levels(start: Quotes, end: Quotes) {
 
 // Input validation and exact comparisons must use the same decimal scale.
 export const quoteDecimals = 8;
-function units(value: string) {
+export function units(value: string) {
   const [integer, fraction = ''] = value.split('.');
   return BigInt(integer + fraction.padEnd(quoteDecimals, '0'));
 }

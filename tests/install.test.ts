@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { unzipSync, zipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { expect, test } from 'vitest';
 import { installHistory } from '../scripts/install.ts';
 import { digest } from '../src/lib/ecb.ts';
@@ -42,6 +42,25 @@ test('an older, incomplete or revised history never replaces the working copy', 
     expect(await readFile(target)).toEqual(Buffer.from(latest));
     expect(await readdir(new URL('./', target))).toEqual(['eurofxref-hist.zip']);
   }
+});
+
+test('an advance may reformat a rate but cannot revise its eighth decimal', async ({ onTestFinished }) => {
+  const target = await destination(onTestFinished);
+  const active = syntheticZip(dates.slice(0, 3), '0.9000');
+  await writeFile(target, active);
+  const name = 'eurofxref-hist.csv';
+  const csv = strFromU8(unzipSync(latest)[name]);
+  const advance = (rate: string) => zipSync({
+    [name]: strToU8(csv.replace('2025-04-16,1.10,1.0000,', `2025-04-16,1.10,${rate},`))
+  });
+  await expect(installHistory(target, advance('0.90000001')))
+    .rejects.toThrow('Revisión en cuarentena: CHF, 2025-04-16, 0.9000 → 0.90000001.');
+  expect(await readFile(target)).toEqual(Buffer.from(active));
+  const same = advance('0.90000000');
+  const installed = await installHistory(target, same);
+  expect(installed.sessions[2].quotes.CHF).toBe('0.90000000');
+  expect(installed.id).toBe(await digest(same));
+  expect(await readFile(target)).toEqual(Buffer.from(same));
 });
 
 test('a damaged original cannot be mistaken for an empty installation', async ({ onTestFinished }) => {
