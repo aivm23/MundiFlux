@@ -1,0 +1,123 @@
+import { test, expect, type Page } from '@playwright/test';
+import { execFile } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { reconcile, type Edition } from '../scripts/pilot.ts';
+import { archiveSite, PilotSite } from '../scripts/pilot-site.ts';
+import { syntheticZip } from '../tests/pilot-fixture.ts';
+
+// Build in a disposable copy with the project's installed dependencies, never the live ZIP.
+async function workspace(root: string) {
+  const app = join(root, 'app');
+  await mkdir(app);
+  for (const name of ['package.json', 'tsconfig.json', 'vite.config.ts', 'static/mundiflux.svg', 'static/manrope-OFL.txt']) {
+    await cp(name, join(app, name));
+  }
+  await cp('src', join(app, 'src'), {
+    recursive: true,
+    filter: file => ['src', 'src/lib', 'src/routes', 'src/routes/[lang=locale]', 'src/routes/[lang=locale]/fx'].includes(file)
+      || /\.(ts|svelte|html|css)$/.test(file)
+  });
+  await symlink(resolve('node_modules'), join(app, 'node_modules'), 'dir');
+  return app;
+}
+
+async function build(app: string, backup: string, edition: Edition) {
+  await writeFile(join(app, 'src/lib/eurofxref-hist.zip'), edition.bytes);
+  await promisify(execFile)('pnpm', ['build'], { cwd: app });
+  return archiveSite(edition, join(app, 'build'), backup);
+}
+
+async function verify(page: Page, edition: Edition, es: string, en: string) {
+  for (const lang of ['es', 'en']) {
+    await page.goto('/' + lang + '/fx/');
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('footer button')).toContainText(edition.id.slice(0, 8));
+    await expect(page.getByTestId('change')).toHaveText(lang === 'es' ? es : en);
+  }
+}
+
+test('local pilot: overlapping releases and full restoration from an independently verified copy', async ({ page, baseURL }) => {
+  const root = await mkdtemp(join(tmpdir(), 'mundiflux-pilot-'));
+  try {
+    const app = await workspace(root);
+    // Enough synthetic history for Vite to emit the original as a separate asset.
+    const days = Array.from({ length: 120 }, (_, i) => new Date(Date.UTC(2025, 0, 6 + i)))
+      .filter(day => day.getUTCDay() % 6 !== 0).map(day => day.toISOString().slice(0, 10));
+    const prior = days.slice(0, -1);
+    const a = await reconcile(undefined, prior, async () => syntheticZip(prior));
+    const backupA = await build(app, join(root, 'A'), a);
+    const site = new PilotSite();
+    const activateFirst = site.prepare(backupA);
+    activateFirst();
+    const stateA = { generation: 1, edition: a.id, cutoff: prior.at(-1) };
+    expect(site.state).toEqual(stateA);
+
+    // A cached document must still find its own scripts, styles and ZIP after the switch.
+    let cached: Buffer | undefined;
+    const errors: string[] = [];
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      const path = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname;
+      const document = route.request().isNavigationRequest() ? cached : undefined;
+      const body = url.origin === baseURL ? document ?? site.read(path) : undefined;
+      if (!body) {
+        errors.push(path);
+        return route.abort();
+      }
+      const types: Record<string, string> = {
+        js: 'text/javascript', css: 'text/css', html: 'text/html', svg: 'image/svg+xml',
+        woff2: 'font/woff2', zip: 'application/zip', json: 'application/json'
+      };
+      return route.fulfill({ body, contentType: types[path.split('.').at(-1)!] });
+    });
+    await verify(page, a, '0,00 %', '0.00%');
+    const htmlA = site.read('/es/fx/index.html')!;
+    await expect(reconcile(a, days, async () => a.bytes)).rejects.toThrow('Falta la sesión prevista');
+    expect(site.state).toEqual(stateA);
+    expect(site.read('/es/fx/index.html')!.equals(htmlA)).toBe(true);
+
+    const b = await reconcile(a, days, async () => syntheticZip(days, '0.9600'));
+    const backupB = await build(app, join(root, 'B'), b);
+    await rm(app, { recursive: true });
+    const promote = site.prepare(backupB);
+    const stale = site.prepare(backupB);
+    expect(site.state).toEqual(stateA);
+    await verify(page, a, '0,00 %', '0.00%');
+    // Preview only B's document: all its subresources must already be on the bridge.
+    cached = await readFile(join(root, 'B/en/fx/index.html'));
+    await page.goto('/en/fx/');
+    await expect(page.getByTestId('change')).toHaveText('+4.17%');
+    cached = undefined;
+    expect(site.state).toEqual(stateA);
+    promote();
+    expect(stale).toThrow('Generación obsoleta');
+    const stateB = { generation: 2, edition: b.id, cutoff: days.at(-1) };
+    expect(site.state).toEqual(stateB);
+    await verify(page, b, '+4,17 %', '+4.17%');
+    cached = htmlA;
+    await page.goto('/es/fx/');
+    await expect(page.getByTestId('change')).toHaveText('0,00 %');
+    cached = undefined;
+
+    const htmlB = site.read('/en/fx/index.html')!;
+    const restore = site.restore(backupA);
+    expect(site.state).toEqual(stateB);
+    restore();
+    expect(site.state).toEqual({ ...stateA, generation: 3 });
+    await verify(page, a, '0,00 %', '0.00%');
+    cached = htmlB;
+    await page.goto('/en/fx/');
+    await expect(page.getByTestId('change')).toHaveText('+4.17%');
+    expect(errors).toEqual([]);
+
+    await writeFile(join(root, 'B/en/fx/index.html'), 'damaged copy');
+    expect(() => site.prepare(backupB)).toThrow('Copia no íntegra');
+    expect(site.state).toEqual({ ...stateA, generation: 3 });
+    expect(site.read('/es/fx/index.html')!.equals(htmlA)).toBe(true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
