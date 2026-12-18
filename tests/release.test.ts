@@ -406,6 +406,28 @@ it('verifies the previous dated ZIP only when the digest directory is absent', a
   expect(commands).toEqual([]);
 });
 
+it('does not turn a full dated archive into the fixed software base for the next day', async () => {
+  await initial();
+  const backup = join(root, 'backup');
+  const fixed = readFileSync(join(backup, tag, 'MundiFlux-' + tag + '.zip'));
+  const entries = unzipSync(fixed);
+  delete entries['MF11.json'];
+  const dated = zipSync(entries);
+  const key = tag + '-' + dates[1];
+  const path = join(backup, key, 'MundiFlux-' + key + '.zip');
+  mkdirSync(dirname(path));
+  writeFileSync(path, dated);
+  payload = { ...payload, cutoff: dates[1], archive_sha256: hash('sha256', dated) };
+  expect(payload.archive_sha256).not.toBe(hash('sha256', fixed));
+
+  await expect(daily(root, backup, friday)).rejects.toThrow('Publica primero una versión de software con la edición diaria completa.');
+  expect(events).toEqual(['BCE']);
+  expect(reconciliations).toBe(0);
+  expect(commands).toEqual([]);
+  expect(readFileSync(path)).toEqual(Buffer.from(dated));
+  expect(readdirSync(backup).sort()).toEqual(['v0.1.0-beta.2', tag, key]);
+});
+
 it('prevents a software release from restoring stale data after a daily update', async () => {
   await initial();
   const backup = join(root, 'backup');
@@ -502,6 +524,15 @@ it('uses the matching verified release after Pages rolls back to an older URL', 
   await release(root, join(root, 'backup'));
   expect(events.slice(0, 3)).toEqual(['create', 'in_progress', 'upload']);
   expect(events.at(-1)).toBe('success');
+});
+
+it('rejects indistinguishable production deployments instead of choosing the first one', async () => {
+  await initial();
+  published.set(url, new Map(assets));
+  await expect(daily(root, join(root, 'backup'), friday)).rejects.toThrow('No se pudo confirmar la edición pública de Pages.');
+  expect(events).toEqual([]);
+  expect(commands).toEqual([]);
+  expect(reconciliations).toBe(0);
 });
 
 it('does not overlap a publication in progress', async () => {

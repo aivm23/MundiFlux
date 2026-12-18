@@ -16,6 +16,20 @@ Consulta y medidas: **17 de diciembre de 2026 UTC**. Un equipo Linux x86-64, Int
 
 Medida en memoria con Python 3.14.10. Después de la revisión independiente se repitió la proyección de las 5 561 sesiones en el mismo corte con cadenas decimales de la fuente: **582 380 B, 159 840 B gzip**. Se preserva el literal y se verificó la equivalencia de la conversión a Float64 en 55 610 celdas. El sobrecoste comprimido de 5 017 B (+3,24 %) justifica conservar la precisión de entrada para determinar empates. No incluye etiquetas de edición, máscara de calidad, índices, HTTP ni costes de partición. Probar compresión real en el host: gzip local no garantiza el mismo resultado en CDN. La comparación con el ZIP no mide superioridad del formato: cambian las columnas y el intervalo.
 
+## M · Añadir la sesión del 18 de diciembre de 2026
+
+Ensayo de dos ediciones restauradas en HTTP local, con Chromium sin interceptar solicitudes. Tras aparecer el gráfico y cargar las fuentes, se sumó `transferSize` de navegación y recursos del mismo origen. La base mantuvo su URL; la consulta del documento cambió para obtener el HTML nuevo porque el servidor de prueba no aplicaba las cabeceras de Pages.
+
+| Visita | Total transferido (B) | Histórico transferido (B) | Novedades transferidas (B) |
+|---|---:|---:|---:|
+| 17/12, contexto nuevo | 922 412 | 645 619 | — |
+| 18/12, mismo contexto | 13 915 | 0 | 915 |
+| 18/12, contexto nuevo | 924 418 | 645 619 | 915 |
+
+Los cuerpos de los ZIP eran de 645 319 y 615 B. Las cifras de transferencia incluyen la estimación de cabeceras del navegador. Se comprobó la reutilización del histórico, **no** la revalidación del mismo documento ni el rendimiento de Cloudflare.
+
+El publicador obtuvo un original diario de 395 B y un XML de contraste de 70 564 B. Solo el primero entró en las novedades. La recuperación local reconstruyó los 41 archivos usando una diferencia de 13 467 B sobre una copia de software de 833 580 B. El tamaño del primer diferencial no predice el del siguiente: el paquete de originales es acumulativo.
+
 ## M · Sensibilidad al volumen
 
 Datos sintéticos deterministas; un valor fijo y paseos multiplicativos, cinco decimales, sin nulos ni fechas. gzip nivel 6 en Node 26.13.0, tiempos en el navegador, **no en Node**. Dos pasadas de calentamiento, mediana de nueve ejecuciones por dimensión en orden ascendente. Se excluyen generación, descarga, descompresión y reserva de los dos vectores. La última columna divide un lote de 100 matrices por 100; no es correlación. 0 ms significa bajo la resolución observada (~1 ms por lote), no trabajo gratis.

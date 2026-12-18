@@ -230,11 +230,15 @@ async function liveProduction(cwd = tmpdir()) {
     return Buffer.from(await response.arrayBuffer());
   }
   const live = await page(site);
+  let match: string | undefined;
   for (const { Deployment } of history) {
     if (!/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(Deployment)) throw Error('Proyecto de Pages no confirmado.');
-    if (live.equals(await page(Deployment))) return Deployment as string;
+    if (!live.equals(await page(Deployment))) continue;
+    if (match && match !== Deployment) throw Error('No se pudo confirmar la edición pública de Pages.');
+    match = Deployment;
   }
-  throw Error('La producción de Pages ha cambiado.');
+  if (!match) throw Error('La producción de Pages ha cambiado.');
+  return match;
 }
 
 async function assertProduction(previous: string, cwd: string) {
@@ -310,7 +314,8 @@ async function restored(backup: string, previous: Awaited<ReturnType<typeof late
   }
   const last = pack ? (await readUpdates(pack, base.last)).at(-1)! : base.last;
   if (cutoff && cutoff !== last.date) throw Error('La edición archivada no coincide con GitHub.');
-  return { id, base, last, original, pack, software };
+  // A legacy dated ZIP can seed a new software release, never a delta tied to the tag's ZIP.
+  return { id, base, last, original, pack, software: cutoff && !marker ? undefined : software };
 }
 
 async function exclusive(backup: string, run: () => Promise<void>) {
@@ -336,6 +341,7 @@ export async function daily(root: string, backup: string, now = new Date()) {
       console.log(`Sin sesiones pendientes desde ${active.last.date}.`);
       return;
     }
+    if (!active.software) throw Error('Publica primero una versión de software con la edición diaria completa.');
     if (candidate.sessions.length === 1) await confirmClose(active.last, candidate.sessions[0]);
     const cutoff = candidate.sessions.at(-1)!.date;
     const bundle = prepare(root, { base: active.base, original: active.original, pack: candidate.bytes });
