@@ -23,8 +23,18 @@ test('crosses follow the cursor and select the ordered pair with the same range'
   await expect(page.getByTestId('rate')).toHaveText(/1 EUR = .+ CHF/);
   await expect(page.getByTestId('change')).toHaveText(/−24,39/);
   await expect(reverse).toHaveAttribute('aria-pressed', 'true');
+  const scale = page.getByRole('group', { name: 'Escala de color' });
+  await expect(scale).toContainText('2 ene 2014 – 2 ene 2024');
+  const bounds = scale.locator('span');
+  await expect(bounds).toHaveCount(2);
+  const endpoints = await bounds.allTextContents();
+  expect(endpoints[0]).toMatch(/^−[1-9]/);
+  expect(endpoints[1]).toMatch(/^\+[1-9]/);
   const cursor = page.getByRole('slider');
   await cursor.press('Home');
+  await expect(heat).toHaveAccessibleName(/2 ene 2014 – 2 ene 2014/);
+  await expect(scale).toContainText('2 ene 2014 – 2 ene 2024');
+  await expect(bounds).toHaveText(endpoints);
   await expect(heat.getByRole('button', { name: /: 0,00\s*%$/ })).toHaveCount(110);
   await cursor.press('End');
   await expect(reverse).toHaveText('−24,39');
@@ -38,6 +48,23 @@ test('crosses follow the cursor and select the ordered pair with the same range'
   await page.getByRole('button', { name: 'Clasificación', exact: true }).click();
   await expect(page.getByRole('table', { name: /Clasificación/ })).toBeVisible();
   await expect(page.getByTestId('change')).toHaveText(/−24,39/);
+});
+
+test('the current view has a heading and Tab exits after moving across the diagonal', async ({ page }) => {
+  await page.goto('/es/fx/');
+  await expect(page.getByRole('heading', { name: 'Clasificación' })).toBeAttached();
+  await page.getByRole('button', { name: 'Cruces', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cruces', exact: true })).toBeAttached();
+  const grid = page.getByRole('table', { name: /Matriz de cruces/ });
+  const selected = grid.getByRole('button', { name: /^CHF frente a EUR/ });
+  await selected.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(grid.getByRole('button', { name: /^CHF frente a GBP/ })).toBeFocused();
+  await expect(selected).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Banco Central Europeo' })).toBeFocused();
 });
 
 test('on a narrow screen all ten crosses in one row and the full matrix are reachable', async ({ page }) => {

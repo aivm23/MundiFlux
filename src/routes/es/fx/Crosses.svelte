@@ -4,11 +4,14 @@
   import Flag from '../../../lib/Flag.svelte';
 
   type Point = Record<Currency, number>;
-  let { series, current, from, to, interval, choose }: {
-    series: Point[]; current: Point; from: Currency; to: Currency; interval: string;
+  let { series, current, from, to, start, cursor, end, choose }: {
+    series: Point[]; current: Point; from: Currency; to: Currency;
+    start: string; cursor: string; end: string;
     choose: (from: Currency, to: Currency) => void;
   } = $props();
   let full = $state(false);
+  let focused = $state<string>();
+  const comparison = $derived(start + ' – ' + cursor);
 
   // The two extreme levels in a session bound all its pairwise log returns.
   const limit = $derived.by(() => {
@@ -37,13 +40,16 @@
     if (!dx && !dy) return;
     event.preventDefault();
     const step = i + dy === j + dx ? 2 : 1;
+    const row = currencies[i + step * dy];
+    const col = currencies[j + step * dx];
+    if (!row || !col) return;
     const grid = (event.currentTarget as HTMLButtonElement).closest('table')!;
-    grid.rows[i + step * dy + 1]?.cells[j + step * dx + 1]?.querySelector('button')?.focus();
+    grid.querySelector<HTMLButtonElement>(`[data-pair="${row}${col}"]`)?.focus();
   }
 </script>
 
 <div class="caption">
-  <span>{interval}</span>
+  <span>Cambio: {comparison}</span>
   <button class="expand" aria-expanded={full} onclick={() => full = !full}>{full ? 'Ver por fila' : 'Matriz completa'}</button>
 </div>
 <div class="single" class:full>
@@ -66,7 +72,7 @@
   <p>La divisa de la fila compra la de la columna. Pulsa un porcentaje para comparar.</p>
   <div class="scroll">
     <table>
-      <caption class="sr">Matriz de cruces en porcentaje, {interval}</caption>
+      <caption class="sr">Matriz de cruces en porcentaje, {comparison}</caption>
       <thead>
         <tr><th scope="col">%</th>
           {#each currencies as code}
@@ -85,10 +91,13 @@
                 {#if row === col}
                   <span class="neutral">0,00</span>
                 {:else}
+                  {@const pair = row + col}
                   {@const percent = change(factor)}
                   <button style:background={shade(factor)} aria-pressed={selected}
                     aria-label="{row} frente a {col}: {percent}" title="{row}/{col} · {percent}"
-                    tabindex={selected ? 0 : -1} onkeydown={e => navigate(e, i, j)}
+                    data-pair={pair} tabindex={(focused ? focused === pair : selected) ? 0 : -1}
+                    onfocus={() => focused = pair} onblur={() => focused = undefined}
+                    onkeydown={e => navigate(e, i, j)}
                     onclick={() => choose(row, col)}>{percent.replace(/\s*%$/, '')}</button>
                 {/if}
               </td>
@@ -100,14 +109,16 @@
   </div>
   <small class="hint">Desliza la matriz para ver todas las columnas.</small>
 </div>
-<div class="scale">
-  <span>{change(Math.exp(-limit))}</span>
-  {#each [-5,-4,-3,-2,-1,0,1,2,3,4,5] as band}
-    <i style:background={color(band)}></i>
-  {/each}
-  <span>{change(Math.exp(limit))}</span>
+<div role="group" aria-label="Escala de color">
+  <div class="scale">
+    <span>{change(Math.exp(-limit))}</span>
+    {#each [-5,-4,-3,-2,-1,0,1,2,3,4,5] as band}
+      <i style:background={color(band)}></i>
+    {/each}
+    <span>{change(Math.exp(limit))}</span>
+  </div>
+  <small>Escala logarítmica fija: {start} – {end}.</small>
 </div>
-<small>Color: escala logarítmica fija para todo el intervalo. Cifras: variación del par desde la base.</small>
 
 <style>
   .caption, .scale { display: flex; align-items: center; justify-content: space-between; }

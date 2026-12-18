@@ -152,6 +152,7 @@
     </p>
   </section>
   <aside>
+    <h2 class="sr">{selected.crosses ? 'Cruces' : 'Clasificación'}</h2>
     <div class="between">
       <div class="readings" role="group" aria-label="Vista de las once divisas">
         <button aria-pressed={!selected.crosses} onclick={() => select({ crosses: false })}>Clasificación</button>
@@ -160,7 +161,7 @@
       <button class="help" onclick={explain} aria-label="Cómo se calcula MF11">MF11 <Icon name="info" size={15}/></button>
     </div>
     {#if selected.crosses}
-      <Crosses {series} {current} {from} {to} interval={date(days[base]) + ' – ' + date(days[at])}
+      <Crosses {series} {current} {from} {to} start={date(days[base])} cursor={date(days[at])} end={date(days[end])}
         choose={(from, to) => select({ from, to })} />
     {:else}
       <table class="ranks">
