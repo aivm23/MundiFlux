@@ -36,19 +36,28 @@ test('Pages preparation rejects a build without the accessible Kit announcer', a
     await cp('build', join(cwd, 'build'), { recursive: true });
     await cp('LICENSE', join(cwd, 'LICENSE'));
     const client = join(cwd, 'build/_app/immutable');
+    const occurrences: string[] = [];
     for (const name of await readdir(client, { recursive: true })) {
       if (!name.endsWith('.js')) continue;
       const file = join(client, name);
-      const content = await readFile(file, 'utf8');
-      if (content.includes('svelte-announcer')) {
-        await writeFile(file, content.replaceAll('svelte-announcer', 'missing-announcer'));
-      }
+      const code = await readFile(file, 'utf8');
+      for (const _ of code.matchAll(/svelte-announcer/g)) occurrences.push(file);
     }
+    expect(occurrences, 'Expected one unambiguous announcer in the shipped client').toHaveLength(1);
+    const [file] = occurrences;
+    const original = await readFile(file, 'utf8');
     const headers = join(cwd, 'build/_headers');
     await writeFile(headers, 'verified');
-    await expect(promisify(execFile)(process.execPath, [resolve('scripts/pages.ts')], { cwd }))
-      .rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Revisar el anunciador de SvelteKit') });
-    expect(await readFile(headers, 'utf8')).toBe('verified');
+    for (const broken of [
+      original.replace('svelte-announcer', 'missing-announcer'),
+      original.replace(/(id="svelte-announcer"[^>]*?)class="sr"/, '$1style="position: absolute"')
+    ]) {
+      expect(broken).not.toBe(original);
+      await writeFile(file, broken);
+      await expect(promisify(execFile)(process.execPath, [resolve('scripts/pages.ts')], { cwd }))
+        .rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Revisar el anunciador de SvelteKit') });
+      expect(await readFile(headers, 'utf8')).toBe('verified');
+    }
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
