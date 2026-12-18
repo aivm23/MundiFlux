@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFile } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -24,6 +24,30 @@ async function workspace(root: string) {
   await symlink(resolve('node_modules'), join(app, 'node_modules'), 'dir');
   return app;
 }
+
+test('build options reach Vite and help leaves the prepared site alone', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mundiflux-build-'));
+  try {
+    const cwd = await workspace(root);
+    const run = promisify(execFile);
+    await writeFile(join(cwd, 'src/lib/eurofxref-hist.zip'), syntheticZip(['2025-04-15', '2025-04-16']));
+    const built = await run('pnpm', ['run', 'build', '--mode', 'staging', '--sourcemap'], { cwd });
+    expect(built.stdout).toMatch(/building client environment for .*staging/);
+    const assets = await readdir(join(cwd, 'build/_app/immutable'), { recursive: true });
+    expect(assets.some(name => name.endsWith('.js.map'))).toBe(true);
+    const headers = join(cwd, 'build/_headers');
+    expect(await readFile(headers, 'utf8')).toContain('Content-Security-Policy:');
+    await writeFile(headers, 'verified');
+    const help = await run('pnpm', ['run', 'build', '--help'], { cwd });
+    expect(help.stdout).toContain('--sourcemap');
+    expect(await readFile(headers, 'utf8')).toBe('verified');
+    await expect(run('pnpm', ['run', 'build', '--invalid-build-option'], { cwd }))
+      .rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Unknown option') });
+    expect(await readFile(headers, 'utf8')).toBe('verified');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 async function build(app: string, backup: string, edition: Edition) {
   await writeFile(join(app, 'src/lib/eurofxref-hist.zip'), edition.bytes);

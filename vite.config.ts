@@ -1,10 +1,19 @@
+import { execFileSync } from 'node:child_process';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
+const site = adapter();
+
 export default defineConfig({
   plugins: [sveltekit({
-    adapter: adapter(),
+    adapter: {
+      ...site,
+      async adapt(builder) {
+        await site.adapt(builder);
+        execFileSync(process.execPath, ['scripts/pages.ts'], { stdio: 'inherit' });
+      }
+    },
     preprocess: {
       // Kit's live region uses a literal style attribute. Keep it accessible under strict CSP.
       markup({ content, filename }) {
