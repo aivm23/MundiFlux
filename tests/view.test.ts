@@ -30,6 +30,16 @@ test('a historical end is distinct from the cursor; old links still cover the wh
   expect(decode(historical.replace('to=2016-12-19', 'to=2016-12-18'), days, 'demo')).toBeNull();
 });
 
+test('the alternate crosses view shares the same window, base and ordered pair', () => {
+  const selected = { from: 'EUR', to: 'CHF', base: 0, end: 2, at: 1, crosses: true } as const;
+  const link = encode(selected, days, 'demo');
+  expect(link).toContain('view=crosses');
+  expect(decode(link, days, 'demo')).toEqual(selected);
+  expect(decode('#' + link.slice(1).split('&').reverse().join('&'), days, 'demo')).toEqual(selected);
+  expect(decode(link + '&view=strength', days, 'demo')).toBeNull();
+  expect(decode(link.replace('view=crosses', 'view=unknown'), days, 'demo')).toBeNull();
+});
+
 test('links round trip in the requested edition or fail without silently substituting another view', () => {
   const selected = { from: 'CHF', to: 'EUR', base: 1, at: 2 } as const;
   const hash = encode(selected, days, 'demo');

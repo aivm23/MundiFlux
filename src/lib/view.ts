@@ -1,6 +1,6 @@
 import { currencies, type Currency } from './fx.ts';
 
-export type Selection = { from: Currency; to: Currency; base: number; end?: number; at: number };
+export type Selection = { from: Currency; to: Currency; base: number; end?: number; at: number; crosses?: boolean };
 export const periods = ['1M', '6M', '1A', '5A', '10A', 'Máx.'] as const;
 export type Period = typeof periods[number];
 
@@ -24,7 +24,7 @@ export function resolveRange(days: string[], start: string, finish: string) {
 
 export function encode(selection: Selection, days: string[], edition: string) {
   const { from, to, base, at } = selection;
-  return '#' + new URLSearchParams({ v: '1', set: 'MF11', method: '1.0', view: 'strength',
+  return '#' + new URLSearchParams({ v: '1', set: 'MF11', method: '1.0', view: selection.crosses ? 'crosses' : 'strength',
     pair: `${from}-${to}`, base: days[base], from: days[base], to: days[selection.end ?? days.length - 1], at: days[at], edition });
 }
 
@@ -42,6 +42,7 @@ export function decode(hash: string, days: string[], edition: string): Selection
   if (!currency(from) || !currency(to) || from === to || base < 0 || end <= base || at < base || at > end) return null;
   const result: Selection = { from, to, base, at };
   if (end !== days.length - 1) result.end = end;
+  if (params.get('view') === 'crosses') result.crosses = true;
   const expected = new URLSearchParams(encode(result, days, edition).slice(1));
   params.sort();
   expected.sort();

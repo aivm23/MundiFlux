@@ -8,6 +8,7 @@
   import Icon from '../../../lib/Icon.svelte';
   import Plot from './Plot.svelte';
   import DateRange from './DateRange.svelte';
+  import Crosses from './Crosses.svelte';
 
   let { sessions, days, selected, choose, explain }: {
     sessions: Session[]; days: string[]; selected: Selection;
@@ -70,7 +71,7 @@
 
 <svelte:window onhashchange={() => preview = null} />
 
-<div class="board">
+<div class="board" class:crosses={selected.crosses}>
   <section class="studio" aria-label="Comparador de divisas">
     <div class="pair">
       <div class="pickers">
@@ -152,32 +153,40 @@
   </section>
   <aside>
     <div class="between">
-      <h2>Clasificación</h2>
+      <div class="readings" role="group" aria-label="Vista de las once divisas">
+        <button aria-pressed={!selected.crosses} onclick={() => select({ crosses: false })}>Clasificación</button>
+        <button aria-pressed={!!selected.crosses} onclick={() => select({ crosses: true })}>Cruces</button>
+      </div>
       <button class="help" onclick={explain} aria-label="Cómo se calcula MF11">MF11 <Icon name="info" size={15}/></button>
     </div>
-    <table class="ranks">
-      <caption class="sr">Clasificación del {date(days[base])} al {date(days[at])}</caption>
-      <thead><tr><th scope="col">N.º</th><th scope="col">Divisa</th><th class="mini" scope="col" title="Trayectoria del período completo"><span class="sr">Trayectoria del período completo</span></th><th scope="col">Cambio</th><th scope="col">Supera a</th></tr></thead>
-      <tbody>
-        {#each rows as row (row.code)}
-          {@const code = row.code}
-          <tr class:first={code === from} class:second={code === to}>
-            <td>{row.rank}</td>
-            <th scope="row">
-              <button title={names.of(code)} aria-label={`Comparar ${code}`} onclick={() => setCurrency('from', code)}
-                onmouseenter={() => highlight = code} onmouseleave={() => highlight = undefined}
-                onfocus={() => highlight = code} onblur={() => highlight = undefined}>
-                <Flag {code}/>{code}
-              </button>
-            </th>
-            <td class="mini">
-              <svg aria-hidden="true" viewBox="-1 0 65 22"><path d={sparks[code]} fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/></svg>
-            </td>
-            <td class:gain={row.level > 100} class:loss={row.level < 100}>{change(row.level / 100)}</td>
-            <td>{row.wins}/10</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+    {#if selected.crosses}
+      <Crosses {series} {current} {from} {to} interval={date(days[base]) + ' – ' + date(days[at])}
+        choose={(from, to) => select({ from, to })} />
+    {:else}
+      <table class="ranks">
+        <caption class="sr">Clasificación del {date(days[base])} al {date(days[at])}</caption>
+        <thead><tr><th scope="col">N.º</th><th scope="col">Divisa</th><th class="mini" scope="col" title="Trayectoria del período completo"><span class="sr">Trayectoria del período completo</span></th><th scope="col">Cambio</th><th scope="col">Supera a</th></tr></thead>
+        <tbody>
+          {#each rows as row (row.code)}
+            {@const code = row.code}
+            <tr class:first={code === from} class:second={code === to}>
+              <td>{row.rank}</td>
+              <th scope="row">
+                <button title={names.of(code)} aria-label={`Comparar ${code}`} onclick={() => setCurrency('from', code)}
+                  onmouseenter={() => highlight = code} onmouseleave={() => highlight = undefined}
+                  onfocus={() => highlight = code} onblur={() => highlight = undefined}>
+                  <Flag {code}/>{code}
+                </button>
+              </th>
+              <td class="mini">
+                <svg aria-hidden="true" viewBox="-1 0 65 22"><path d={sparks[code]} fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/></svg>
+              </td>
+              <td class:gain={row.level > 100} class:loss={row.level < 100}>{change(row.level / 100)}</td>
+              <td>{row.wins}/10</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
   </aside>
 </div>
