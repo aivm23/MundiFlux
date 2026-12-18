@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { hash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { unzipSync, zipSync } from 'fflate';
@@ -22,6 +22,10 @@ let state: string;
 let production: string;
 let interrupted: string;
 let changeAfterStart: boolean;
+let loseStartResponse: boolean;
+let deployId: number;
+let confirmed: string;
+const past: { id: number; payload: typeof payload; url: string; state: string }[] = [];
 const id = hash('sha256', original);
 let root: string;
 let onRun: ((cmd: string, cwd: string) => void) | undefined;
@@ -42,7 +46,6 @@ function build(dir: string, bytes: Uint8Array) {
     const path = join(dir, 'build', file);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
-    assets.set('/' + file.replace(/index\.html$/, ''), content);
   }
 }
 
@@ -52,6 +55,10 @@ beforeEach(() => {
   production = url;
   interrupted = '';
   changeAfterStart = false;
+  loseStartResponse = false;
+  deployId = 42;
+  confirmed = url;
+  past.length = 0;
   state = 'success';
   remote = sha;
   releasedTag = sha;
@@ -89,27 +96,50 @@ beforeEach(() => {
     if (cmd === 'gh') {
       if (!opts.input) {
         const path = args.at(-1);
-        if (path.includes('/43/statuses')) return JSON.stringify(interrupted === 'missing' ? [] : [{ state: interrupted }]);
-        if (path.includes('/statuses')) return JSON.stringify([{ state, log_url: url }]);
-        const records = [{ id: 42, sha: payload.version === tag ? sha : 'b'.repeat(40), payload }];
-        return JSON.stringify(interrupted ? [{ id: 43 }, ...records] : records);
+        const records = [{ id: deployId, payload, state, url: confirmed }, ...past];
+        const status = /\/(\d+)\/statuses/.exec(path);
+        if (status) {
+          if (status[1] === '900') return JSON.stringify(interrupted === 'missing' ? [] : [{ state: interrupted }]);
+          const current = records.find(r => r.id === Number(status[1]))!;
+          const results = [{ state: current.state, log_url: current.url }];
+          if (current.id < deployId && current.state === 'success') results.unshift({ state: 'inactive', log_url: '' });
+          return JSON.stringify(results);
+        }
+        const list = records.map(r => ({ ...r, sha: r.payload.version === tag ? sha : 'b'.repeat(40) }));
+        return JSON.stringify(interrupted ? [{ id: 900 }, ...list] : list);
       }
       const data = JSON.parse(opts.input);
-      if (data.state) state = data.state;
-      else payload = data.payload;
-      if (changeAfterStart && data.state === 'in_progress') production = 'https://restored.mundiflux.pages.dev';
       events.push(data.state ?? 'create');
-      if (!data.state) expect(data).toMatchObject({ ref: sha, environment: 'production', auto_merge: false });
-      if (data.state === 'success') expect(data.log_url).toBe(url);
-      return JSON.stringify({ id: 42, sha, state: data.state });
+      if (!data.state) {
+        expect(data).toMatchObject({ ref: sha, environment: 'production', auto_merge: false });
+        past.unshift({ id: deployId++, payload, url: confirmed, state });
+        payload = data.payload;
+        confirmed = state = '';
+      } else {
+        expect(args.at(-3)).toContain('/' + deployId + '/statuses');
+        state = data.state;
+        if (state === 'in_progress' && loseStartResponse) throw Error('GitHub response lost');
+        if (state === 'in_progress' && changeAfterStart) production = 'https://restored.mundiflux.pages.dev';
+        if (state === 'success') {
+          expect(data.log_url).toBe(production);
+          confirmed = data.log_url;
+        }
+      }
+      return JSON.stringify({ id: deployId, sha, state: data.state });
     }
     expect(cmd).toBe('wrangler');
     if (args[1] === 'deployment') return JSON.stringify([{ Deployment: production }]);
     expect(args).toContain(sha);
     expect(readFileSync(join(opts.cwd, 'build/es/fx/index.html'), 'utf8')).toContain(payload.edition ?? id);
     events.push('upload');
+    production = 'https://upload-' + deployId + '.mundiflux.pages.dev';
+    assets.clear();
+    const dir = join(opts.cwd, 'build');
+    for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+      if (statSync(join(dir, file)).isFile()) assets.set('/' + file.replace(/index\.html$/, ''), new Uint8Array(readFileSync(join(dir, file))));
+    }
     writeFileSync(opts.env.WRANGLER_OUTPUT_FILE_PATH, JSON.stringify({
-      type: 'pages-deploy', pages_project: 'mundiflux', url
+      type: 'pages-deploy', pages_project: 'mundiflux', url: production
     }));
     return '';
   });
@@ -356,6 +386,33 @@ it('does not upload after Pages changes while registering the deployment in GitH
   changeAfterStart = true;
   await expect(daily(root, join(root, 'backup'), friday)).rejects.toThrow('La producción de Pages ha cambiado.');
   expect(events).toEqual(['BCE', 'create', 'in_progress', 'failure']);
+});
+
+it('records a lost start response as a failure and can still use the live success', async () => {
+  await initial();
+  const before = production;
+  loseStartResponse = true;
+  await expect(daily(root, join(root, 'backup'), friday)).rejects.toThrow('GitHub response lost');
+  expect(events).toEqual(['BCE', 'create', 'in_progress', 'failure']);
+  expect(production).toBe(before);
+  loseStartResponse = false;
+  events.length = 0;
+  await daily(root, join(root, 'backup'), friday);
+  expect(production).not.toBe(before);
+  expect(events.at(-1)).toBe('success');
+});
+
+it('uses the matching verified release after Pages rolls back to an older URL', async () => {
+  await initial();
+  const before = production;
+  await daily(root, join(root, 'backup'), friday);
+  expect(production).not.toBe(before);
+  expect(past[0].id).not.toBe(deployId);
+  production = before;
+  events.length = 0;
+  await release(root, join(root, 'backup'));
+  expect(events.slice(0, 3)).toEqual(['create', 'in_progress', 'upload']);
+  expect(events.at(-1)).toBe('success');
 });
 
 it('does not overlap a publication in progress', async () => {
