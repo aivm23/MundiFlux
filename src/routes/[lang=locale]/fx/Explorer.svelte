@@ -10,6 +10,7 @@
   import DateRange from './DateRange.svelte';
   import Crosses from './Crosses.svelte';
   import FrancEpisode from './FrancEpisode.svelte';
+  import Analysis from './Analysis.svelte';
 
   let { sessions, days, selected, choose, explain }: {
     sessions: Session[]; days: string[]; selected: Selection;
@@ -148,6 +149,7 @@
         {:else}{t.breadth(from, rows.find(r => r.code === from)!.wins)}{/if}
       {/if}
     </p>
+    <Analysis {current} start={date(days[base])} cursor={date(days[at])} />
     <FrancEpisode {days} {base} {end} {at} {select}
       reset={() => { table = false; choose(); }} />
   </section>
