@@ -44,6 +44,16 @@ Si el intento falló o no llegó a recibir estado, el publicador busca entre los
 
 Antes de subir una diferencia se restaura la copia con los dos ZIP de disco y después se vuelve a comprobar la producción. Si la base falta o las copias cambian mientras se consulta Pages, no se sube la edición. Si Pages ya cambió o hay una operación en curso, detente y contrasta la entrega real y su estado; no marques como correcta una carga fallida. No repitas una carga aceptada. Solo si no queda ningún publicador activo y el estado está conciliado, retira el directorio vacío con `rmdir`. Una carpeta de respaldo incompleta se conserva aparte; nunca se sobrescribe.
 
+### Reactivar una edición diaria sin volver a subirla
+
+Si alguien restaura una entrega anterior en Pages, `daily` no deshace esa decisión. Cuando la última entrega correcta de GitHub es una edición diaria posterior del mismo software, comprueba su respaldo y todos sus archivos públicos en la URL de producción de esa entrega. Si la identifica sin ambigüedad, termina con error e indica la URL activa, la fecha, la URL que se puede reactivar y su identificador. No consulta al BCE, no compila ni crea otro despliegue.
+
+1. Revisa por qué se retiró la edición. Si aún hay un problema, no la reactives.
+2. En **Workers & Pages → mundiflux → Deployments → All deployments**, comprueba que la activa no cambió. Localiza la entrega de producción por la URL y el identificador indicados. Elige **⋯ → Rollback to this deployment** y confirma. [Pages permite volver a una entrega más reciente](https://developers.cloudflare.com/pages/configuration/rollbacks/); Wrangler 4.157.0 no ofrece esta operación para Pages.
+3. Comprueba la fecha y las descargas en ambos idiomas del dominio. Ejecuta `pnpm run daily` para verificar qué edición está activa y procesar solo las sesiones pendientes. Sin novedades, no repite la carga.
+
+Si el mensaje solo dice «La entrega ya existe en Pages», no hay una reactivación verificada. Concilia primero la URL, GitHub y el respaldo.
+
 ## Probar en local
 
 Con Node 24.16 o superior y pnpm 12.18, desde la raíz:

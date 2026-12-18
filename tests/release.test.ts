@@ -160,7 +160,9 @@ beforeEach(() => {
       return JSON.stringify({ id: deployId, sha, state: data.state });
     }
     expect(cmd).toBe('wrangler');
-    if (args[1] === 'deployment') return JSON.stringify([...published.keys()].reverse().map(Deployment => ({ Deployment })));
+    if (args[1] === 'deployment') return JSON.stringify([...published.keys()].map((Deployment, index) => ({
+      Deployment, Id: '12345678-1234-4321-8123-' + String(index).padStart(12, '0')
+    })).reverse());
     expect(args).toContain(sha);
     expect(readFileSync(join(opts.cwd, 'build/es/fx/index.html'), 'utf8')).toContain(payload.edition ?? id);
     events.push('upload');
@@ -190,10 +192,11 @@ beforeEach(() => {
       reconciliations++;
       return new Response(new Uint8Array(recent));
     }
-    const path = new URL(input).pathname;
-    const seen = assets.get(path);
+    const { origin, pathname: path } = new URL(input);
+    const served = origin === 'https://mundiflux.com' ? assets : published.get(origin)!;
+    const seen = served.get(path);
     events.push(path);
-    return new Response(seen ?? assets.get('/404.html'), {
+    return new Response(seen ?? served.get('/404.html'), {
       status: failed === path ? 522 : seen ? 200 : 404, headers: !seen && omitPolicy ? {} : { 'Content-Security-Policy': 'test' }
     });
   });
@@ -578,23 +581,75 @@ it('does not upload the same verified software twice or lock out the next daily 
   expect(events.at(-1)).toBe('success');
 });
 
-it('uses the matching verified release after Pages rolls back to an older URL', async () => {
+function selectProduction(origin: string) {
+  production = origin;
+  assets.clear();
+  for (const [name, bytes] of published.get(origin)!) assets.set(name, bytes);
+}
+
+async function rolledBackDaily() {
   await initial();
   const before = production;
-  await daily(root, join(root, 'backup'), friday);
-  expect(production).not.toBe(before);
+  const backup = join(root, 'backup');
+  await daily(root, backup, friday);
+  const target = production;
+  expect(target).not.toBe(before);
   expect(past[0].id).not.toBe(deployId);
-  production = before;
-  assets.clear();
-  for (const [name, bytes] of published.get(before)!) assets.set(name, bytes);
+  selectProduction(before);
   expect([...assets.keys()].some(name => name.startsWith('/updates'))).toBe(false);
-  events.length = 0;
-  await release(root, join(root, 'backup'));
+  events.length = commands.length = 0;
+  return { before, target, backup };
+}
+
+it('verifies the existing daily deployment for reactivation and resumes without a duplicate after rollback', async () => {
+  const { before, target, backup } = await rolledBackDaily();
+  const count = deployId;
+  const copies = readdirSync(backup);
+  await release(root, backup);
   expectSiteReadsOnly();
   expect(production).toBe(before);
-  await expect(daily(root, join(root, 'backup'), friday)).rejects.toThrow('La entrega ya existe en Pages.');
+  await expect(daily(root, backup, friday)).rejects.toThrow(
+    `Pages sirve ${before}. Para reactivar BCE 2026-12-18 (${target}, 12345678-1234-4321-8123-000000000002), ` +
+    'comprueba que la activa no cambió y usa Workers & Pages → mundiflux → Deployments → All deployments → ⋯ → Rollback to this deployment. Después ejecuta pnpm run daily.'
+  );
+  expect(production).toBe(before);
+  expect(events).toContain('/en/fx/');
+  expect(events.some(path => path.startsWith('/updates-'))).toBe(true);
+  selectProduction(target);
+  expectSiteReadsOnly();
+  await daily(root, backup, friday);
+  expect(events).toEqual([]);
+  expect(production).toBe(target);
+  expect(commands).toEqual([]);
+  expect(reconciliations).toBe(1);
+  expect(deployId).toBe(count);
+  expect(readdirSync(backup)).toEqual(copies);
+});
+
+it('does not recommend reactivating a damaged daily site or its damaged backup', async () => {
+  const { before, target, backup } = await rolledBackDaily();
+  published.get(target)!.set('/en/fx/', 'wrong edition');
+  await expect(daily(root, backup, friday)).rejects.toThrow('Contenido distinto: /en/fx/');
+  expect(events.every(path => path.startsWith('/'))).toBe(true);
+  events.length = 0;
+  const name = tag + '-2026-12-18-' + payload.archive_sha256;
+  writeFileSync(join(backup, name, 'MundiFlux-' + name + '.zip'), 'damaged');
+  await expect(daily(root, backup, friday)).rejects.toThrow('No coincide el respaldo de producción.');
+  expect(events).toEqual([]);
+  expect(commands).toEqual([]);
+  expect(production).toBe(before);
+});
+
+it('neither recommends nor duplicates a matching URL without a successful deployment record', async () => {
+  const { before, backup } = await rolledBackDaily();
+  state = 'failure';
+  const count = deployId;
+  const copies = readdirSync(backup);
+  await expect(daily(root, backup, friday)).rejects.toThrow('La entrega ya existe en Pages.');
   expect(events).toEqual(['BCE']);
   expect(production).toBe(before);
+  expect(deployId).toBe(count);
+  expect(readdirSync(backup)).toEqual(copies);
 });
 
 it.each([404, 503])('reports a historical Pages HTTP %s without losing a unique confirmed match', async status => {

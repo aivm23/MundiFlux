@@ -208,14 +208,14 @@ function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snap
   return { digest, verify, revision };
 }
 
-async function checkSite(files: Map<string, Buffer>) {
+async function checkSite(files: Map<string, Buffer>, origin = site) {
   const headers = files.get('_headers')!.toString().trim().split('\n').slice(1);
   for (const [name, bytes] of files) {
     if (name === '_headers') continue;
     const missing = name === '404.html';
     const paths = missing ? ['pagina-inexistente', 'es/fx/recurso-ausente.js'] : [name.replace(/index\.html$/, '')];
     for (const path of paths) {
-      const response = await fetch(`${site}/${path}`, { redirect: 'manual' });
+      const response = await fetch(`${origin}/${path}`, { redirect: 'manual' });
       if (response.status !== (missing ? 404 : 200)) throw Error(`HTTP ${response.status}: /${path}`);
       if (!bytes.equals(Buffer.from(await response.arrayBuffer()))) throw Error(`Contenido distinto: /${path}`);
       if (name.endsWith('.html')) {
@@ -242,7 +242,9 @@ function checkedCommit(root: string, tag: string) {
   return sha;
 }
 
-async function liveProduction(cwd = tmpdir(), candidate?: ReturnType<typeof snapshot>) {
+type Candidate = Pick<ReturnType<typeof snapshot>, 'tag' | 'edition' | 'files'>;
+
+async function liveProduction(cwd = tmpdir(), candidate?: Candidate) {
   const history = JSON.parse(execFileSync('wrangler', ['pages', 'deployment', 'list', '--project-name', 'mundiflux',
     '--environment', 'production', '--json'], { cwd, encoding: 'utf8', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
   // A rollback need not reorder the production deployments.
@@ -255,8 +257,9 @@ async function liveProduction(cwd = tmpdir(), candidate?: ReturnType<typeof snap
   }
   const live = await page(site);
   let match: string | undefined;
+  let existing: { url: string; id: string } | undefined;
   const unavailable = new Set<string>();
-  for (const { Deployment } of history) {
+  for (const { Deployment, Id } of history) {
     if (!/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(Deployment)) throw Error('Proyecto de Pages no confirmado.');
     let html: Buffer;
     try {
@@ -268,7 +271,8 @@ async function liveProduction(cwd = tmpdir(), candidate?: ReturnType<typeof snap
       continue;
     }
     if (candidate && html.equals(candidate.files.get('es/fx/index.html')!)) {
-      throw Error('La entrega ya existe en Pages.');
+      if (existing && existing.url !== Deployment) throw Error('No se pudo confirmar la edición pública de Pages.');
+      existing = { url: Deployment, id: Id };
     }
     if (!live.equals(html)) continue;
     if (match && match !== Deployment) throw Error('No se pudo confirmar la edición pública de Pages.');
@@ -278,11 +282,13 @@ async function liveProduction(cwd = tmpdir(), candidate?: ReturnType<typeof snap
   if (unavailable.size) confirmDistinctDeployments(live, match, unavailable, candidate);
   // Re-sample after the scan: a rollback can happen while historical URLs are pending.
   if (!live.equals(await page(site))) throw Error('La producción de Pages ha cambiado.');
-  return match;
+  return { url: match, existing };
 }
 
-async function assertProduction(previous: string, cwd: string, candidate: ReturnType<typeof snapshot>) {
-  if (await liveProduction(cwd, candidate) !== previous) throw Error('La producción de Pages ha cambiado.');
+async function assertProduction(previous: string, cwd: string, candidate: Candidate) {
+  const { url, existing } = await liveProduction(cwd, candidate);
+  if (url !== previous) throw Error('La producción de Pages ha cambiado.');
+  if (existing) throw Error('La entrega ya existe en Pages.');
 }
 
 function production(path: string) {
@@ -299,7 +305,7 @@ function deploymentStatus(id: number) {
 
 // Only a confirmed, distinct release can rule out an unreadable URL, in either rollback order.
 function confirmDistinctDeployments(live: Buffer, match: string, unavailable: Set<string>,
-  candidate?: ReturnType<typeof snapshot>) {
+  candidate?: Candidate) {
   const pending = new Set([match, ...unavailable]);
   const confirmed = new Map<string, { version: string; edition?: string }>();
   for (const record of deployments()) {
@@ -329,28 +335,30 @@ function confirmDistinctDeployments(live: Buffer, match: string, unavailable: Se
   }
 }
 
+type Published = {
+  id: number; url: string; sha: string; tag: string; digest: string; cutoff?: string; edition?: string;
+};
+
 async function latest() {
   // GitHub can mark earlier successes inactive. A Pages rollback restores their URL.
   let live: string | undefined;
-  let sawSuccess = false;
+  let newer: Published | undefined;
   for (const record of deployments()) {
     if (!Number.isSafeInteger(record?.id)) break;
     const status = deploymentStatus(record.id);
     if (!status || status.state === 'failure' || status.state === 'error') continue;
     if (status.state !== 'success') break;
-    live ??= await liveProduction();
-    if (status.log_url !== live) {
-      sawSuccess = true;
-      continue;
-    }
+    live ??= (await liveProduction()).url;
     const data = record.payload;
     if (!/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(status.log_url) ||
         typeof data?.version !== 'string' || !tagPattern.test(data.version) || !/^[a-f0-9]{64}$/.test(data.archive_sha256) ||
         (data.cutoff !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(data.cutoff))) break;
-    return { id: record.id, url: status.log_url, sha: record.sha, tag: data.version,
+    const confirmed: Published = { id: record.id, url: status.log_url, sha: record.sha, tag: data.version,
       cutoff: data.cutoff, digest: data.archive_sha256, edition: data.edition };
+    if (confirmed.url === live) return { ...confirmed, newer };
+    newer ??= confirmed;
   }
-  if (sawSuccess) throw Error('La producción de Pages ha cambiado.');
+  if (newer) throw Error('La producción de Pages ha cambiado.');
   throw Error('Verifica la producción anterior en GitHub.');
 }
 
@@ -359,7 +367,7 @@ async function endpoints(bytes: Uint8Array): Promise<Base> {
   return { id, first: sessions[0], last: sessions.at(-1)! };
 }
 
-async function restored(backup: string, previous: Awaited<ReturnType<typeof latest>>) {
+async function restored(backup: string, previous: Published) {
   const { tag, cutoff, digest } = previous;
   let path = backupPath(backup, tag, cutoff, digest);
   if (cutoff && !lstatSync(path.dir, { throwIfNoEntry: false })) path = backupPath(backup, tag, cutoff);
@@ -376,9 +384,9 @@ async function restored(backup: string, previous: Awaited<ReturnType<typeof late
     }
   }
   const meta = unzipSync(software, { filter: f => f.name === 'MF11.json' })['MF11.json'];
-  const files = marker ? restoreDaily(stored, software) :
-    new Map(Object.entries(unzipSync(stored, { filter: f => f.name.endsWith('.zip') }))
-      .map(([name, bytes]) => [name.slice(6), bytes]));
+  const dailyFiles = marker ? restoreDaily(stored, software) : undefined;
+  const files = dailyFiles ?? new Map(Object.entries(unzipSync(stored, { filter: f => f.name.endsWith('.zip') }))
+    .map(([name, bytes]) => [name.slice(6), bytes]));
   const pack = updates(files);
   const zips = [...files].filter(([name]) => name.endsWith('.zip') && !packName.test(name));
   if (zips.length !== 1) throw Error('La entrega anterior debe contener un único ZIP del BCE.');
@@ -392,7 +400,7 @@ async function restored(backup: string, previous: Awaited<ReturnType<typeof late
   const last = pack ? (await readUpdates(pack, base.last)).at(-1)! : base.last;
   if (cutoff && cutoff !== last.date) throw Error('La edición archivada no coincide con GitHub.');
   // A legacy dated ZIP can seed a new software release, never a delta tied to the tag's ZIP.
-  return { id, base, last, original, pack, software: cutoff && !marker ? undefined : software };
+  return { id, base, last, original, pack, dailyFiles, software: cutoff && !marker ? undefined : software };
 }
 
 async function exclusive(backup: string, run: () => Promise<void>) {
@@ -406,6 +414,24 @@ async function exclusive(backup: string, run: () => Promise<void>) {
   }
 }
 
+// Never undo an operator's rollback from the unattended timer. Wrangler's Pages
+// CLI cannot reactivate a deployment; identify and verify it for the dashboard.
+async function reactivation(backup: string, active: Published, last: string, target: Published): Promise<never> {
+  if (target.sha !== active.sha || target.tag !== active.tag || !target.cutoff || target.cutoff <= last || !target.edition) {
+    throw Error('Verifica la producción anterior en GitHub.');
+  }
+  const { dailyFiles, id } = await restored(backup, target);
+  if (!dailyFiles) throw Error('Verifica la producción anterior en GitHub.');
+  await checkSite(dailyFiles, target.url);
+  const { url, existing } = await liveProduction(tmpdir(), { tag: target.tag, edition: id, files: dailyFiles });
+  if (url !== active.url || existing?.url !== target.url ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(existing.id)) {
+    throw Error('La producción de Pages ha cambiado.');
+  }
+  throw Error(`Pages sirve ${url}. Para reactivar BCE ${target.cutoff} (${target.url}, ${existing.id}), ` +
+    'comprueba que la activa no cambió y usa Workers & Pages → mundiflux → Deployments → All deployments → ⋯ → Rollback to this deployment. Después ejecuta pnpm run daily.');
+}
+
 export async function daily(root: string, backup: string, now = new Date()) {
   await exclusive(backup, async () => {
     const tag = version(root);
@@ -413,6 +439,7 @@ export async function daily(root: string, backup: string, now = new Date()) {
     const previous = await latest();
     if (previous.sha !== sha || previous.tag !== tag) throw Error('Verifica la producción anterior en GitHub.');
     const active = await restored(backup, previous);
+    if (previous.newer) return reactivation(backup, previous, active.last.date, previous.newer);
     const candidate = await nextEdition(active.last, now, active.pack);
     if (!candidate) {
       console.log(`Sin sesiones pendientes desde ${active.last.date}.`);
@@ -423,8 +450,11 @@ export async function daily(root: string, backup: string, now = new Date()) {
     const cutoff = candidate.sessions.at(-1)!.date;
     const bundle = prepare(root, { base: active.base, original: active.original, pack: candidate.bytes });
     if (bundle.tree !== git(root, 'rev-parse', sha + '^{tree}') || bundle.tag !== tag ||
-        bundle.edition !== identity(active.base.id, candidate.bytes) ||
-        checkedCommit(root, tag) !== sha || (await latest()).id !== previous.id) {
+        bundle.edition !== identity(active.base.id, candidate.bytes) || checkedCommit(root, tag) !== sha) {
+      throw Error('La versión o el despliegue cambió durante las pruebas.');
+    }
+    const current = await latest();
+    if (current.id !== previous.id || current.newer) {
       throw Error('La versión o el despliegue cambió durante las pruebas.');
     }
     await publish(backup, bundle, sha, previous.url, active.software, cutoff);
