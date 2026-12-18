@@ -64,7 +64,7 @@ function build(dir: string, bytes: Uint8Array) {
     '_app/immutable/assets/data.zip', 'licencia.txt', 'avisos-terceros.txt', 'manrope-OFL.txt',
     'mundiflux.svg', 'aivm23-logo.svg', 'aivm23-logo-fondo-claro.svg']) {
     const content = file.endsWith('.zip') ? new Uint8Array(bytes) : file === '_headers' ? '/*\n  Content-Security-Policy: test\n'
-      : file + ' MundiFlux ' + tag + ' · MF11 ' + combined;
+      : file + ' MundiFlux ' + tag + ' · MF11 <small>SHA-256: ' + combined + '</small>';
     const path = join(dir, 'build', file);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
@@ -561,6 +561,53 @@ it.each([404, 503])('reports a historical Pages HTTP %s without losing a unique 
   } finally {
     warn.mockRestore();
   }
+});
+
+it.each(['newest', 'restored'])('never substitutes a duplicate for an unavailable %s Pages deployment', async active => {
+  await initial();
+  const backup = join(root, 'backup');
+  const earlier = production;
+  await release(root, backup);
+  expect(production).not.toBe(earlier);
+  expect(published.get(earlier)).toEqual(published.get(production));
+  if (active === 'restored') production = earlier;
+  const before = production;
+  const records = deployId;
+  const copies = readdirSync(backup);
+  events.length = commands.length = 0;
+  onLookup = origin => { if (origin === before) return new Response(null, { status: 503 }); };
+  await expect(daily(root, backup, friday)).rejects.toThrow('No se pudo confirmar la edición pública de Pages.');
+  expect(production).toBe(before);
+  expect(deployId).toBe(records);
+  expect(readdirSync(backup)).toEqual(copies);
+  expect(events).toEqual([]);
+  expect(commands).toEqual([]);
+  expect(reconciliations).toBe(0);
+});
+
+it('does not release against a reachable copy whose HTML contradicts its GitHub version', async () => {
+  await initial();
+  published.set(url, new Map(assets));
+  const before = production;
+  onLookup = origin => { if (origin === before) return new Response(null, { status: 503 }); };
+  await expect(release(root, join(root, 'backup'))).rejects.toThrow('No se pudo confirmar la edición pública de Pages.');
+  expect(events).toEqual([]);
+  expect(production).toBe(before);
+});
+
+it('skips an unavailable earlier edition of the same software only with a confirmed identity', async () => {
+  await initial();
+  const backup = join(root, 'backup');
+  const earlier = production;
+  await daily(root, backup, friday);
+  events.length = commands.length = 0;
+  onLookup = origin => { if (origin === earlier) return new Response(null, { status: 503 }); };
+  await daily(root, backup, friday);
+  past[0].state = 'failure';
+  await expect(daily(root, backup, friday)).rejects.toThrow('No se pudo confirmar la edición pública de Pages.');
+  expect(events).toEqual([]);
+  expect(commands).toEqual([]);
+  expect(reconciliations).toBe(1);
 });
 
 it('still aborts if the public domain itself is unavailable', async () => {

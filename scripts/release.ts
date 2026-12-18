@@ -243,6 +243,7 @@ async function liveProduction(cwd = tmpdir()) {
   }
   const live = await page(site);
   let match: string | undefined;
+  const unavailable = new Set<string>();
   for (const { Deployment } of history) {
     if (!/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(Deployment)) throw Error('Proyecto de Pages no confirmado.');
     let html: Buffer;
@@ -251,14 +252,17 @@ async function liveProduction(cwd = tmpdir()) {
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'Error de red';
       console.warn(`No se pudo consultar ${Deployment}/es/fx/: ${reason}.`);
+      unavailable.add(Deployment);
       continue;
     }
     if (!live.equals(html)) continue;
     if (match && match !== Deployment) throw Error('No se pudo confirmar la edición pública de Pages.');
     match = Deployment;
   }
+  if (!match) throw Error('La producción de Pages ha cambiado.');
+  if (unavailable.size) confirmDistinctDeployments(live, match, unavailable);
   // Re-sample after the scan: a rollback can happen while historical URLs are pending.
-  if (!match || !live.equals(await page(site))) throw Error('La producción de Pages ha cambiado.');
+  if (!live.equals(await page(site))) throw Error('La producción de Pages ha cambiado.');
   return match;
 }
 
@@ -271,14 +275,50 @@ function production(path: string) {
     `repos/${repo}/deployments${path}`], { encoding: 'utf8' }));
 }
 
+const deployments = () => production('?environment=production&per_page=100');
+
+function deploymentStatus(id: number) {
+  const statuses = production(`/${id}/statuses?per_page=100`);
+  return statuses.find((s: { state: string }) => s.state !== 'inactive');
+}
+
+// Only a confirmed, distinct release can rule out an unreadable URL, in either rollback order.
+function confirmDistinctDeployments(live: Buffer, match: string, unavailable: Set<string>) {
+  const pending = new Set([match, ...unavailable]);
+  const confirmed = new Map<string, { version: string; edition?: string }>();
+  for (const record of deployments()) {
+    if (!Number.isSafeInteger(record?.id)) break;
+    const status = deploymentStatus(record.id);
+    if (status?.state !== 'success' || !pending.has(status.log_url)) continue;
+    const data = record.payload;
+    if (typeof data?.version !== 'string' || !tagPattern.test(data.version) ||
+        (data.edition !== undefined && (typeof data.edition !== 'string' || !/^[a-f0-9]{64}$/.test(data.edition)))) break;
+    confirmed.set(status.log_url, data);
+    pending.delete(status.log_url);
+    if (!pending.size) break;
+  }
+  const current = confirmed.get(match);
+  // The base digest can also appear on a later page. Check the combined edition in the methodology.
+  if (!current || !live.includes(`MundiFlux ${current.version} · MF11`) ||
+      (current.edition && !live.includes(`<small>SHA-256: ${current.edition}</small>`))) {
+    throw Error('No se pudo confirmar la edición pública de Pages.');
+  }
+  for (const url of unavailable) {
+    const other = confirmed.get(url);
+    if (!other || (current.version === other.version &&
+        (!current.edition || !other.edition || current.edition === other.edition))) {
+      throw Error('No se pudo confirmar la edición pública de Pages.');
+    }
+  }
+}
+
 async function latest() {
   // GitHub can mark earlier successes inactive. A Pages rollback restores their URL.
   let live: string | undefined;
   let sawSuccess = false;
-  for (const record of production('?environment=production&per_page=100')) {
+  for (const record of deployments()) {
     if (!Number.isSafeInteger(record?.id)) break;
-    const statuses = production(`/${record.id}/statuses?per_page=100`);
-    const status = statuses.find((s: { state: string }) => s.state !== 'inactive');
+    const status = deploymentStatus(record.id);
     if (!status || status.state === 'failure' || status.state === 'error') continue;
     if (status.state !== 'success') break;
     live ??= await liveProduction();
