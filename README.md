@@ -38,6 +38,8 @@ Elige un par en los selectores o pulsa una fila de la clasificación para cambia
 
 Con el sitio compilado y Chromium instalado en `/usr/bin/chromium`, ejecuta `pnpm exec playwright test --project=chromium`. Las pruebas sirven temporalmente la compilación en el puerto 4173.
 
+La compilación incluye las licencias de las bibliotecas en `build/avisos-terceros.txt`. Sirve `build/` completo en la raíz del servidor. Si tienes el [paquete privado de prueba](docs/16-decision-de-lanzamiento.md), verifica su inventario antes de abrirlo. El paquete y su `SHA256SUMS` se preparan aparte, no los genera `pnpm build` ni se distribuyen con el repositorio.
+
 ## Piloto local sin conexión al BCE
 
 `pnpm test` incluye una simulación de cinco sesiones previstas con ZIP sintéticos. Distingue una sesión ausente de una fila inesperada en festivo. Simula una caída, truncamiento, revisión histórica en cuarentena y omisión del trabajo. El control de retrasos compara la última sesión confirmada con las que ya deberían haberse recibido: una ausente indica retraso y dos o más indican incidencia. El calendario es de prueba; no hay programador ni alertas externas.
