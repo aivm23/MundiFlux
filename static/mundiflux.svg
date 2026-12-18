@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56" role="img" aria-labelledby="title">
+  <title id="title">MundiFlux</title>
+  <defs>
+    <linearGradient id="jade" x2=".85" y2=".75">
+      <stop stop-color="#31e3bb"/><stop offset="1" stop-color="#008473"/>
+    </linearGradient>
+    <linearGradient id="fold" x2=".32" y2="1">
+      <stop stop-color="#00464b"/><stop offset=".42" stop-color="#078e81"/><stop offset="1" stop-color="#00435a"/>
+    </linearGradient>
+    <linearGradient id="violet" x1=".85" y1="0" x2=".18" y2="1">
+      <stop stop-color="#9983ff"/><stop offset=".48" stop-color="#6553ed"/><stop offset="1" stop-color="#4032b7"/>
+    </linearGradient>
+    <linearGradient id="indigo" x2=".45" y2="1">
+      <stop stop-color="#241477"/><stop offset="1" stop-color="#6350ee"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#indigo)" d="M38 14 49 5l13.8 45.5h-6.2c-5.2 0-8.6-2.5-10.1-7.4Z"/>
+  <path fill="url(#fold)" d="M14 13 25.7 5 37 39l-12 9Z"/>
+  <path fill="url(#jade)" d="M1.2 50.5 12.4 13C14 7.6 17.7 5 23 5h5.5L17 42.7c-1.6 5.3-5.2 7.8-10.6 7.8Z"/>
+  <path fill="url(#violet)" d="M19.2 50.5c5.7-5.8 9.9-20.4 15.4-36C36.9 8 40.8 5 47.8 5h5.7c-5.7 5.8-9.9 20.4-15.4 36-2.3 6.5-6.2 9.5-13.2 9.5Z"/>
+</svg>

@@ -18,6 +18,14 @@ Abre `/es/fx/` en la dirección que indique Vite. Si usas mise y tu versión act
 
 `pnpm test` usa casos sintéticos sin consultar al BCE. `pnpm check` comprueba tipos y componentes. `pnpm build` genera el sitio estático en `build/` y `pnpm preview` sirve esa compilación localmente.
 
+### Probar la primera entrega
+
+Elige un par en los selectores o pulsa una fila de la clasificación para cambiar la primera moneda. Los intervalos (1M a Máx.) fijan una nueva base 100. Mueve el puntero sobre el gráfico para inspeccionar; pulsa para fijar una sesión o utiliza el deslizador con las flechas, Inicio y Fin. La tabla muestra hasta doce sesiones anteriores, incluida la seleccionada. Las miniaturas de la clasificación representan el período completo con escala propia.
+
+**Compartir** copia un enlace fijado a la edición, el par y las fechas. Funciona entre navegadores con acceso al mismo sitio, no expone el servidor local a Internet. Si la edición no coincide, elegir los datos actuales es una acción explícita. El navegador verifica la huella del ZIP incluida en la compilación antes de leerlo. Por conservar el formato original del BCE, este corte requiere unos 645 kB de datos, por encima del objetivo inicial de 200 kB.
+
+Con el sitio compilado y Chromium instalado en `/usr/bin/chromium`, ejecuta `pnpm exec playwright test --project=chromium`. Las pruebas sirven temporalmente la compilación en el puerto 4173.
+
 ## Entregas para probar
 
 1. **Comparación local.** Abrir CHF/EUR, recorrer la serie y cotejar el resultado con la tabla.
@@ -30,4 +38,4 @@ Abre `/es/fx/` en la dirección que indique Vite. Si usas mise y tu versión act
 
 El código, las pruebas y los ejemplos sintéticos propios usan la [licencia MIT](LICENSE). El texto original de la documentación se distribuye bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), con atribución a los colaboradores de MundiFlux. No se incluye autorización de uso de marca.
 
-Las estadísticas, citas, fuentes tipográficas y demás materiales de terceros conservan sus condiciones. Fuente de los tipos de referencia: [Banco Central Europeo](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). Los cruces, variaciones e índices son cálculos de MundiFlux, no estadísticas oficiales del BCE ni tipos de transacción. [Política del SEBC](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html) · [Aviso del BCE](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html).
+La interfaz sirve [Manrope](static/manrope-OFL.txt) en local bajo SIL OFL 1.1. Las estadísticas, citas, fuentes tipográficas y demás materiales de terceros conservan sus condiciones. Fuente de los tipos de referencia: [Banco Central Europeo](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). Los cruces, variaciones e índices son cálculos de MundiFlux, no estadísticas oficiales del BCE ni tipos de transacción. [Política del SEBC](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html) · [Aviso del BCE](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html).

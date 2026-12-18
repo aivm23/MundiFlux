@@ -1,0 +1,94 @@
+<script lang="ts">
+  import { line, area } from 'd3-shape';
+  import { scaleLinear } from 'd3-scale';
+  import type { Currency } from '../../../lib/fx.ts';
+  import { date } from '../../../lib/format.ts';
+
+  type Point = Record<Currency, number>;
+  let { series, from, to, days, base, at, highlight, inspect, commit }: {
+    series: Point[]; from: Currency; to: Currency; days: string[]; base: number; at: number;
+    highlight?: Currency; inspect: (at: number | null) => void; commit: (at: number) => void;
+  } = $props();
+  let width = $state(720);
+  let height = $state(350);
+  const right = $derived(width - 14);
+  const bottom = $derived(height - 34);
+  const extra = $derived(highlight !== from && highlight !== to ? highlight : undefined);
+  const x = $derived(scaleLinear([0, series.length - 1], [40, right]));
+  const y = $derived.by(() => {
+    const q = series.flatMap(d => extra ? [d[from], d[to], d[extra]] : [d[from], d[to]]);
+    const low = Math.min(...q), high = Math.max(...q);
+    const margin = Math.max(0.01, (high - low) * 0.08);
+    return scaleLinear([low - margin, high + margin], [bottom, 25]);
+  });
+  const ticks = $derived(y.ticks(6));
+  const labels = $derived.by(() => {
+    const maxTicks = Math.min(Math.max(3, Math.floor(width / 102)), series.length);
+    const years = Number(days.at(-1)!.slice(0, 4)) - Number(days[base].slice(0, 4));
+    const count = years >= 5 && years <= 10 && maxTicks > 5 ? 6 : maxTicks;
+    const opts: Intl.DateTimeFormatOptions = series.length > 700 ? { year: 'numeric' }
+      : series.length > 60 ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' };
+    const formatter = new Intl.DateTimeFormat('es-ES', { ...opts, timeZone: 'UTC' });
+    return Array.from({ length: count }, (_, i) => {
+      const n = Math.round((series.length - 1) * i / (count - 1));
+      return { x: x(n), text: formatter.format(new Date(days[base + n])) };
+    });
+  });
+  function paths(c: Currency) {
+    const px = (_: Point, i: number) => x(i);
+    const py = (d: Point) => y(d[c]);
+    return {
+      stroke: line<Point>().x(px).y(py)(series),
+      fill: area<Point>().x(px).y0(bottom).y1(py)(series)
+    };
+  }
+  const a = $derived(paths(from));
+  const b = $derived(paths(to));
+  const cursor = $derived(x(at - base));
+  const tag = $derived(Math.min(width - 60, Math.max(60, cursor)));
+  const nearest = (e: PointerEvent) => base + Math.round(x.copy().clamp(true).invert(e.offsetX));
+</script>
+
+<div class="plot" bind:clientWidth={width} bind:clientHeight={height}>
+  <svg width="100%" height="100%" aria-hidden="true" role="presentation"
+    onpointermove={e => inspect(nearest(e))} onpointerleave={() => inspect(null)}
+    onpointerup={e => commit(nearest(e))} onpointercancel={() => inspect(null)}>
+    <defs>
+      <linearGradient id="primary" x2="0" y2="1">
+        <stop stop-color="var(--jade)" stop-opacity=".19"/>
+        <stop offset="1" stop-color="var(--jade)" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="secondary" x2="0" y2="1">
+        <stop stop-color="var(--violet)" stop-opacity=".13"/>
+        <stop offset="1" stop-color="var(--violet)" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    {#each ticks as value}
+      {#if Math.abs(y(value) - y(100)) > 18}
+        <line x1="40" x2={right} y1={y(value)} y2={y(value)} stroke="var(--hair)" />
+        <text x="0" y={y(value)+4}>{value.toLocaleString('es-ES')}</text>
+      {/if}
+    {/each}
+    {#each labels as label, i}
+      <text x={label.x} y={height-8} text-anchor={i === 0 ? 'start' : i === labels.length-1 ? 'end' : 'middle'}>{label.text}</text>
+    {/each}
+    <path d={a.fill} fill="url(#primary)"/>
+    <path d={b.fill} fill="url(#secondary)"/>
+    <line x1="40" x2={right} y1={y(100)} y2={y(100)} stroke="var(--axis)" stroke-dasharray="4 4"/>
+    <text x="0" y={y(100)+4} font-weight="800">100</text>
+    {#if extra}<path d={paths(extra).stroke} fill="none" stroke="var(--axis)" stroke-width="1.6"/>{/if}
+    <path d={b.stroke} fill="none" stroke="var(--violet)" stroke-width="2.2" stroke-dasharray="7 2.8"/>
+    <path d={a.stroke} fill="none" stroke="var(--jade)" stroke-width="2.5"/>
+    <line x1={cursor} x2={cursor} y1="23" y2={bottom} stroke="var(--axis)" stroke-dasharray="3 3"/>
+    <circle cx={cursor} cy={y(series[at-base][from])} r="5.5" fill="var(--jade)" stroke="var(--surface)" stroke-width="2" />
+    <rect x={cursor-4.5} y={y(series[at-base][to])-4.5} width="9" height="9" fill="var(--violet)" stroke="var(--surface)" stroke-width="2"/>
+    <rect x={tag-54} y="0" width="108" height="24" rx="6" fill="var(--ink)"/>
+    <text x={tag} y="16" text-anchor="middle" style="fill:var(--surface);font-weight:700">{date(days[at])}</text>
+  </svg>
+</div>
+
+<style>
+  svg { cursor: crosshair; touch-action: pan-y; }
+  svg :global(*) { pointer-events: none; stroke-linejoin: round; }
+  text { fill: var(--muted); font-size: 12px; font-weight: 550; }
+</style>
