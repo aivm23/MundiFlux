@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { dailyVolatility, dispersion } from '../../../lib/analysis.ts';
+  import Correlations from './Correlations.svelte';
+  import { correlations, dailyVolatility, dispersion } from '../../../lib/analysis.ts';
   import { currencies, type Currency } from '../../../lib/fx.ts';
   import { ui } from '../../../lib/i18n.ts';
   import Icon from '../../../lib/Icon.svelte';
@@ -76,6 +77,7 @@
         {/if}
       </section>
     </div>
+    <Correlations sample={correlations(series, days, base, at)} />
     <p class="note">{t.analysisNote}</p>
   {/if}
 </details>

@@ -93,6 +93,10 @@ Para el retorno logarítmico diario de fuerza $z_{i,d}=\ln(I_i(d)/I_i(d-1))$, co
 
 Para la serie común desde 2005 se aplica el [calendario TARGET](https://www.ecb.europa.eu/press/pr/date/2000/html/pr001214_4.en.html): de lunes a viernes salvo 1 de enero, Viernes Santo, Lunes de Pascua, 1 de mayo, 25 y 26 de diciembre. El 14 y 15 de enero de 2015 solo dan una variación; al incluir el día 16, el CHF presenta una volatilidad diaria del 8,62 % con apenas dos observaciones. Interpretar las ventanas cortas con cautela.
 
+**Correlación móvil de MF11.** La matriz compara los cambios diarios de fuerza de cada par de divisas. Usa las 61 sesiones comunes que terminan en el cursor, es decir, 60 variaciones, sin retroceder más allá de la base seleccionada. Si solo hay 22 cambios, se indica que faltan 38. Una sesión prevista ausente dentro de la ventana impide calcular toda la matriz; una ausencia anterior no la invalida.
+
+Cada par tiene el mismo coeficiente en los dos sentidos. La diagonal vale +1 si hay variación. Si los cambios de una moneda son constantes, no se define la correlación de esa fila ni de su columna, incluida la diagonal. Para distinguir este caso del ruido numérico se aplica la misma tolerancia en cero que en la volatilidad. Se calcula con los cambios originales, no con las cifras redondeadas de la tabla. Cero indica falta de correlación lineal en la muestra, no independencia.
+
 **Dependencia inducida:** $\sum w_i z_i=0$ implica covarianza singular. Incluso si los retornos latentes fueran independientes e idénticos, al restarles la media equiponderada su correlación teórica sería $-1/(n-1)$. Compartir USD como referencia puede introducir, al contrario, correlación positiva. Mostrar siempre referencia; complementar con volatilidad del cruce $z_i-z_j$. No dibujar flechas causales ni inferir diversificación de una semana.
 
 ## 7. Cambios de cesta y sesgo temporal
