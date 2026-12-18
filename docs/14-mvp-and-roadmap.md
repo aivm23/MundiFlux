@@ -35,6 +35,14 @@ Comparar el valor actual convertido al tipo de venta con ese mismo valor al tipo
 
 **Ejemplo ilustrativo, no cotizaciones de 2023.** Una compra de 10 000 USD a 0,95 EUR por dólar equivale a 9 500 EUR. Si hoy vale 12 000 USD, serían 11 400 EUR al cambio inicial, pero solo 10 800 EUR a 0,90. El activo aporta 1 900 EUR y el cambio resta 600 EUR. Resultado: **+1 300 EUR (+13,68 %)**. Supuesto sin movimientos intermedios, cobertura, comisiones ni impuestos. Los importes se calcularán en el navegador y no se enviarán al servidor ni se incluirán en enlaces.
 
+## ¿Qué peso tiene cada divisa en el mundo?
+
+**Idea para una fase posterior.** Explorar una gráfica con la participación de cada moneda en un total definido y su evolución. Permitir ver los importes equivalentes en EUR o USD. Si se convierte todo el gráfico de USD a EUR con el mismo tipo de cambio de la fecha, cambian los importes, no las cuotas.
+
+Antes de diseñarla, decidir qué representa el 100 %. Una opción es la composición por moneda de las reservas oficiales de divisas (COFER del FMI). No equivale a todo el dinero en circulación ni al volumen negociado en el mercado cambiario. No usar los pesos iguales de MF11 como estimación del peso económico mundial.
+
+Comprobar cobertura, fechas, revisiones, permisos y tratamiento de las categorías «otras» o sin desglosar. Mostrar fuente y denominador, y distinguir el efecto de la conversión de un cambio en las tenencias. Un aumento del saldo expresado en euros no prueba que se haya comprado más de esa moneda.
+
 ## Instrucciones para el primer encargo futuro
 
 Leer primero el [informe](00-executive-summary.md) y el ADR del área. Para un cambio de fórmula, partir de la definición y del caso independiente de 07 y 10; para un proveedor, de permisos y muestra de 05 y contrato de 06. Cambiar la definición en un único lugar, enlazar desde el resto y documentar si exige nueva edición. El prototipo no debe convertirse accidentalmente en publicación ni adoptar un servicio para resolver un problema aún no medido.
