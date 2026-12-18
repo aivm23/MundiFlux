@@ -17,7 +17,7 @@
   const { lang, t, date, index, price } = $derived(ui());
   const other = $derived(lang === 'es' ? 'en' : 'es');
   const languageName = $derived(other === 'en' ? 'English' : 'Español');
-  const updatesUrl = '/updates.zip';
+  const updatesUrl = $derived('/updates-' + data.updates?.id + '.zip');
   let fragment = $state<string>();
   let verified = $state.raw<{ id: string; sessions: Session[] }>();
   const sessions = $derived(verified?.sessions ?? []);

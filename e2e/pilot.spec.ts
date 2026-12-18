@@ -23,7 +23,7 @@ async function workspace(root: string) {
   }
   await cp('static', join(app, 'static'), {
     recursive: true,
-    filter: file => resolve(file) !== resolve('static/updates.zip')
+    filter: file => !/\/updates-[a-f0-9]{64}\.zip$/.test(resolve(file))
   });
   await cp('src', join(app, 'src'), {
     recursive: true,
@@ -211,23 +211,31 @@ test('daily site serves and checks both original downloads and pins comparisons 
     const packId = await digest(pack);
     const edition = await editionId(base.id, packId);
     expect(edition).not.toBe(base.id);
-    await writeFile(join(app, 'static/updates.zip'), pack);
+    const filename = 'updates-' + packId + '.zip';
+    await writeFile(join(app, 'static', filename), pack);
     await promisify(execFile)('pnpm', ['build'], { cwd: app });
     const build = join(app, 'build');
     const assets = await readdir(build, { recursive: true });
     expect(assets.some(path => path.split('/').at(-1) === '.mundiflux-base.json')).toBe(false);
-    expect(await readFile(join(build, 'updates.zip'))).toEqual(Buffer.from(pack));
+    expect(await readFile(join(build, filename))).toEqual(Buffer.from(pack));
     const headers = await readFile(join(build, '_headers'), 'utf8');
     const policy = headers.match(/^  Content-Security-Policy: (.+)$/m)![1];
     const cacheControl = headers.match(/^  Cache-Control: (.+)$/m)![1];
     expect(cacheControl).not.toContain('immutable');
 
+    let replaced = false;
     let inconsistency: 'none' | 'altered pack' | 'missing pack' | 'edition' | 'cutoff' = 'none';
     async function serve(target: Page) {
       await target.route('**/*', async route => {
         const url = new URL(route.request().url());
         if (url.origin !== baseURL) return route.abort();
-        if (url.pathname === '/updates.zip') {
+        if (replaced && url.pathname.endsWith('.zip')) {
+          // Edition B has replaced A. The unversioned path would serve B's bytes.
+          const other = zipSync({ [xmlName]: xml });
+          const available = url.pathname === '/updates.zip' || url.pathname === '/updates-' + await digest(other) + '.zip';
+          return route.fulfill({ status: available ? 200 : 404, contentType: 'text/plain', body: available ? Buffer.from(other) : 'Gone' });
+        }
+        if (url.pathname === '/' + filename) {
           if (inconsistency === 'missing pack') return route.fulfill({ status: 404 });
           if (inconsistency === 'altered pack') {
             // The originals are still valid, but this is not the pack pinned by the HTML.
@@ -273,7 +281,7 @@ test('daily site serves and checks both original downloads and pins comparisons 
       const oldFragment = encode(selection, baseDays, base.id);
       const days = [...baseDays, ...additions];
       const combinedFragment = encode({ ...selection, at: days.length - 1 }, days, edition);
-      const originals = unzipSync(await readFile(join(build, 'updates.zip')));
+      const originals = unzipSync(await readFile(join(build, filename)));
       expect(originals).toEqual({ [xmlName]: xml, [zipName]: daily });
       for (const lang of ['es', 'en']) {
         const en = lang === 'en';
@@ -295,7 +303,7 @@ test('daily site serves and checks both original downloads and pins comparisons 
         await expect(page.getByRole('slider')).toHaveAttribute('max', '4');
         await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', en ? '22 Dec 2026' : '22 dic 2026');
         const requests = await page.evaluate(() => (window as Window & { archiveRequests?: Record<string, string> }).archiveRequests!);
-        expect(requests['/updates.zip']).toBe('no-cache');
+        expect(requests['/' + filename]).toBe('no-cache');
         expect(Object.entries(requests).find(([url]) => url.includes('eurofxref-hist'))?.[1]).toBe('force-cache');
         await page.getByRole('button', { name: en ? 'Methodology' : 'Metodología' }).click();
         for (const method of [noJS.locator('.snapshot details'), page.getByRole('dialog')]) {
@@ -311,13 +319,23 @@ test('daily site serves and checks both original downloads and pins comparisons 
           await expect(method.locator(`time[datetime="${baseDays[1]}"]`)).toBeVisible();
           await expect(method.getByRole('link', { name: en
             ? 'Download original ECB updates (ZIP)' : 'Descargar novedades originales del BCE (ZIP)' }))
-            .toHaveAttribute('href', '/updates.zip');
+            .toHaveAttribute('href', '/' + filename);
           await expect(method).toContainText(packId);
           await expect(method.locator(`time[datetime="${additions[0]}"]`)).toBeVisible();
           await expect(method.locator(`time[datetime="${cutoff}"]`)).toBeVisible();
           await expect(method).toContainText(en ? 'unmodified ECB files' : 'archivos del BCE sin modificar');
         }
         expect(await noJS.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+        replaced = true;
+        // Chromium downloads bypass page routing. Issue the GET at each retained link in a routed tab.
+        const probe = await browser.newPage({ baseURL });
+        await serve(probe);
+        for (const target of [noJS, page]) {
+          const link = await target.locator('a[download="updates.zip"]:visible').getAttribute('href');
+          expect((await probe.goto(link!))?.status()).toBe(404);
+        }
+        await probe.close();
+        replaced = false;
         await page.keyboard.press('Escape');
         await page.getByRole('link', { name: en ? 'Español' : 'English' }).click();
         await expect(page).toHaveURL('/' + (en ? 'es' : 'en') + '/fx/' + combinedFragment);
@@ -353,15 +371,16 @@ test('daily prerender rejects missing or invalid inputs instead of emitting a ba
     const run = () => promisify(execFile)('pnpm', ['build'], { cwd });
     await expect(run()).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Expected updates.zip for the daily build.') });
 
-    const updates = join(cwd, 'static/updates.zip');
+    const daily = dailyZip(additions[0]);
+    const pack = zipSync({ [`${additions[0]}-${await digest(daily)}.zip`]: daily });
+    const updates = join(cwd, 'static', 'updates-' + await digest(pack) + '.zip');
     await mkdir(updates);
     await expect(run()).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('EISDIR') });
     await rm(updates, { recursive: true });
-    const daily = dailyZip(additions[0]);
     await writeFile(updates, zipSync({ [`${additions[0]}-${'0'.repeat(64)}.zip`]: daily }));
     await expect(run()).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('No coincide la huella de las novedades.') });
 
-    await writeFile(updates, zipSync({ [`${additions[0]}-${await digest(daily)}.zip`]: daily }));
+    await writeFile(updates, pack);
     await writeFile(join(cwd, '.mundiflux-base.json'), JSON.stringify({ ...endpoints, id: '0'.repeat(64) }));
     await expect(run()).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('The historical base does not match its SHA-256.') });
   } finally {
