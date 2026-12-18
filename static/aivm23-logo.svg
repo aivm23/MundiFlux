@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 58" fill="none">
+  <title>aivm23</title>
+  <desc>Marca original de letras geométricas y baliza de navegación, en blanco, cian y ámbar.</desc>
+  <g stroke="#80dfed" stroke-width="1.4" stroke-linejoin="bevel">
+    <path d="M31 5H17L5 17v24l12 12h14" opacity=".75"/>
+    <path d="m36 14 10-7M36 44l10 7" opacity=".55"/>
+  </g>
+  <path d="m14 41 12-29 12 29h-7l-5-13-5 13Z" fill="#edf0ef"/>
+  <path d="M19 45h20" stroke="#80dfed" stroke-width="2"/>
+  <path d="m47 17 2-5 2 5 5 2-5 2-2 5-2-5-5-2Z" fill="#edbc77"/>
+  <g stroke="#edf0ef" stroke-width="6" stroke-linecap="square" stroke-linejoin="bevel">
+    <path d="M97 25H79l-5 5v14l5 5h18V25m0 0v24"/>
+    <path d="M112 25v24"/>
+    <path d="m128 25 12 24h2l12-24"/>
+    <path d="M168 49V25h12l8 7v17m0-17 8-7h12v24"/>
+  </g>
+  <path d="m112 10 4 4-4 4-4-4Z" fill="#80dfed"/>
+  <g stroke="#edbc77" stroke-width="5.5" stroke-linecap="square" stroke-linejoin="bevel">
+    <path d="M224 18h19l5 5v8l-24 13v5h24"/>
+    <path d="M263 18h15l6 6v6l-6 5h-12m12 0 6 5v4l-6 5h-15"/>
+  </g>
+</svg>

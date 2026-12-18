@@ -20,6 +20,7 @@ function language(lang: 'es' | 'en') {
     copied: text('Enlace copiado', 'Link copied'),
     confirmation: text('Enlace de la comparación copiado', 'Comparison link copied'),
     manual: text('Enlace para copiar', 'Link to copy'),
+    beta: text('Beta pública', 'Public beta'),
     asOf: text('Datos del BCE al', 'ECB data as of'),
     failed: text('No se pudo cargar o verificar el archivo del BCE.', 'The ECB archive could not be loaded or verified.'),
     invalid: text('El enlace no corresponde a esta edición, período o método.', 'The link does not match this edition, period or method.'),
@@ -38,6 +39,22 @@ function language(lang: 'es' | 'en') {
     bank: text('Banco Central Europeo', 'European Central Bank'),
     credit: text('Cálculos de MundiFlux. No son tipos de transacción.', 'MundiFlux calculations. Not transaction rates.'),
     edition: text('Edición', 'Edition'),
+    designedBy: text('Diseñado por', 'Designed by'),
+    about: text('Créditos y privacidad', 'Credits and privacy'),
+    publisher: text('MundiFlux es un proyecto personal de', 'MundiFlux is a personal project by'),
+    fixed: text('Esta edición no se actualiza a diario. La fecha de corte figura junto al título.',
+      'This edition is not updated daily. The cutoff date appears next to the title.'),
+    dataCredit: text(
+      'El ZIP contiene los tipos de referencia del euro publicados gratuitamente por el BCE, sin modificaciones. Los cruces, variaciones e índices son cálculos de MundiFlux; no son estadísticas oficiales del BCE ni precios de transacción.',
+      'The ZIP contains the unmodified euro reference rates published free of charge by the ECB. Cross rates, changes and indices are calculated by MundiFlux; they are not official ECB statistics or transaction prices.'),
+    privacy: text(
+      'Las comparaciones se calculan en tu navegador. El enlace compartido incluye el par y las fechas después de #. Esa parte no se envía al servidor. MundiFlux no añade analítica ni cookies de seguimiento.',
+      'Comparisons run in your browser. Shared links include the pair and dates after #. That part is not sent to the server. MundiFlux adds no analytics or tracking cookies.'),
+    hosting: text(
+      'Cloudflare aloja y protege el sitio. Para ello procesa tu dirección IP y otros datos técnicos de la petición.',
+      'Cloudflare hosts and protects this site. It processes your IP address and other technical request data for that purpose.'),
+    policy: text('Privacidad de Cloudflare', 'Cloudflare privacy policy'),
+    licenses: text('Licencias de terceros', 'Third-party licences'),
     methodTitle: text('¿Cómo se calcula MF11?', 'How is MF11 calculated?'),
     close: text('Cerrar', 'Close'),
     methodText: [

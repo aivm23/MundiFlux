@@ -12,9 +12,10 @@ import { syntheticZip } from '../tests/pilot-fixture.ts';
 async function workspace(root: string) {
   const app = join(root, 'app');
   await mkdir(app);
-  for (const name of ['package.json', 'tsconfig.json', 'vite.config.ts', 'static/mundiflux.svg', 'static/manrope-OFL.txt']) {
+  for (const name of ['package.json', 'tsconfig.json', 'vite.config.ts']) {
     await cp(name, join(app, name));
   }
+  await cp('static', join(app, 'static'), { recursive: true });
   await cp('src', join(app, 'src'), {
     recursive: true,
     filter: file => ['src', 'src/lib', 'src/routes', 'src/routes/[lang=locale]', 'src/routes/[lang=locale]/fx'].includes(file)

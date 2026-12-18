@@ -83,8 +83,8 @@ test('both static pages declare their own language, original source and method w
     await expect(page.getByRole('link', { name: /Banco Central Europeo|European Central Bank/ })).toBeVisible();
     await expect(page.locator('header button:visible, footer button:visible')).toHaveCount(0);
     await expect(page.locator('footer a[download]')).toHaveAttribute('download', 'eurofxref-hist.zip');
-    await page.locator('summary').click();
-    await expect(page.locator('details')).toContainText(lang === 'en' ? 'geometric mean' : 'media geométrica');
+    await page.locator('.snapshot summary').click();
+    await expect(page.locator('.snapshot details')).toContainText(lang === 'en' ? 'geometric mean' : 'media geométrica');
     const other = lang === 'en' ? 'es' : 'en';
     const link = page.getByRole('link', { name: other === 'es' ? 'Español' : 'English' });
     await expect(page.locator('header .language:visible')).toHaveCount(1);
@@ -96,6 +96,30 @@ test('both static pages declare their own language, original source and method w
   }
   await context.close();
 });
+
+for (const lang of ['es', 'en']) {
+  test(`the ${lang} beta identifies its cutoff, publisher, data and privacy without scripts`, async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL, javaScriptEnabled: false, viewport: { width: 320, height: 640 } });
+    await page.goto('/' + lang + '/fx/');
+    const en = lang === 'en';
+    await expect(page.locator('.asof')).toContainText(en ? 'Public beta' : 'Beta pública');
+    await expect(page.locator('.asof time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
+    await expect(page.locator('.asof time')).toHaveText(/\d{1,2} \S+ \d{4}/);
+    const credit = page.getByRole('link', { name: en ? 'Designed by aivm23' : 'Diseñado por aivm23' });
+    await expect(credit).toHaveAttribute('href', 'https://aivm23.com/');
+    await expect(credit.locator('img')).toHaveAttribute('src', '/aivm23-logo.svg');
+    expect(await credit.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    const notice = page.locator('footer details');
+    await notice.locator('summary').click();
+    await expect(notice).toContainText(en ? 'not updated daily' : 'no se actualiza a diario');
+    await expect(notice).toContainText(en ? 'not official ECB statistics' : 'no son estadísticas oficiales del BCE');
+    await expect(notice.getByRole('link', { name: 'aivm23' })).toHaveAttribute('href', 'https://github.com/aivm23');
+    await expect(notice).toContainText(en ? 'IP address' : 'dirección IP');
+    await expect(notice.locator('a[href="https://www.cloudflare.com/privacypolicy/"]')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await page.close();
+  });
+}
 
 test('a shared comparison cannot lose its fragment before hydration', async ({ page }) => {
   await page.goto('/es/fx/');

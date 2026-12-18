@@ -2,6 +2,8 @@
 
 Compara el poder de compra de una divisa frente a otra y su evolución frente a una cesta de once monedas. La fortaleza nominal no mide transferencias de capital ni la rentabilidad de una inversión.
 
+La **beta pública** es una edición fechada, sin actualización diaria. La fecha que aparece junto al título corresponde a la última sesión común del archivo, no al momento de la visita. En **Créditos y privacidad** se identifica al responsable, se distingue la fuente de los cálculos y se explica qué información recibe el alojamiento. Consulta el [alcance de la reutilización de datos](docs/05-data-sources.md#decisión-para-la-beta-pública-de-mundiflux).
+
 ## Probar en local
 
 Con Node 24.16 o superior y pnpm 12.18, desde la raíz:
@@ -58,6 +60,6 @@ Este ensayo usa un único proceso, respuestas locales interceptadas y copias en 
 
 ## Procedencia y licencias
 
-El código, las pruebas y los ejemplos sintéticos propios usan la [licencia MIT](LICENSE). El texto original de la documentación se distribuye bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), con atribución a los colaboradores de MundiFlux. No se incluye autorización de uso de marca.
+El código, las pruebas y los ejemplos sintéticos propios usan la [licencia MIT](LICENSE). El texto original de la documentación se distribuye bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), con atribución a los colaboradores de MundiFlux. Las marcas MundiFlux y [aivm23](https://aivm23.com/) y sus logotipos quedan fuera de estas licencias.
 
 La interfaz sirve [Manrope](static/manrope-OFL.txt) en local bajo SIL OFL 1.1. Las estadísticas, citas, fuentes tipográficas y demás materiales de terceros conservan sus condiciones. Fuente de los tipos de referencia: [Banco Central Europeo](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). Los cruces, variaciones e índices son cálculos de MundiFlux, no estadísticas oficiales del BCE ni tipos de transacción. [Política del SEBC](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html) · [Aviso del BCE](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html).

@@ -109,7 +109,10 @@
   <main class="wrap">
     <div class="heading">
       <h1>{t.heading}</h1>
-      <div class="asof"><i></i>{t.asOf} {date(data.end)}</div>
+      <div class="asof">
+        <strong>{t.beta}</strong>
+        <span>{t.asOf} <time datetime={data.end}>{date(data.end)}</time></span>
+      </div>
     </div>
     {#if copied}<span class="sr" role="status">{t.confirmation}</span>{/if}
     {#if manualLink}<label>{t.manual} <input readonly value={manualLink} onfocus={e => e.currentTarget.select()} /></label>{/if}
@@ -148,6 +151,17 @@
     <span>{t.credit}</span>
     <button onclick={() => method.showModal()}>MF11 · {t.edition} {data.id.slice(0, 8)} <Icon name="info" size={15} /></button>
     <noscript><a href={original} download="eurofxref-hist.zip">MF11 · {t.edition} {data.id.slice(0, 8)} · {t.download}</a></noscript>
+    <details>
+      <summary>{t.about}</summary>
+      <p>{t.publisher} <a href="https://github.com/aivm23">aivm23</a>. {t.fixed}</p>
+      <p>{t.dataCredit}</p>
+      <p>{t.privacy}</p>
+      <p>{t.hosting} <a href="https://www.cloudflare.com/privacypolicy/">{t.policy}</a></p>
+      <p><a href="/avisos-terceros.txt">{t.licenses}</a></p>
+    </details>
+    <a class="designer" href="https://aivm23.com/">
+      {t.designedBy}<img src="/aivm23-logo.svg" alt="aivm23" width="110" height="22" />
+    </a>
   </footer>
   <dialog bind:this={method} aria-labelledby="method-title">
     <div class="between">
