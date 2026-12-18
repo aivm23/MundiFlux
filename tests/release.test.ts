@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { hash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { unzipSync } from 'fflate';
@@ -15,6 +15,7 @@ const url = 'https://1234abcd.mundiflux.pages.dev';
 const original = 'synthetic';
 const id = hash('sha256', original);
 let root: string;
+let onRun: ((cmd: string, cwd: string) => void) | undefined;
 let remote: string;
 let releasedTag: string;
 const commands: string[] = [];
@@ -25,6 +26,7 @@ const assets = new Map<string, string>();
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'mundiflux-test-'));
+  onRun = undefined;
   remote = sha;
   releasedTag = sha;
   commands.length = 0;
@@ -33,6 +35,7 @@ beforeEach(() => {
   events.length = 0;
   assets.clear();
   mkdirSync(join(root, '.svelte-kit'));
+  mkdirSync(join(root, 'node_modules'));
   mkdirSync(join(root, 'backup'));
   writeFileSync(join(root, 'package.json'), JSON.stringify({ version: tag.slice(1) }));
   mkdirSync(join(root, 'src/lib'), { recursive: true });
@@ -49,11 +52,17 @@ beforeEach(() => {
   }
   cli.mockImplementation((cmd, args, opts) => {
     if (cmd === 'git') {
+      if (args[0] === 'ls-tree') return '100644 blob aa\tpackage.json\0' + '100644 blob bb\tsrc/lib/main.ts\0';
+      if (args[0] === 'cat-file') return args[2] === 'aa' ? JSON.stringify({ version: tag.slice(1), scripts: { test: 'vitest' } }) : 'staged';
       if (args[0] === 'ls-remote') return remote + '\trefs/heads/main\n' + releasedTag + '\trefs/tags/' + tag + '^{}\n';
       return ['rev-parse', 'write-tree'].includes(args[0]) ? sha : '';
     }
     if (cmd === 'pnpm') {
       commands.push(args.join(' '));
+      if (opts.cwd !== root && args[0] === 'build') {
+        cpSync(join(root, 'build'), join(opts.cwd, 'build'), { recursive: true });
+      }
+      onRun?.(args[0], opts.cwd);
       return '';
     }
     if (cmd === 'gh') {
@@ -104,6 +113,29 @@ it('does not deploy an unpushed tag even when main matches', async () => {
   releasedTag = 'b'.repeat(40);
   await expect(release(root, join(root, 'backup'))).rejects.toThrow(/etiqueta/);
   expect(events).toEqual([]);
+});
+
+it('tests the staged manifest even when Git hides an unstaged change', () => {
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: tag.slice(1), scripts: { test: 'true' } }));
+  onRun = (cmd, cwd) => {
+    expect(cwd).not.toBe(root);
+    if (cmd === 'test') expect(JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')).scripts.test).toBe('vitest');
+  };
+  prepare(root);
+});
+
+it('a transient edit after the checks cannot enter the staged build', () => {
+  const live = join(root, 'src/lib/main.ts');
+  writeFileSync(live, 'staged');
+  onRun = (cmd, cwd) => {
+    if (cmd === 'check') writeFileSync(live, 'temporary');
+    if (cmd === 'build') {
+      const built = readFileSync(join(cwd, 'src/lib/main.ts'), 'utf8');
+      writeFileSync(live, 'staged');
+      expect(built).toBe('staged');
+    }
+  };
+  prepare(root);
 });
 
 it('requires the complete local test sequence to issue the proof', () => {

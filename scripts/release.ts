@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { hash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { unzipSync, zipSync } from 'fflate';
@@ -54,15 +54,38 @@ function snapshot(root: string) {
 export function prepare(root: string) {
   rmSync(join(root, stamp), { force: true });
   const tree = stagedTree(root);
-  const run = (...args: string[]) => execFileSync('pnpm', args, { cwd: root, stdio: 'inherit' });
-  run('test');
-  run('check');
-  run('build');
-  const { tag, seal } = snapshot(root);
-  run('exec', 'playwright', 'test', '--project=chromium');
-  if (tree !== stagedTree(root) || snapshot(root).seal !== seal) throw Error('La entrega cambió durante las pruebas.');
-  writeFileSync(join(root, stamp), JSON.stringify({ tree, tag, seal }));
-  console.log(`Entrega verificada: ${tag} · ${seal}`);
+  const work = mkdtempSync(join(tmpdir(), 'mundiflux-verify-'));
+  try {
+    // Read the immutable index snapshot, not the checkout or a later state of the index.
+    const entries = git(root, 'ls-tree', '-rz', tree);
+    for (const entry of entries.split('\0').filter(Boolean)) {
+      const match = /^(100644|100755) blob ([a-f0-9]+)\t(.+)$/s.exec(entry);
+      if (!match) throw Error('La entrega solo admite archivos normales de Git.');
+      const [, mode, oid, name] = match;
+      const file = join(work, name);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, execFileSync('git', ['cat-file', 'blob', oid], { cwd: root }),
+        { mode: mode === '100755' ? 0o755 : 0o644, flag: 'wx' });
+    }
+    cpSync(join(root, 'node_modules'), join(work, 'node_modules'), { recursive: true, verbatimSymlinks: true });
+    const original = 'src/lib/eurofxref-hist.zip';
+    copyFileSync(join(root, original), join(work, original), constants.COPYFILE_EXCL);
+    const run = (...args: string[]) => execFileSync('pnpm', args, { cwd: work, stdio: 'inherit' });
+    run('test');
+    run('check');
+    run('build');
+    const { tag, seal } = snapshot(work);
+    run('exec', 'playwright', 'test', '--project=chromium');
+    if (tree !== stagedTree(root) || snapshot(work).seal !== seal) throw Error('La entrega cambió durante las pruebas.');
+    mkdirSync(join(root, '.svelte-kit'), { recursive: true });
+    rmSync(join(root, 'build'), { recursive: true, force: true });
+    cpSync(join(work, 'build'), join(root, 'build'), { recursive: true });
+    if (snapshot(root).seal !== seal) throw Error('La copia de la entrega no coincide.');
+    writeFileSync(join(root, stamp), JSON.stringify({ tree, tag, seal }));
+    console.log('Entrega verificada:', tag, seal);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 }
 
 function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snapshot>) {

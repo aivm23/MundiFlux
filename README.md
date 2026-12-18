@@ -13,7 +13,7 @@ El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzami
 El mantenedor prueba la entrega antes del commit y sube exactamente esos bytes después del push. Los dos comandos son locales: no hay publicación por cada push, integración Git de Pages ni credenciales en GitHub Actions.
 
 1. Incrementa la versión de `package.json`. Conserva el ZIP aprobado del BCE y prepara con `git add` solo los archivos que quieras publicar.
-2. Ejecuta `pnpm run verify`. Exige que no queden cambios sin preparar. Ejecuta pruebas, tipos, compilación y Chromium, y sella el árbol del índice y los archivos de `build/` en `.svelte-kit/`.
+2. Ejecuta `pnpm run verify`. Exige que no queden cambios sin preparar. Prueba y compila una copia temporal de los archivos del índice, con el ZIP local y las dependencias instaladas. Tras las pruebas, los tipos y Chromium, copia el resultado a `build/` y guarda en `.svelte-kit/` un sello del árbol de Git y de esos archivos.
 3. Revisa `git diff --cached`, haz el commit y crea la etiqueta anotada. Desde la rama de la entrega, publica ambos en una operación sin forzar:
 
    ```sh
