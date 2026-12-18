@@ -15,11 +15,31 @@ export function startOf(days: string[], period: Period) {
   return Math.max(0, days.findLastIndex(d => d <= cutoff));
 }
 
+export function inEdition(days: string[], value: string) {
+  if (value.length !== 10 || value < days[0] || value > days.at(-1)!) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function rangeIssue(days: string[], start: string, finish: string) {
+  if (!start || !finish) return 'incomplete';
+  if (!inEdition(days, start) || !inEdition(days, finish)) return 'outside';
+  if (start > finish) return 'order';
+  return null;
+}
+
 export function resolveRange(days: string[], start: string, finish: string) {
-  if (start.length !== 10 || finish.length !== 10 || start < days[0] || finish > days.at(-1)! || start >= finish) return null;
+  if (rangeIssue(days, start, finish)) return null;
   const base = days.findLastIndex(day => day <= start);
   const end = days.findLastIndex(day => day <= finish);
   return base < end ? { base, end } : null;
+}
+
+// The last session is implicit in memory; v1 links always spell out its date.
+export function normalizeEnd(selection: Selection, days: string[]): Selection {
+  if (selection.end !== days.length - 1) return selection;
+  const { end, ...rest } = selection;
+  return rest;
 }
 
 export function encode(selection: Selection, days: string[], edition: string) {
@@ -40,8 +60,7 @@ export function decode(hash: string, days: string[], edition: string): Selection
   const at = days.indexOf(params.get('at') ?? '');
   const end = days.indexOf(params.get('to') ?? '');
   if (!currency(from) || !currency(to) || from === to || base < 0 || end <= base || at < base || at > end) return null;
-  const result: Selection = { from, to, base, at };
-  if (end !== days.length - 1) result.end = end;
+  const result = normalizeEnd({ from, to, base, at, end }, days);
   if (params.get('view') === 'crosses') result.crosses = true;
   const expected = new URLSearchParams(encode(result, days, edition).slice(1));
   params.sort();

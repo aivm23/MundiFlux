@@ -2,7 +2,7 @@
   import { line } from 'd3-shape';
   import { currencies, exchange, levels, ranking, type Currency } from '../../../lib/fx.ts';
   import type { Session } from '../../../lib/ecb.ts';
-  import { periods, startOf, type Selection } from '../../../lib/view.ts';
+  import { normalizeEnd, periods, startOf, type Selection } from '../../../lib/view.ts';
   import { ui } from '../../../lib/i18n.ts';
   import Flag from '../../../lib/Flag.svelte';
   import Icon from '../../../lib/Icon.svelte';
@@ -51,7 +51,7 @@
 
   function select(patch: Partial<Selection>) {
     preview = null;
-    choose({ ...selected, ...patch });
+    choose(normalizeEnd({ ...selected, ...patch }, days));
   }
 
   function setCurrency(side: 'from' | 'to', code: Currency) {

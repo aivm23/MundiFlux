@@ -2,7 +2,7 @@
   import Calendar from './Calendar.svelte';
   import Icon from '../../../lib/Icon.svelte';
   import { ui } from '../../../lib/i18n.ts';
-  import { resolveRange } from '../../../lib/view.ts';
+  import { inEdition, rangeIssue, resolveRange } from '../../../lib/view.ts';
 
   let { days, base, end, custom, apply }: {
     days: string[]; base: number; end: number; custom: boolean;
@@ -49,21 +49,15 @@
       </label>
     </div>
     {#key editingStart}
-      <Calendar {min} {max} value={active.length === 10 && active >= min && active <= max ? active : fallback}
+      <Calendar {min} {max} value={inEdition(days, active) ? active : fallback}
         pick={iso => { if (editingStart) start = iso; else finish = iso; }} />
     {/key}
     <div role="status" class:invalid={!range}>
       {#if range}
         <strong>{date(days[range.base])} – {date(days[range.end])}</strong>
         <span>{range.end - range.base + 1} {t.sessions}</span>
-      {:else if !start || !finish}
-        {t.incomplete}
-      {:else if start.length !== 10 || finish.length !== 10 || start < min || finish < min || start > max || finish > max}
-        {t.outside}
-      {:else if start > finish}
-        {t.order}
       {:else}
-        {t.distinct}
+        {t[rangeIssue(days, start, finish) ?? 'distinct']}
       {/if}
     </div>
     <p>{t.dateHelp}</p>

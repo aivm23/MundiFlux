@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { decode, encode, resolveRange, startOf } from '../src/lib/view.ts';
+import { decode, encode, normalizeEnd, resolveRange, startOf } from '../src/lib/view.ts';
 
 const days = ['2016-12-15', '2016-12-16', '2016-12-19', '2026-12-17'];
 
@@ -16,6 +16,25 @@ test('the two requested dates resolve to distinct common sessions inside the edi
   expect(resolveRange(days, '2016-12-14', days[3])).toBeNull();
   expect(resolveRange(days, days[1], '2026-12-18')).toBeNull();
   expect(resolveRange(days, days[0], '20240-01-02')).toBeNull();
+});
+
+test('invalid civil dates cannot fall back to a previous market session', () => {
+  for (const invalid of ['2024-02-30', '2024-0x-22', '2019-02-29']) {
+    expect(resolveRange(days, days[0], invalid)).toBeNull();
+    expect(resolveRange(days, invalid, days[3])).toBeNull();
+  }
+  expect(resolveRange(days, days[0], '2024-02-29')).toEqual({ base: 0, end: 2 });
+});
+
+test('selecting the last day has the same state and v1 link as omitting the end', () => {
+  const initial = { from: 'CHF', to: 'EUR', base: 0, at: 1 } as const;
+  for (const end of [2, 3]) {
+    const selected = normalizeEnd({ ...initial, end }, days);
+    expect(selected).toStrictEqual(end === 3 ? initial : { ...initial, end });
+    const hash = encode({ ...initial, end }, days, 'demo');
+    expect(encode(selected, days, 'demo')).toBe(hash);
+    expect(decode(hash, days, 'demo')).toStrictEqual(selected);
+  }
 });
 
 test('a historical end is distinct from the cursor; old links still cover the whole edition', () => {
