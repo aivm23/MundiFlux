@@ -9,6 +9,7 @@
   import Plot from './Plot.svelte';
   import DateRange from './DateRange.svelte';
   import Crosses from './Crosses.svelte';
+  import FrancEpisode from './FrancEpisode.svelte';
 
   let { sessions, days, selected, choose, explain }: {
     sessions: Session[]; days: string[]; selected: Selection;
@@ -150,6 +151,8 @@
         {:else}El {from} supera a {rows.find(r => r.code === from)!.wins} de las otras 10 divisas.{/if}
       {/if}
     </p>
+    <FrancEpisode {days} {base} {end} {at} {select}
+      reset={() => { table = false; location.hash = ''; }} />
   </section>
   <aside>
     <h2 class="sr">{selected.crosses ? 'Cruces' : 'Clasificación'}</h2>
