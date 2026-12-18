@@ -85,7 +85,7 @@
     <circle cx={cursor} cy={y(series[at-base][from])} r="5.5" fill="var(--jade)" stroke="var(--surface)" stroke-width="2" />
     <rect x={cursor-4.5} y={y(series[at-base][to])-4.5} width="9" height="9" fill="var(--violet)" stroke="var(--surface)" stroke-width="2"/>
     <rect x={tag-54} y="0" width="108" height="24" rx="6" fill="var(--ink)"/>
-    <text x={tag} y="16" text-anchor="middle" style="fill:var(--surface);font-weight:700">{date(days[at])}</text>
+    <text x={tag} y="16" text-anchor="middle" class="cursor-date">{date(days[at])}</text>
   </svg>
 </div>
 
@@ -93,4 +93,5 @@
   svg { cursor: crosshair; touch-action: pan-y; }
   svg :global(*) { pointer-events: none; stroke-linejoin: round; }
   text { fill: var(--muted); font-size: 12px; font-weight: 550; }
+  .cursor-date { fill: var(--surface); font-weight: 700; }
 </style>

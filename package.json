@@ -13,7 +13,7 @@
     "dev": "vite dev",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run tests",
-    "build": "vite build",
+    "build": "vite build && node scripts/pages.ts",
     "preview": "vite preview"
   },
   "dependencies": {

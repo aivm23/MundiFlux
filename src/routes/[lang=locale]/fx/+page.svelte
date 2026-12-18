@@ -159,7 +159,7 @@
       <p>{t.dataCredit}</p>
       <p>{t.privacy}</p>
       <p>{t.hosting} <a href="https://www.cloudflare.com/privacypolicy/">{t.policy}</a></p>
-      <p><a href="/avisos-terceros.txt">{t.licenses}</a></p>
+      <p><a href="/licencia.txt" rel="external">MIT · MundiFlux</a> · <a href="/avisos-terceros.txt">{t.licenses}</a></p>
     </details>
     <a class="designer" href="https://aivm23.com/">
       {t.designedBy}

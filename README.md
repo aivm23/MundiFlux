@@ -46,6 +46,14 @@ Con el sitio compilado y Chromium instalado en `/usr/bin/chromium`, ejecuta `pnp
 
 La compilación incluye las licencias de las bibliotecas en `build/avisos-terceros.txt`. Sirve `build/` completo en la raíz del servidor. Si tienes el [paquete privado de prueba](docs/16-decision-de-lanzamiento.md), verifica su inventario antes de abrirlo. El paquete y su `SHA256SUMS` se preparan aparte, no los genera `pnpm build` ni se distribuyen con el repositorio.
 
+## Entrega estática de la beta
+
+`pnpm build` prerenderiza el sitio y ejecuta `scripts/pages.ts`. Incluye la licencia propia, los avisos de terceros, `404.html` para las rutas ausentes y las reglas de respuesta en `_headers`. La política de contenido permite recursos locales y autoriza mediante SHA-256 los bloques de arranque de esta compilación. Si cambia su estructura, revisa el HTML: no reutilices las cabeceras de otra compilación. `pnpm preview` no aplica las reglas de Cloudflare; las pruebas de Chromium ensayan la política en modo informe y en modo obligatorio.
+
+La entrega se hace en un proyecto de Pages independiente, solo con el contenido comprobado de `build/`. No se publica el ZIP privado de prueba, el repositorio ni el inventario de recuperación. Conserva juntos el árbol de la entrega y sus huellas fuera del alojamiento. Para recuperar una edición, comprueba las huellas y restaura el árbol entero o usa una versión de producción anterior de Pages ya verificada. Comprueba después HTTPS, raíz, ambos idiomas, las cabeceras, una ruta inexistente y la huella del original.
+
+Esta beta fechada no acredita la operación diaria ni las comprobaciones manuales descritas en la [decisión de la prueba privada](docs/16-decision-de-lanzamiento.md).
+
 ## Piloto local sin conexión al BCE
 
 `pnpm test` incluye una simulación de cinco sesiones previstas con ZIP sintéticos. Distingue una sesión ausente de una fila inesperada en festivo. Simula una caída, truncamiento, revisión histórica en cuarentena y omisión del trabajo. El control de retrasos compara la última sesión confirmada con las que ya deberían haberse recibido: una ausente indica retraso y dos o más indican incidencia. El calendario es de prueba; no hay programador ni alertas externas.

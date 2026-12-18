@@ -3,8 +3,7 @@
   let { code, size = 22 }: { code: Currency; size?: number } = $props();
 </script>
 
-<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"
-     style="border-radius:50%;box-shadow:0 0 0 1px #8293a330;flex:none">
+<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
   <path fill="#fff" d="M0 0h24v24H0z" />
   {#if code === 'CHF'}
     <path fill="#e82c30" d="M0 0h24v24H0z"/><path stroke="white" stroke-width="4" d="M5 12h14M12 5v14"/>
@@ -44,3 +43,7 @@
     {/if}
   {/if}
 </svg>
+
+<style>
+  svg { border-radius: 50%; box-shadow: 0 0 0 1px #8293a330; flex: none; }
+</style>

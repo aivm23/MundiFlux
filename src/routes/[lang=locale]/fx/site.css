@@ -1,5 +1,6 @@
 * { box-sizing: border-box; }
 body, h1, h2, p { margin: 0; }
+body > div { display: contents; }
 body { font: 500 1rem/1.5 'Manrope Variable', sans-serif; }
 .app {
   --surface: #f8f9f6; --raised: #fff; --ink: #14273a; --muted: #536375;
