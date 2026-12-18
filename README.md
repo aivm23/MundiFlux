@@ -1,146 +1,34 @@
+<img src="static/mundiflux.svg" width="72" alt="">
+
 # MundiFlux
 
-Compara el poder de compra de una divisa frente a otra y su evolución frente a una cesta de once monedas. La fortaleza nominal no mide transferencias de capital ni la rentabilidad de una inversión.
+MundiFlux es un observatorio de divisas de código abierto. Permite comparar once monedas desde 2005 y explorar una pregunta: **cuando el euro sube frente al dólar, ¿también gana terreno frente a las demás divisas?**
 
-La **beta pública** muestra la última edición comprobada. La fecha que aparece junto al título corresponde a la última sesión común del archivo, no al momento de la visita. En **Créditos y privacidad** se identifica al responsable, se distingue la fuente de los cálculos y se explica qué información recibe el alojamiento. Consulta el [alcance de la reutilización de datos](docs/05-data-sources.md#decisión-para-la-beta-pública-de-mundiflux).
+**[Abrir el explorador en español](https://mundiflux.com/es/fx/)** · [English](https://mundiflux.com/en/fx/)
 
-## Versiones
+## Dos formas de leer el mercado
 
-El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzamiento tiene una etiqueta Git `v<versión>`. Para una nueva beta del mismo ciclo se incrementa el último número de `-beta.N`. La versión de la aplicación no sustituye a la del método MF-FX ni a la huella de la edición. En la metodología (botón de versión o desplegable sin JavaScript) están las descargas y sus SHA-256. Sin novedades, la huella de edición sigue siendo la del histórico. Con novedades, se calcula el SHA-256 del texto UTF-8 formado por las dos huellas hexadecimales en minúsculas, primero la base y después el paquete, separadas por un salto de línea `LF` sin salto final. Los enlaces compartidos identifican esa edición, no solo la fecha.
+- **De una moneda a otra.** Elige un par y dos fechas para ver cuánto cambió su tipo de cambio. En la matriz de cruces puedes comparar los 110 pares posibles sin perder el período elegido.
+- **Frente al conjunto.** El índice MF11 compara cada moneda con la misma cesta de once divisas. Todas las curvas parten de 100, de modo que puedes ver cuáles ganaron o perdieron terreno durante el período.
 
-## Publicar una versión
+Una moneda puede apreciarse frente a otra y, al mismo tiempo, perder fuerza frente al conjunto. La clasificación muestra también frente a cuántas de las otras diez monedas se apreció.
 
-El mantenedor prueba la entrega antes del commit y sube exactamente esos bytes después del push. Los dos comandos son locales: no hay publicación por cada push, integración Git de Pages ni credenciales en GitHub Actions.
+## Una historia para empezar
 
-1. Incrementa la versión de `package.json`. Usa los originales de la **última edición publicada**, no una descarga histórica más reciente. Descarga la base desde la metodología a `src/lib/eurofxref-hist.zip` y, si se ofrecen novedades, guarda el paquete como `static/updates.zip`. Si la edición solo tiene base, aparta cualquier `static/updates*.zip` que ya exista. Conserva las copias de desarrollo fuera de `static/` antes de sustituirlas. Coteja cada SHA-256 por separado y la huella de edición con `payload.edition` de GitHub Deployments. Para las betas 1 y 2, sin ese campo, comprueba el respaldo completo con `payload.archive_sha256` y usa su único ZIP del BCE. Prepara con `git add` solo el código y la documentación; Git ignora los ZIP.
-2. Ejecuta `pnpm run verify`. Exige que no queden cambios sin preparar. Prueba y compila una copia temporal de los archivos del índice, con los originales locales y las dependencias instaladas. Tras las pruebas, los tipos y Chromium, copia el resultado a `build/` y guarda en `.svelte-kit/` un sello del árbol de Git y de esos archivos.
-3. Revisa `git diff --cached`, haz el commit y crea la etiqueta anotada. Desde la rama de la entrega, publica ambos en una operación sin forzar:
+Abre **El franco suizo en enero de 2015** y pasa de **Antes** a **Anuncio**. Entre el 14 y el 15 de enero, el franco se apreció un **16,83 % frente al euro**. En la clasificación puedes ver que ese día también ganó terreno frente a las otras nueve monedas.
 
-   ```sh
-   version="v$(node -p "require('./package.json').version")"
-   git tag -a "$version" -m "MundiFlux $version"
-   git push --atomic origin HEAD:refs/heads/main "refs/tags/$version"
-   ```
+Puedes compartir un enlace a la comparación con las fechas, la vista y la edición de datos que utilizaste.
 
-4. Ejecuta `pnpm run release` con GitHub CLI y Wrangler 4 en el `PATH`, autenticados previamente para el repositorio y el proyecto Pages `mundiflux`. Debe existir la carpeta privada de respaldos, por defecto `~/Nextcloud/Proyectos/MundiFlux/Produccion/` o la [ubicación configurada](#trasladar-el-publicador-a-otra-máquina). Ningún paso descarga ni actualiza datos.
+## De dónde salen los datos
 
-La publicación comprueba la entrega sellada, el commit, `main` y la etiqueta en GitHub. Guarda ZIP y huellas en una carpeta por versión y comprueba la restauración local, no la sincronización remota. Registra el commit en [GitHub Deployments](https://github.com/aivm23/MundiFlux/deployments), sube solo el sitio estático y exige coincidencia por HTTPS en [mundiflux.com](https://mundiflux.com/), incluidas las cabeceras HTML y dos respuestas 404. En estas últimas Pages usa `Cache-Control: no-store`. El respaldo no admite enlaces simbólicos.
+MundiFlux utiliza los [tipos de referencia del Banco Central Europeo](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). La fecha del explorador indica la última sesión común disponible. No son cotizaciones en tiempo real ni precios de compraventa.
 
-Repetir `pnpm run release` con la misma versión activa, commit y copia verificada vuelve a comprobar el sitio por HTTPS sin crear otro despliegue. Si el HTML candidato ya existe en otra URL de Pages, comprueba esa entrega en vez de duplicarla. Si cambia la entrega, vuelve a probar antes de publicar. Nunca muevas una etiqueta publicada. Si Pages ya aceptó la carga pero falla la comprobación o el registro final, conserva el ID y la URL impresos: comprueba el sitio y corrige el estado de ese despliegue en GitHub, sin repetir la subida. Una comprobación fallida no revierte automáticamente la publicación.
+Los cruces y los índices son cálculos de MundiFlux, no estadísticas oficiales del BCE. Se calculan en tu navegador. En **Metodología** puedes consultar cómo se obtienen los resultados y descargar los archivos originales. Las variaciones reflejan tipos de cambio nominales, no movimientos de capital ni rentabilidades de inversión.
 
-## Actualizar los datos de producción
+[Cómo se calcula MF11](docs/07-financial-methodology.md) · [Fuentes y condiciones de uso](docs/05-data-sources.md) · [Documentación del proyecto](docs/00-executive-summary.md) · [Desarrollo y publicación](docs/desarrollo-y-publicacion.md)
 
-`pnpm run daily` comprueba el corte de la última entrega confirmada en GitHub contra el respaldo local de producción. Requiere la versión ya publicada, el árbol limpio, los mismos accesos que `release` y el puerto 4173 libre. No modifica el ZIP de desarrollo ni ejecuta commits o pushes.
+## Licencias
 
-El control se fija a las **17:30 en Europe/Berlin**. El [BCE](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) suele publicar alrededor de las 16:00 CET. Se cuentan días laborables salvo [cierres TARGET](https://www.ecb.europa.eu/ecb/contacts/working-hours/html/index.en.html), no todos los festivos de oficina. Antes de 2028 hay que revisar el calendario de `src/lib/updates.ts`.
+[Código, pruebas y ejemplos propios: MIT](LICENSE) · [Documentación original: CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) con atribución a los colaboradores de MundiFlux. Las marcas y logotipos de MundiFlux y [aivm23](https://aivm23.com/) quedan excluidos.
 
-Sin sesiones pendientes no se consulta al BCE ni se compila, guarda o publica nada. Para una sesión se conserva el ZIP diario y se contrasta con el XML reciente, que también permite detectar rectificaciones del cierre anterior. Para varias sesiones se usa solo el XML reciente. Si falta el solapamiento, hay discrepancias o quedan huecos, no se publica. La base histórica no se descarga de nuevo. La compilación aislada recibe sus extremos verificados; el explorador sigue necesitando el histórico para las comparaciones.
-
-Cada edición mantiene el commit y la etiqueta del programa. El despliegue registra el corte de datos, la huella de la edición y la del respaldo. El [procedimiento de recuperación](docs/06-data-engineering.md#recuperar-una-edición-diaria) necesita **dos** ZIP privados: la versión de software y la diferencia del corte elegido. No se encadenan los días ni se borran respaldos al publicar. Solo si falta la carpeta con huella se busca la anterior, `<etiqueta>-AAAA-MM-DD`. Una carpeta incompleta o dañada detiene el proceso. Si el respaldo diario antiguo es **completo**, no sirve de base para diferencias: publica primero una nueva versión de software con esa misma edición verificada.
-
-`release` y `daily` se excluyen mediante `.publicando` en la carpeta de producción. Si el proceso se interrumpió, comprueba antes los procesos activos, GitHub Deployments, Pages y las huellas del respaldo.
-
-Si el intento falló o no llegó a recibir estado, el publicador busca entre los 100 registros recientes el éxito que corresponde a la URL de Pages cuyo HTML español coincide byte por byte con el dominio. Si una URL no responde, solo se descarta cuando GitHub confirma que corresponde a otra versión o a una edición distinta de la misma versión. Sin esa evidencia, o si puede ser una copia idéntica, se detiene la publicación. Se exige una coincidencia legible y confirmada. El cotejo usa los registros y el HTML servido, no un identificador canónico de Pages. Al terminar la consulta se comprueba de nuevo el dominio, por si hubo una restauración durante la espera. Tras una restauración puede ser una entrega anterior marcada como inactiva por GitHub.
-
-**Excepción para cargas antiguas repetidas del software.** Si varias URL sirven el mismo HTML que el dominio, no se elige una por orden. Solo se admite la misma versión, commit, huella de respaldo y edición (si consta) con éxito en GitHub para cada URL, sin corte diario. Se contrasta la rama `main` y el commit abreviado de Pages con GitHub. Se verifica el ZIP de software, se comparan en cada URL y en el dominio todas las rutas de su inventario y se vuelve a consultar la lista de Pages. El alcance de la carga lo acredita el publicador: solo sube los archivos del respaldo desde un directorio temporal vacío y registra la URL inmutable devuelta por Wrangler. HTTP no permite enumerar rutas adicionales; no atribuyas a este proceso una carga manual. El éxito equivalente más reciente identifica la entrega, no qué URL está activa. Si no coinciden, revisa las URL indicadas, los registros y el respaldo antes de publicar. No borres ninguna copia para resolver la ambigüedad.
-
-Antes de subir una diferencia se restaura la copia con los dos ZIP de disco y después se vuelve a comprobar la producción. Si la base falta o las copias cambian mientras se consulta Pages, no se sube la edición. Si Pages ya cambió o hay una operación en curso, detente y contrasta la entrega real y su estado; no marques como correcta una carga fallida. No repitas una carga aceptada. Solo si no queda ningún publicador activo y el estado está conciliado, retira el directorio vacío con `rmdir`. Una carpeta de respaldo incompleta se conserva aparte; nunca se sobrescribe.
-
-### Reactivar una edición diaria sin volver a subirla
-
-Si alguien restaura una entrega anterior en Pages, `daily` no deshace esa decisión. Cuando la última entrega correcta de GitHub es una edición diaria posterior del mismo software, comprueba su respaldo y todos sus archivos públicos en la URL de producción de esa entrega. Si la identifica sin ambigüedad, termina con error e indica la URL activa, la fecha, la URL que se puede reactivar y su identificador. No consulta al BCE, no compila ni crea otro despliegue.
-
-1. Revisa por qué se retiró la edición. Si aún hay un problema, no la reactives.
-2. En **Workers & Pages → mundiflux → Deployments → All deployments**, comprueba que la activa no cambió. Localiza la entrega de producción por la URL y el identificador indicados. Elige **⋯ → Rollback to this deployment** y confirma. [Pages permite volver a una entrega más reciente](https://developers.cloudflare.com/pages/configuration/rollbacks/); Wrangler 4.157.0 no ofrece esta operación para Pages.
-3. Comprueba la fecha y las descargas en ambos idiomas del dominio. Ejecuta `pnpm run daily` para verificar qué edición está activa y procesar solo las sesiones pendientes. Sin novedades, no repite la carga.
-
-Si el mensaje solo dice «La entrega ya existe en Pages», no hay una reactivación verificada. Concilia primero la URL, GitHub y el respaldo.
-
-### Trasladar el publicador a otra máquina
-
-`pnpm run daily` comprueba las sesiones pendientes una vez y termina. **No requiere systemd ni Nextcloud**. El programador solo debe ejecutarlo desde la raíz de la versión publicada a las 17:30 de Berlín (incluido el horario de verano) y avisar si el proceso falla. No uses la carpeta de desarrollo para una ejecución desatendida.
-
-1. **Detén el programador de origen** y espera a que termine la ejecución activa. Concilia antes cualquier intento incompleto. Solo debe haber un publicador: `.publicando` no coordina dos máquinas con copias sincronizadas.
-2. En el destino, prepara una copia limpia del commit etiquetado de producción, con su etiqueta anotada y acceso al remoto. Instala Node ≥24.16, pnpm 12.18, Git, GitHub CLI, Wrangler 4 y Chromium. Ejecuta `pnpm install --frozen-lockfile` con las dependencias de desarrollo. No copies `node_modules`, perfiles ni credenciales. Autoriza GitHub y Pages por separado en el destino y comprueba que funcionan sin interacción.
-3. Traslada el directorio privado de respaldos fuera del repositorio. Conserva nombres, permisos y huellas; verifica la [base y la diferencia activa](docs/06-data-engineering.md#recuperar-una-edición-diaria) contra GitHub. El clon no contiene los datos. No necesitas el ZIP de desarrollo ni ejecutar `pnpm data`.
-4. Configura en el proceso y en su programador las rutas absolutas que correspondan. Por ejemplo:
-
-   ```sh
-   export MUNDIFLUX_BACKUP_DIR=/srv/mundiflux/respaldos
-   export MUNDIFLUX_CHROMIUM=/opt/chromium/chrome
-   ```
-
-   `release` y `daily` deben usar **la misma carpeta** existente, escribible y sin enlaces simbólicos. Si omites las variables se conservan los valores locales anteriores. Una ruta explícita vacía o relativa es un error; no se busca otra copia. Define también el `PATH` de las herramientas en el entorno del programador.
-5. Con el puerto 4173 libre, ejecuta `pnpm run daily` **solo en el destino**. Es una ejecución real: si faltan sesiones puede publicar. Comprueba el corte y el estado de GitHub y Pages. Activa el nuevo horario únicamente después de verificar el resultado. Para volver al origen, aplica el mismo procedimiento en sentido inverso con las copias vigentes.
-
-## Probar en local
-
-Con Node 24.16 o superior y pnpm 12.18, desde la raíz:
-
-```sh
-pnpm install --frozen-lockfile
-pnpm data
-pnpm dev
-```
-
-Abre `/es/fx/` en español o `/en/fx/` en inglés en la dirección que indique Vite. Si usas mise y tu versión activa de Node no incluye pnpm, antepón `mise exec node@24.16.0 -- ` a cada comando en una instalación con esa versión.
-
-`pnpm data` descarga el [ZIP histórico del BCE](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip) sin alterarlo. Comprueba formato, fechas y cotizaciones, y muestra el SHA-256 de la copia que queda instalada. La huella identifica los bytes, no autentica al proveedor. Conserva el original y su huella para reproducir la edición; Git no guarda el ZIP.
-
-**Para actualizar una base local sin novedades**, ejecuta `pnpm data` y vuelve a compilar. No lo uses para la actualización diaria de producción. El importador solo sustituye el ZIP si añade sesiones comunes MF11 sin perder ni revisar las anteriores. El importador compara los valores decimales exactos: `0.9000` y `0.90000000` son la misma cotización. Sin sesiones nuevas conserva la copia instalada, incluso si cambia la compresión. Si retrocede, cambia una cotización histórica o el original no se puede leer, se detiene: contrasta las fechas y cifras con la fuente antes de sustituir nada. Este control no equivale a comprobar el calendario de publicación del BCE.
-
-Una segunda escritura simultánea falla con `EEXIST` sobre `src/lib/pending.zip`. Espera a que termine la primera. Si el proceso se interrumpió, comprueba que ningún importador sigue activo y aparta el temporal para inspeccionarlo antes de reintentar. Si también falla la limpieza, el error muestra el motivo original y el fallo al retirar el temporal. No borres el histórico instalado.
-
-`pnpm test` usa casos sintéticos sin consultar al BCE. `pnpm check` comprueba tipos y componentes. `pnpm build` genera el sitio estático en `build/` y `pnpm preview` sirve esa compilación localmente.
-
-### Probar el explorador
-
-**EN** y **ES** cambian el idioma de la página sin alterar la comparación. La ruta indica el idioma y el fragmento conserva la edición, el método, la vista, el par, las fechas y el cursor. Sin JavaScript, **EN** y **ES** abren la referencia estática del otro idioma. Se puede desplegar la metodología y descargar el original; recuperar la selección de un enlace requiere JavaScript.
-
-Elige un par en los selectores o pulsa una fila de la clasificación para cambiar la primera moneda. Los intervalos (1M a Máx.) fijan una nueva base 100. Mueve el puntero sobre el gráfico para inspeccionar; pulsa para fijar una sesión o utiliza el deslizador con las flechas, Inicio y Fin. La tabla muestra hasta doce sesiones anteriores, incluida la seleccionada. Las miniaturas de la clasificación representan el período completo con escala propia.
-
-**Elegir fechas** permite comparar dos sesiones históricas. Selecciona **Desde** o **Hasta** y pulsa un año para saltar directamente a él. Puedes elegir mes y día o escribir la fecha. En móvil se muestran los años primero; cambia entre **Año**, **Mes** y **Día**. Revisa las sesiones efectivas antes de aplicar: si falta una referencia, se usa la última sesión común anterior dentro de la edición. Los límites deben corresponder a dos sesiones distintas. Mover el cursor no altera la fecha final. Para volver al histórico más reciente, elige un intervalo predefinido.
-
-**Cruces** sustituye la clasificación por una matriz. La fila es el origen y la columna, el destino. Pulsa una celda para comparar el par sin perder las fechas. También puedes usar las flechas para recorrer las celdas, confirmar con Intro y salir con Tab. **Cambio** mide la variación desde la base hasta el cursor; la intensidad del color se fija para el intervalo completo según la máxima variación logarítmica absoluta. En pantallas pequeñas verás primero los diez cruces del origen seleccionado; **Matriz completa** abre el resto con desplazamiento horizontal.
-
-**El franco suizo en enero de 2015** abre CHF/EUR sobre tres sesiones. El día 14 es la base; el cursor empieza en el anuncio del 15. Pulsa **Antes**, **Anuncio** o **Después** para comparar las referencias diarias del BCE. El [comunicado del Banco Nacional Suizo](https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2015/pre_20150115/publications0_en/pre_20150115.en.pdf) documenta la decisión, no sus efectos ni los flujos de capital. **Restablecer** vuelve a la comparación inicial.
-
-**Para reproducir la web con novedades**, usa `static/updates.zip` como entrada de `pnpm build`. El adaptador publica una sola copia, `/updates-<SHA-256>.zip`. Si utilizas `pnpm dev` sin compilación, guarda el archivo en `static/` con ese nombre completo en lugar del nombre corto. No mezcles ambos nombres ni bases distintas.
-
-**Compartir** copia un enlace fijado a la edición, el par, las fechas y la vista de clasificación o cruces. Funciona entre navegadores con acceso al mismo sitio, no expone el servidor local a Internet. Si la edición no coincide, elegir los datos actuales es una acción explícita. El navegador verifica la base y, si existen, las novedades y la identidad combinada antes de mostrar el explorador. Reutiliza la base con nombre inmutable si sigue en caché y revalida `/updates-<SHA-256>.zip`. Si la edición cambia, el enlace anterior conserva su propia huella y puede dejar de estar disponible; nunca apunta al paquete nuevo. Si falla una comprobación, no mezcla ediciones. La primera visita requiere unos 645 kB de histórico original, por encima del objetivo inicial de 200 kB, más las novedades.
-
-Con el sitio compilado y Chromium instalado en `/usr/bin/chromium` o en la ruta indicada por `MUNDIFLUX_CHROMIUM`, ejecuta `pnpm exec playwright test --project=chromium`. Las pruebas sirven temporalmente la compilación en el puerto 4173.
-
-La compilación incluye las licencias de las bibliotecas en `build/avisos-terceros.txt`. Sirve `build/` completo en la raíz del servidor. Si tienes el [paquete privado de prueba](docs/16-decision-de-lanzamiento.md), verifica su inventario antes de abrirlo. El paquete y su `SHA256SUMS` se preparan aparte, no los genera `pnpm build` ni se distribuyen con el repositorio.
-
-## Entrega estática de la beta
-
-`pnpm build` prerenderiza el sitio y ejecuta `scripts/pages.ts`. Incluye la licencia propia, los avisos de terceros, `404.html` para las rutas ausentes y las reglas de respuesta en `_headers`. La política de contenido permite recursos locales y autoriza mediante SHA-256 los bloques de arranque de esta compilación. Si cambia su estructura, revisa el HTML: no reutilices las cabeceras de otra compilación. `pnpm preview` no aplica las reglas de Cloudflare; las pruebas de Chromium ensayan la política en modo informe y en modo obligatorio.
-
-Si aparece «Revisar el anunciador de SvelteKit antes de publicar.», comprueba que el preprocesador de `vite.config.ts` adapta la región de avisos de la versión instalada. La compilación espera `aria-live="assertive"` y la clase `sr` sin estilo en línea. Revisa la plantilla emitida y prueba el cambio de idioma con la política activa antes de publicar.
-
-La entrega se hace en un proyecto de Pages independiente, solo con el contenido comprobado de `build/`. No se publica el ZIP privado de prueba, el repositorio ni el inventario de recuperación. Conserva juntos el árbol de la entrega y sus huellas fuera del alojamiento. Para recuperar una edición, comprueba las huellas y restaura el árbol entero o usa una versión de producción anterior de Pages ya verificada. Comprueba después HTTPS, raíz, ambos idiomas, las cabeceras y la huella del original. Pide una ruta y un recurso inexistentes: ambos deben devolver HTTP 404 con enlaces a `/es/fx/` y `/en/fx/`.
-
-Un ciclo ejecutado a mano no demuestra que exista una tarea diaria programada. El [paquete privado inicial](docs/16-decision-de-lanzamiento.md) se conserva por separado.
-
-## Piloto local sin conexión al BCE
-
-`pnpm test` incluye una simulación de cinco sesiones previstas con ZIP sintéticos. Distingue una sesión ausente de una fila inesperada en festivo. Simula una caída, truncamiento, revisión histórica en cuarentena y omisión del trabajo. El control de retrasos compara la última sesión confirmada con las que ya deberían haberse recibido: una ausente indica retraso y dos o más indican incidencia. El calendario es de prueba; no hay programador ni alertas externas.
-
-El recorrido de Chromium también compila tres sitios temporales con datos de prueba y las dependencias instaladas. No ejecuta `pnpm data` ni reemplaza el ZIP de trabajo. Verifica la copia de cada sitio por SHA-256, prepara dos candidatas distintas mientras la primera edición sigue activa y ensaya **A → B → A**: el retorno a A crea una tercera generación. Comprueba ambas lenguas, documentos de la edición anterior, los recursos de la vista previa descartada, una segunda activación obsoleta y una copia dañada.
-
-Este ensayo usa un único proceso, respuestas locales interceptadas y copias en disco temporal. No comprueba propagación por CDN, concurrencia entre máquinas, conservación en un archivo externo ni cinco días reales de operación.
-
-## Entregas para probar
-
-1. **Comparación local.** Abrir CHF/EUR, recorrer la serie y cotejar el resultado con la tabla.
-2. **Exploración.** Analizar la matriz de cruces, comparar intervalos personalizados y cambiar de idioma sin perder la selección.
-3. **Cierre de la beta.** Comprobar que la publicación y la actualización diaria funcionan antes de pasar al versionado estándar. Las pruebas con otras personas son opcionales.
-
-[Investigación y decisiones](docs/00-executive-summary.md) · [Cómo se calcula MF11](docs/07-financial-methodology.md) · [Alcance completo](docs/14-mvp-and-roadmap.md)
-
-## Procedencia y licencias
-
-El código, las pruebas y los ejemplos sintéticos propios usan la [licencia MIT](LICENSE). El texto original de la documentación se distribuye bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), con atribución a los colaboradores de MundiFlux. Las marcas MundiFlux y [aivm23](https://aivm23.com/) y sus logotipos quedan fuera de estas licencias.
-
-La interfaz sirve [Manrope](static/manrope-OFL.txt) en local bajo SIL OFL 1.1. Las estadísticas, citas, fuentes tipográficas y demás materiales de terceros conservan sus condiciones. Fuente de los tipos de referencia: [Banco Central Europeo](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). Los cruces, variaciones e índices son cálculos de MundiFlux, no estadísticas oficiales del BCE ni tipos de transacción. [Política del SEBC](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html) · [Aviso del BCE](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html).
+[Manrope](static/manrope-OFL.txt) se distribuye bajo SIL OFL 1.1. Los datos y demás materiales de terceros conservan sus condiciones de uso. [Política del SEBC](https://www.ecb.europa.eu/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html) · [Aviso del BCE](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html).
