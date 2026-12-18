@@ -140,7 +140,7 @@ footer details a { display: inline; text-decoration: underline; text-underline-o
 dialog { max-width: min(520px, 93vw); background: var(--raised); color: var(--ink); border-radius: 16px; padding: 28px; border: 0; }
 dialog::backdrop { background: #0718308a; }
 dialog p { margin: 17px 0; line-height: 1.65; }
-dialog small, .snapshot small { overflow-wrap: anywhere; color: var(--muted); }
+dialog small, .snapshot small, .archive-hash { overflow-wrap: anywhere; color: var(--muted); }
 .snapshot, .notice { max-width: 680px; padding-block: 20px; }
 .snapshot p, .notice p { margin-bottom: 24px; }
 @media (max-width: 1190px) {

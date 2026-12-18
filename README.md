@@ -6,7 +6,7 @@ La **beta pública** muestra la última edición comprobada. La fecha que aparec
 
 ## Versiones
 
-El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzamiento tiene una etiqueta Git `v<versión>`. Para una nueva beta del mismo ciclo se incrementa el último número de `-beta.N`. La versión de la aplicación no sustituye a la del método MF-FX ni a la huella del ZIP. Para consultar el SHA-256 completo, abre el botón de versión o, sin JavaScript, despliega la metodología. Los enlaces compartidos siguen identificando los datos por su huella.
+El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzamiento tiene una etiqueta Git `v<versión>`. Para una nueva beta del mismo ciclo se incrementa el último número de `-beta.N`. La versión de la aplicación no sustituye a la del método MF-FX ni a la huella de la edición. En la metodología (botón de versión o desplegable sin JavaScript) están las descargas y sus SHA-256. Sin novedades, la huella de edición sigue siendo la del histórico. Con novedades, se calcula el SHA-256 del texto UTF-8 formado por las dos huellas hexadecimales en minúsculas, primero la base y después el paquete, separadas por un salto de línea `LF` sin salto final. Los enlaces compartidos identifican esa edición, no solo la fecha.
 
 ## Publicar una versión
 
@@ -70,7 +70,7 @@ Elige un par en los selectores o pulsa una fila de la clasificación para cambia
 
 **El franco suizo en enero de 2015** abre CHF/EUR sobre tres sesiones. El día 14 es la base; el cursor empieza en el anuncio del 15. Pulsa **Antes**, **Anuncio** o **Después** para comparar las referencias diarias del BCE. El [comunicado del Banco Nacional Suizo](https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2015/pre_20150115/publications0_en/pre_20150115.en.pdf) documenta la decisión, no sus efectos ni los flujos de capital. **Restablecer** vuelve a la comparación inicial.
 
-**Compartir** copia un enlace fijado a la edición, el par, las fechas y la vista de clasificación o cruces. Funciona entre navegadores con acceso al mismo sitio, no expone el servidor local a Internet. Si la edición no coincide, elegir los datos actuales es una acción explícita. El navegador verifica la huella del ZIP incluida en la compilación antes de leerlo. Por conservar el formato original del BCE, este corte requiere unos 645 kB de datos, por encima del objetivo inicial de 200 kB.
+**Compartir** copia un enlace fijado a la edición, el par, las fechas y la vista de clasificación o cruces. Funciona entre navegadores con acceso al mismo sitio, no expone el servidor local a Internet. Si la edición no coincide, elegir los datos actuales es una acción explícita. El navegador verifica la base y, si existen, las novedades y la identidad combinada antes de mostrar el explorador. Reutiliza la base con nombre inmutable si sigue en caché y revalida `/updates.zip`. Si falla una comprobación, no mezcla ediciones. La primera visita requiere unos 645 kB de histórico original, por encima del objetivo inicial de 200 kB, más las novedades.
 
 Con el sitio compilado y Chromium instalado en `/usr/bin/chromium`, ejecuta `pnpm exec playwright test --project=chromium`. Las pruebas sirven temporalmente la compilación en el puerto 4173.
 

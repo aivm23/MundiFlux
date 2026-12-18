@@ -4,7 +4,8 @@
   import './site.css';
   import { onMount } from 'svelte';
   import type { PageProps } from './$types';
-  import { source, readHistory, type Session } from '../../../lib/ecb.ts';
+  import { digest, source, readHistory, type Session } from '../../../lib/ecb.ts';
+  import { editionId, readUpdates } from '../../../lib/updates.ts';
   import { afterNavigate, goto } from '$app/navigation';
   import { ui } from '../../../lib/i18n.ts';
   import { decode, encode, type Selection } from '../../../lib/view.ts';
@@ -16,11 +17,14 @@
   const { lang, t, date, index, price } = $derived(ui());
   const other = $derived(lang === 'es' ? 'en' : 'es');
   const languageName = $derived(other === 'en' ? 'English' : 'Español');
+  const updatesUrl = '/updates.zip';
   let fragment = $state<string>();
-  let sessions = $state.raw<Session[]>([]);
+  let verified = $state.raw<{ id: string; sessions: Session[] }>();
+  const sessions = $derived(verified?.sessions ?? []);
   const days = $derived(sessions.map(s => s.date));
-  let selected = $state.raw<Selection | null>(null);
-  let failed = $state(false);
+  let unavailable = $state(false);
+  const failed = $derived(unavailable || !!verified && (verified.id !== data.id || days.at(-1) !== data.end));
+  const selected = $derived(fragment !== undefined && days.length && !failed ? decode(fragment, days, data.id) : null);
   let dark = $state(false);
   let copied = $state(false);
   let manualLink = $state('');
@@ -28,7 +32,6 @@
 
   function restore() {
     fragment = location.hash;
-    if (sessions.length) selected = decode(fragment, days, data.id);
     copied = false;
     manualLink = '';
   }
@@ -44,16 +47,32 @@
   afterNavigate(restore);
   $effect(() => { document.documentElement.lang = lang; });
 
+  async function download(url: string, cache: RequestCache) {
+    const response = await fetch(url, { cache });
+    if (!response.ok) throw new Error('Download unavailable.');
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
   onMount(() => {
     dark = matchMedia('(prefers-color-scheme: dark)').matches;
     async function open() {
+      const { base, updates, id, end } = data;
       try {
-        const response = await fetch(original);
-        if (!response.ok) throw new Error('ZIP no disponible');
-        sessions = await readHistory(new Uint8Array(await response.arrayBuffer()), data.id);
+        const [bytes, pack] = await Promise.all([
+          download(original, import.meta.env.PROD ? 'force-cache' : 'default'),
+          updates ? download(updatesUrl, 'no-cache') : undefined
+        ]);
+        const history = await readHistory(bytes, base.id);
+        const updatesHash = pack && await digest(pack);
+        if (updatesHash !== updates?.id || await editionId(base.id, updatesHash) !== id) {
+          throw new Error('The edition does not match its SHA-256.');
+        }
+        if (pack) history.push(...await readUpdates(pack, history.at(-1)!));
+        if (history.at(-1)?.date !== end) throw new Error('The edition does not match its cutoff.');
+        verified = { id, sessions: history };
         restore();
       } catch {
-        failed = true;
+        unavailable = true;
       }
     }
     void open();
@@ -70,6 +89,25 @@
     }
   }
 </script>
+
+{#snippet methodology()}
+  {#each t.methodText as paragraph}<p>{paragraph}</p>{/each}
+  <p>MF-FX 1.0 · {date(data.start)} – {date(data.end)}.</p>
+  <p>
+    <a href={original} download="eurofxref-hist.zip">{t.baseDownload}</a><br />
+    <time datetime={data.start}>{date(data.start)}</time> – <time datetime={data.base.end}>{date(data.base.end)}</time><br />
+    <span class="archive-hash">SHA-256: {data.base.id}</span>
+  </p>
+  {#if data.updates}
+    <p>
+      <a href={updatesUrl} download="updates.zip">{t.updatesDownload}</a><br />
+      <time datetime={data.updates.start}>{date(data.updates.start)}</time> – <time datetime={data.end}>{date(data.end)}</time><br />
+      <span class="archive-hash">SHA-256: {data.updates.id}</span><br />
+      {t.updatesOriginals}
+    </p>
+  {/if}
+  <small>SHA-256: {data.id}</small>
+{/snippet}
 
 <svelte:window onhashchange={restore} />
 <svelte:head>
@@ -132,8 +170,7 @@
           {t.enable}
           <details>
             <summary>{t.methodTitle}</summary>
-            {#each t.methodText as paragraph}<p>{paragraph}</p>{/each}
-            <small>SHA-256: {data.id}</small>
+            {@render methodology()}
           </details>
         </noscript>
         <table>
@@ -171,9 +208,6 @@
       <h2 id="method-title">{t.methodTitle}</h2>
       <button aria-label={t.close} onclick={() => method.close()}><Icon name="close"/></button>
     </div>
-    {#each t.methodText as paragraph}<p>{paragraph}</p>{/each}
-    <p>MF-FX 1.0 · {date(data.start)} – {date(data.end)}.<br />
-      <a href={original} download="eurofxref-hist.zip">{t.download}</a></p>
-    <small>SHA-256: {data.id}</small>
+    {@render methodology()}
   </dialog>
 </div>

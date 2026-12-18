@@ -44,8 +44,8 @@ function language(lang: 'es' | 'en') {
     fixed: text('La fecha junto al título indica la última sesión incluida. El BCE no publica tipos los fines de semana ni los días de cierre de TARGET.',
       'The date next to the title is the last session included. The ECB does not publish rates on weekends or TARGET closing days.'),
     dataCredit: text(
-      'El ZIP contiene los tipos de referencia del euro publicados gratuitamente por el BCE, sin modificaciones. Los cruces, variaciones e índices son cálculos de MundiFlux; no son estadísticas oficiales del BCE ni precios de transacción.',
-      'The ZIP contains the unmodified euro reference rates published free of charge by the ECB. Cross rates, changes and indices are calculated by MundiFlux; they are not official ECB statistics or transaction prices.'),
+      'Los archivos originales contienen los tipos de referencia del euro publicados gratuitamente por el BCE, sin modificaciones. Los cruces, variaciones e índices son cálculos de MundiFlux; no son estadísticas oficiales del BCE ni precios de transacción.',
+      'The original files contain the unmodified euro reference rates published free of charge by the ECB. Cross rates, changes and indices are calculated by MundiFlux; they are not official ECB statistics or transaction prices.'),
     privacy: text(
       'Las comparaciones se calculan en tu navegador. El enlace compartido incluye el par y las fechas después de #. Esa parte no se envía al servidor. MundiFlux no añade analítica ni cookies de seguimiento.',
       'Comparisons run in your browser. Shared links include the pair and dates after #. That part is not sent to the server. MundiFlux adds no analytics or tracking cookies.'),
@@ -67,6 +67,11 @@ function language(lang: 'es' | 'en') {
         'We only use dates with all eleven rates. Each period sets a new base. If a date has no observation, we use the previous session. Moving the cursor does not change the base.')
     ],
     download: text('Descargar original del BCE (ZIP)', 'Download original ECB archive (ZIP)'),
+    baseDownload: text('Descargar base histórica original del BCE (ZIP)', 'Download original ECB historical base (ZIP)'),
+    updatesDownload: text('Descargar novedades originales del BCE (ZIP)', 'Download original ECB updates (ZIP)'),
+    updatesOriginals: text(
+      'El ZIP de MundiFlux agrupa archivos del BCE sin modificar, con fecha y huella SHA-256 en sus nombres.',
+      'The MundiFlux archive contains unmodified ECB files, with dates and SHA-256 hashes in their names.'),
 
     comparator: text('Comparador de divisas', 'Currency comparison'),
     fromCurrency: text('Divisa de origen', 'Source currency'),
