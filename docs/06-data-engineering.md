@@ -107,6 +107,57 @@ Restauración: conservar también HTML, lector y dependencias compiladas, no sol
 
 ## 5. Operación mínima
 
+### Ciclo diario del BCE
+
+El temporizador de usuario de `systemd` iniciará la comprobación en el equipo del mantenedor a las **17:30 de Berlín**. Si el equipo está apagado, recuperará la ejecución pendiente al volver a iniciar sesión. Cloudflare Pages sirve el sitio estático; solo recibe una nueva edición cuando hay sesiones pendientes y los datos superan las comprobaciones.
+
+```mermaid
+---
+title: MundiFlux · ciclo diario previsto, aún sin activar
+---
+sequenceDiagram
+  actor p_timer as Tu equipo · systemd
+  participant p_app as MundiFlux local
+  participant p_git as GitHub Deployments
+  participant p_ecb as BCE
+  participant p_copy as Nextcloud local
+  participant p_pages as Cloudflare Pages
+  p_timer->>p_app: 17:30 Berlín o al recuperar una ejecución omitida
+  activate p_app
+  p_app->>p_git: Consulta la edición confirmada
+  activate p_git
+  p_app->>p_pages: Comprueba qué entrega sigue activa
+  activate p_pages
+  p_app->>p_app: Calcula las sesiones pendientes. Si no hay, termina.
+  opt Solo si hay sesiones pendientes
+  p_app->>p_ecb: Pide el día o recupera las fechas que faltan
+  activate p_ecb
+  p_ecb-->>p_app: Originales del BCE
+  deactivate p_ecb
+  p_app->>p_app: Valida fechas, cotizaciones y huellas#59; si falla, no sube
+  p_app->>p_copy: Guarda y comprueba la diferencia sobre la base
+  activate p_copy
+  deactivate p_copy
+  p_app->>p_git: Registra el intento de publicación
+  activate p_git
+  p_app->>p_pages: Revalida el destino y sube la edición estática
+  activate p_pages
+  p_app->>p_pages: Verifica la web por HTTPS
+  activate p_pages
+  deactivate p_pages
+  deactivate p_pages
+  deactivate p_pages
+  p_app->>p_git: Registra el resultado de la comprobación
+  activate p_git
+  deactivate p_app
+  deactivate p_git
+  deactivate p_git
+  deactivate p_git
+  end
+```
+
+### Registro y avisos
+
 Registrar por ejecución: identificador, fuentes, códigos HTTP, duración, bytes, filas esperadas/recibidas, diferencias, anomalías, versión, estado de promoción y fecha más reciente; sin material privado. Un error transitorio de red o 429 respeta `Retry-After` y el presupuesto del lote; un 403, cambio de formato o restricción legal detiene la ruta. No sortear bloqueos. Notificar fallos y permitir reejecución manual idempotente.
 
 Si pasa la hora de control de una sesión esperada sin nuevos datos, indicar retraso; tras dos sesiones avisar como incidencia y exigir revisión por el mantenedor el siguiente día hábil. Un anuncio de suspensión (precedente: RUB en el [BCE](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)) escala de inmediato: congelar MF11 y decidir si cerrar la serie o proponer otra identidad de cesta. Una descarga exitosa sin una sesión común nueva no rejuvenece el dato. Recalcular antigüedad en el navegador con el calendario, no con el HTML generado hace días. El propio trabajo no puede avisar si nunca se ejecuta: comprobar por un segundo mecanismo independiente o revisión explícita de operador durante el piloto. [Riesgo del cron](12-infrastructure-and-costs.md).
