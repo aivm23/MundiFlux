@@ -128,7 +128,7 @@ Si el mensaje solo dice «La entrega ya existe en Pages», no hay una reactivaci
 Si utilizas el adaptador local, `mundiflux-daily.timer` activa `mundiflux-daily.service` con `OnCalendar=*-*-* 17:30:00 Europe/Berlin` y `Persistent=true`. El servicio de tipo `oneshot` ejecuta únicamente `pnpm run daily` en la copia de producción. Las unidades y los accesos se configuran en cada equipo; no se distribuyen con el sitio.
 
 - Consulta la próxima cita con `systemctl --user list-timers mundiflux-daily.timer` y la última ejecución con `journalctl --user -u mundiflux-daily.service`. Si el proceso falla, `OnFailure` solicita un aviso de escritorio. Un equipo apagado no puede avisar por sí mismo.
-- Antes de publicar **otra versión del programa**, detén el temporizador con `systemctl --user stop mundiflux-daily.timer` y espera a que termine el servicio. No adelantes `main` por separado: la actualización comprueba que el commit, la etiqueta y `main` coincidan.
+- Antes de publicar **otra versión del programa**, deshabilita el temporizador con `systemctl --user disable --now mundiflux-daily.timer` y espera a que termine el servicio. Así no se reactivará si reinicias el equipo durante la publicación. No adelantes `main` por separado: la actualización comprueba que el commit, la etiqueta y `main` coincidan.
 - Tras verificar la nueva entrega, cambia `WorkingDirectory` a su copia limpia. Recarga con `systemctl --user daemon-reload`, comprueba el servicio y activa el horario con `systemctl --user enable --now mundiflux-daily.timer`. Si trasladas el proceso, deshabilita antes el temporizador de origen con `systemctl --user disable --now mundiflux-daily.timer` y sigue el procedimiento de traslado.
 
 ## Entrega estática
