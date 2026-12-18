@@ -101,8 +101,9 @@ export function prepare(root: string, data?: Uint8Array) {
   }
 }
 
-function backupPath(backup: string, tag: string, cutoff?: string) {
-  const key = cutoff ? `${tag}-${cutoff}` : tag;
+function backupPath(backup: string, tag: string, digest: string, cutoff?: string) {
+  // Rebuilding after a failed upload may change the build bytes for the same cutoff.
+  const key = cutoff ? `${tag}-${cutoff}-${digest}` : tag;
   const dir = join(backup, key);
   const name = `MundiFlux-${key}.zip`;
   for (const path of [dir, join(dir, name), join(dir, name + '.sha256')]) {
@@ -112,11 +113,11 @@ function backupPath(backup: string, tag: string, cutoff?: string) {
 }
 
 function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snapshot>, cutoff?: string) {
-  const { dir, name } = backupPath(backup, tag, cutoff);
   const entries = Object.fromEntries([...files].map(([path, bytes]) => ['build/' + path, bytes]));
   entries.SHA256SUMS = Buffer.from(sums);
   const archive = zipSync(entries, { mtime: new Date(2000, 0, 1) });
   const digest = hash('sha256', archive);
+  const { dir, name } = backupPath(backup, tag, digest, cutoff);
   const check = `${digest}  ${name}\n`;
   if (!existsSync(dir)) {
     mkdirSync(dir, { mode: 0o700 });
@@ -168,27 +169,39 @@ function checkedCommit(root: string, tag: string) {
   return sha;
 }
 
-function production(path = '?environment=production&per_page=1') {
+function assertProduction(previous: string, cwd = tmpdir()) {
+  const history = JSON.parse(execFileSync('wrangler', ['pages', 'deployment', 'list', '--project-name', 'mundiflux',
+    '--environment', 'production', '--json'], { cwd, encoding: 'utf8', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
+  if (!history[0]?.Deployment?.endsWith('.mundiflux.pages.dev')) throw Error('Proyecto de Pages no confirmado.');
+  if (history[0].Deployment !== previous) throw Error('La producción de Pages ha cambiado.');
+}
+
+function production(path: string) {
   return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com',
-    `repos/${repo}/deployments${path}`], { encoding: 'utf8' }))[0];
+    `repos/${repo}/deployments${path}`], { encoding: 'utf8' }));
 }
 
 function latest() {
-  const record = production();
-  const status = Number.isSafeInteger(record?.id) && production(`/${record.id}/statuses?per_page=1`);
-  const data = record?.payload;
-  if (status?.state !== 'success' || !/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(status.log_url) ||
-      typeof data?.version !== 'string' || !tagPattern.test(data.version) || !/^[a-f0-9]{64}$/.test(data.archive_sha256) ||
-      (data.cutoff !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(data.cutoff))) {
-    throw Error('Verifica la producción anterior en GitHub.');
+  // A failed or statusless attempt may never have reached Pages. The last success
+  // is usable only while Pages still identifies that exact production deployment.
+  for (const record of production('?environment=production&per_page=100')) {
+    if (!Number.isSafeInteger(record?.id)) break;
+    const [status] = production(`/${record.id}/statuses?per_page=1`);
+    if (!status || status.state === 'failure' || status.state === 'error') continue;
+    const data = record.payload;
+    if (status.state !== 'success' || !/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(status.log_url) ||
+        typeof data?.version !== 'string' || !tagPattern.test(data.version) || !/^[a-f0-9]{64}$/.test(data.archive_sha256) ||
+        (data.cutoff !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(data.cutoff))) break;
+    assertProduction(status.log_url);
+    return { id: record.id, url: status.log_url, sha: record.sha, tag: data.version,
+      cutoff: data.cutoff, digest: data.archive_sha256, edition: data.edition };
   }
-  return { id: record.id, url: status.log_url, sha: record.sha, tag: data.version,
-    cutoff: data.cutoff, digest: data.archive_sha256, edition: data.edition };
+  throw Error('Verifica la producción anterior en GitHub.');
 }
 
 // The first two releases recorded the archive digest, but not the enclosed ECB digest.
 async function restored(backup: string, previous: ReturnType<typeof latest>) {
-  const { dir, name } = backupPath(backup, previous.tag, previous.cutoff);
+  const { dir, name } = backupPath(backup, previous.tag, previous.digest, previous.cutoff);
   const stored = readFileSync(join(dir, name));
   if (hash('sha256', stored) !== previous.digest) throw Error('No coincide el respaldo de producción.');
   const entries = unzipSync(stored, { filter: file => file.name.endsWith('.zip') });
@@ -266,10 +279,7 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, bytes);
     }
-    const history = JSON.parse(execFileSync('wrangler', ['pages', 'deployment', 'list', '--project-name', 'mundiflux',
-      '--environment', 'production', '--json'], { cwd: temp, encoding: 'utf8', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
-    if (!history[0]?.Deployment?.endsWith('.mundiflux.pages.dev')) throw Error('Proyecto de Pages no confirmado.');
-    if (history[0].Deployment !== previous) throw Error('La producción de Pages ha cambiado.');
+    assertProduction(previous, temp);
     const archive = backupSite(backup, bundle, cutoff);
     const { id, sha: recorded } = post('', { ref: sha, environment: 'production', auto_merge: false,
       production_environment: true, description: `MundiFlux ${label}`,
@@ -280,6 +290,7 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
     if (post(statuses, { state: 'in_progress' }).state !== 'in_progress') throw Error('GitHub no confirmó el inicio.');
     let url: string;
     try {
+      assertProduction(previous, temp);
       const output = join(temp, 'wrangler.ndjson');
       execFileSync('wrangler', ['pages', 'deploy', 'build', '--project-name', 'mundiflux', '--branch', 'main',
         '--commit-hash', sha, '--commit-message', `MundiFlux ${label}`], {

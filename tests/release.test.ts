@@ -20,6 +20,8 @@ const newer = syntheticZip([...dates, '2026-12-18']);
 let payload: Record<string, string>;
 let state: string;
 let production: string;
+let interrupted: string;
+let changeAfterStart: boolean;
 const id = hash('sha256', original);
 let root: string;
 let onRun: ((cmd: string, cwd: string) => void) | undefined;
@@ -48,6 +50,8 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'mundiflux-test-'));
   onRun = undefined;
   production = url;
+  interrupted = '';
+  changeAfterStart = false;
   state = 'success';
   remote = sha;
   releasedTag = sha;
@@ -83,11 +87,17 @@ beforeEach(() => {
       return '';
     }
     if (cmd === 'gh') {
-      if (!opts.input) return JSON.stringify(args.some((a: string) => a.includes('/statuses'))
-        ? [{ state, log_url: url }] : [{ id: 42, sha: payload.version === tag ? sha : 'b'.repeat(40), payload }]);
+      if (!opts.input) {
+        const path = args.at(-1);
+        if (path.includes('/43/statuses')) return JSON.stringify(interrupted === 'missing' ? [] : [{ state: interrupted }]);
+        if (path.includes('/statuses')) return JSON.stringify([{ state, log_url: url }]);
+        const records = [{ id: 42, sha: payload.version === tag ? sha : 'b'.repeat(40), payload }];
+        return JSON.stringify(interrupted ? [{ id: 43 }, ...records] : records);
+      }
       const data = JSON.parse(opts.input);
       if (data.state) state = data.state;
       else payload = data.payload;
+      if (changeAfterStart && data.state === 'in_progress') production = 'https://restored.mundiflux.pages.dev';
       events.push(data.state ?? 'create');
       if (!data.state) expect(data).toMatchObject({ ref: sha, environment: 'production', auto_merge: false });
       if (data.state === 'success') expect(data.log_url).toBe(url);
@@ -258,7 +268,7 @@ it('publishes one new edition under the same code tag and never republishes unch
   expect(events.slice(0, 4)).toEqual(['BCE', 'create', 'in_progress', 'upload']);
   expect(events.at(-1)).toBe('success');
   expect(commands).toEqual(['test', 'check', 'build', 'exec playwright test --project=chromium']);
-  const name = tag + '-2026-12-18';
+  const name = tag + '-2026-12-18-' + payload.archive_sha256;
   const zip = readFileSync(join(backup, name, 'MundiFlux-' + name + '.zip'));
   expect(payload).toEqual({ version: tag, archive_sha256: hash('sha256', zip),
     cutoff: '2026-12-18', edition: hash('sha256', newer) });
@@ -296,9 +306,32 @@ it('refuses to use an unconfirmed deployment or a changed backup as the baseline
 
 it('does not promote an edition if Pages changed since the confirmed GitHub deployment', async () => {
   await initial();
-  production = 'https://different.mundiflux.pages.dev';
+  onRun = () => { production = 'https://different.mundiflux.pages.dev'; };
   await expect(daily(root, join(root, 'backup'), friday)).rejects.toThrow('La producción de Pages ha cambiado.');
   expect(events).toEqual(['BCE']);
+});
+
+it.each(['failure', 'missing'])('recovers from a pre-upload attempt (%s) only while Pages matches', async attempt => {
+  interrupted = attempt;
+  await initial();
+  expect(payload.version).toBe(tag);
+  const backup = join(root, 'backup');
+  interrupted = attempt;
+  await daily(root, backup, friday);
+  expect(events.filter(e => e === 'upload')).toHaveLength(1);
+  expect(events.at(-1)).toBe('success');
+  events.length = 0;
+  interrupted = attempt;
+  production = 'https://unconfirmed.mundiflux.pages.dev';
+  await expect(daily(root, backup, friday)).rejects.toThrow('La producción de Pages ha cambiado.');
+  expect(events).toEqual([]);
+});
+
+it('does not upload after Pages changes while registering the deployment in GitHub', async () => {
+  await initial();
+  changeAfterStart = true;
+  await expect(daily(root, join(root, 'backup'), friday)).rejects.toThrow('La producción de Pages ha cambiado.');
+  expect(events).toEqual(['BCE', 'create', 'in_progress', 'failure']);
 });
 
 it('does not overlap a publication in progress', async () => {
