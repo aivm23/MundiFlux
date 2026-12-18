@@ -41,6 +41,7 @@ let onLookup: ((origin: string) => Response | void) | undefined;
 let remote: string;
 let releasedTag: string;
 const commands: string[] = [];
+let foreignSource: string;
 let omitPolicy: boolean;
 let failed: string;
 const events: string[] = [];
@@ -92,6 +93,7 @@ beforeEach(() => {
   releasedTag = sha;
   commands.length = 0;
   failed = '';
+  foreignSource = '';
   omitPolicy = false;
   events.length = 0;
   assets.clear();
@@ -162,7 +164,9 @@ beforeEach(() => {
     }
     expect(cmd).toBe('wrangler');
     if (args[1] === 'deployment') return JSON.stringify([...published.keys()].map((Deployment, index) => ({
-      Deployment, Id: '12345678-1234-4321-8123-' + String(index).padStart(12, '0')
+      Deployment, Id: '12345678-1234-4321-8123-' + String(index).padStart(12, '0'), Branch: 'main',
+      Source: Deployment === foreignSource ? 'ccccccc' :
+        ([{ url: confirmed, payload }, ...past].find(r => r.url === Deployment)?.payload.version === tag ? sha.slice(0, 7) : 'bbbbbbb')
     })).reverse());
     expect(args).toContain(sha);
     expect(readFileSync(join(opts.cwd, 'build/es/fx/index.html'), 'utf8')).toContain(payload.edition ?? id);
@@ -721,7 +725,7 @@ it('keeps a repeated software release idempotent and permits the next distinct d
   expect(payload.cutoff).toBe('2026-12-18');
 });
 
-it.each(['record', 'archive', 'English page', 'domain'])('names both URLs and stops when a matching %s disagrees', async fault => {
+it.each(['record', 'archive', 'English page', 'domain', 'source'])('names both URLs and stops when a matching %s disagrees', async fault => {
   const earlier = await repeatedSoftware();
   const before = production;
   const backup = join(root, 'backup');
@@ -730,6 +734,7 @@ it.each(['record', 'archive', 'English page', 'domain'])('names both URLs and st
   if (fault === 'archive') writeFileSync(join(backup, tag, 'MundiFlux-' + tag + '.zip'), 'broken');
   if (fault === 'English page') published.get(earlier)!.set('/en/fx/', 'other');
   if (fault === 'domain') assets.set('/en/fx/', 'other');
+  if (fault === 'source') foreignSource = earlier;
   const count = deployId;
   await expect(daily(root, backup, friday)).rejects.toThrow(
     'No se pudo confirmar la edición pública de Pages. Comprueba estas URL: ' + [earlier, before].sort().join(', '));

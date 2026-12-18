@@ -248,9 +248,11 @@ function inventory(files: Map<string, Buffer>) {
   return [...files].map(([name, bytes]) => `${hash('sha256', bytes)}  build/${name}\n`).join('');
 }
 
+type PagesRow = { Deployment: string; Id: string; Branch: string; Source: string };
+
 // Older publishers could upload the same software more than once. Reconcile
 // the release, not the Pages pointer: every matching origin must prove it.
-async function equivalentSoftware(backup: string, matches: string[]) {
+async function equivalentSoftware(backup: string, matches: string[], history: PagesRow[]) {
   const pending = new Set(matches);
   let first: Published | undefined;
   for (const record of deployments()) {
@@ -258,7 +260,9 @@ async function equivalentSoftware(backup: string, matches: string[]) {
     const status = deploymentStatus(record.id);
     if (!pending.has(status?.log_url)) continue;
     const data = record.payload;
-    if (status.state !== 'success' || data?.cutoff !== undefined || typeof data?.version !== 'string' ||
+    const source = history.find(row => row.Deployment === status.log_url);
+    if (source?.Branch !== 'main' || typeof record.sha !== 'string' || source.Source !== record.sha.slice(0, 7) ||
+        status.state !== 'success' || data?.cutoff !== undefined || typeof data?.version !== 'string' ||
         !tagPattern.test(data.version) || !/^[a-f0-9]{40}$/.test(record.sha) ||
         !/^[a-f0-9]{64}$/.test(data.archive_sha256)) break;
     first ??= { id: record.id, url: status.log_url, sha: record.sha, tag: data.version,
@@ -283,7 +287,7 @@ async function equivalentSoftware(backup: string, matches: string[]) {
 }
 
 async function liveProduction(backup: string, cwd = tmpdir(), candidate?: Candidate) {
-  const list = (): { Deployment: string; Id: string }[] => JSON.parse(execFileSync('wrangler',
+  const list = (): PagesRow[] => JSON.parse(execFileSync('wrangler',
     ['pages', 'deployment', 'list', '--project-name', 'mundiflux', '--environment', 'production', '--json'],
     { cwd, encoding: 'utf8', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
   const history = list();
@@ -321,7 +325,7 @@ async function liveProduction(backup: string, cwd = tmpdir(), candidate?: Candid
   let match = origins[0];
   if (origins.length > 1) {
     try {
-      match = await equivalentSoftware(backup, origins);
+      match = await equivalentSoftware(backup, origins, history);
       const urls = (rows: typeof history) => rows.map(row => row.Deployment).sort().join('\n');
       if (urls(list()) !== urls(history)) throw Error('La producción de Pages ha cambiado.');
     } catch (cause) {
