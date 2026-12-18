@@ -98,6 +98,50 @@ test('a two-session interval draws one segment per miniature, not artificial int
   await expect(path).toHaveAttribute('d', /^M0,20L63,2$/);
 });
 
+test('jump from 2005 to 2022 without scrolling and choose either boundary', async ({ page }) => {
+  await page.goto('/es/fx/');
+  await page.getByRole('button', { name: 'Máx.', exact: true }).click();
+  await page.getByRole('button', { name: 'Elegir fechas' }).click();
+  const calendar = page.getByRole('dialog');
+  const start = calendar.getByLabel('Desde', { exact: true });
+  const finish = calendar.getByLabel('Hasta', { exact: true });
+  const year = calendar.getByRole('button', { name: '2022', exact: true });
+  await expect(start).toHaveValue('2005-04-01');
+  await expect(year).toBeInViewport({ ratio: 1 });
+  await year.click();
+  await expect(start).toHaveValue('2022-04-01');
+  await calendar.getByRole('button', { name: 'Febrero', exact: true }).click();
+  await calendar.getByRole('button', { name: '28', exact: true }).click();
+  await expect(start).toHaveValue('2022-02-28');
+  await finish.focus();
+  await calendar.getByRole('button', { name: '2024', exact: true }).click();
+  await calendar.getByRole('button', { name: 'Febrero', exact: true }).click();
+  await calendar.getByRole('button', { name: '29', exact: true }).click();
+  await expect(finish).toHaveValue('2024-02-29');
+  await finish.fill('20240-01-02');
+  await expect(calendar.getByRole('button', { name: 'Aplicar fechas' })).toBeDisabled();
+  await finish.fill('2024-02-29');
+  await calendar.getByRole('button', { name: '2023', exact: true }).click();
+  await expect(finish).toHaveValue('2023-02-28');
+  await expect(start).toHaveValue('2022-02-28');
+  await calendar.getByRole('button', { name: 'Aplicar fechas' }).click();
+  await expect(page).toHaveURL(/base=2022-02-28&from=2022-02-28&to=2023-02-28&at=2023-02-28/);
+});
+
+test('the fast year grid fits a phone and dismissing it leaves the interval untouched', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/es/fx/');
+  await page.getByRole('button', { name: 'Máx.', exact: true }).click();
+  const before = page.url();
+  await page.getByRole('button', { name: 'Elegir fechas' }).click();
+  const year = page.getByRole('button', { name: '2022', exact: true });
+  await expect(year).toBeInViewport({ ratio: 1 });
+  await year.click();
+  await expect(page.getByLabel('Desde', { exact: true })).toHaveValue('2022-04-01');
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page).toHaveURL(before);
+});
+
 test('narrow display keeps both series, theme and method reachable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/es/fx/');

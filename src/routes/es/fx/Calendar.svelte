@@ -1,0 +1,109 @@
+<script lang="ts">
+  import Icon from '../../../lib/Icon.svelte';
+
+  let { min, max, value, pick }: {
+    min: string; max: string; value: string; pick: (value: string) => void;
+  } = $props();
+  const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const first = $derived(Number(min.slice(0, 4)));
+  const years = $derived(Array.from({ length: Number(max.slice(0, 4)) - first + 1 }, (_, i) => first + i));
+  const [year, month, day] = $derived(value.split('-').map(Number));
+  const offset = $derived((new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7);
+  let panel = $state('Año');
+
+  function daysIn(y: number, m: number) {
+    return new Date(Date.UTC(y, m, 0)).getUTCDate();
+  }
+
+  function iso(y: number, m: number, d: number) {
+    return new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+  }
+
+  function outside(y: number, m: number) {
+    return iso(y, m, 1) > max || iso(y, m, daysIn(y, m)) < min;
+  }
+
+  function move(y: number, m: number) {
+    const next = iso(y, m, Math.min(day, daysIn(y, m)));
+    pick(next < min ? min : next > max ? max : next);
+  }
+
+  // A single Tab stop per grid. Arrow keys move focus without changing the dates.
+  function navigate(event: KeyboardEvent, columns: number) {
+    const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
+    if (!(event.key in steps)) return;
+    event.preventDefault();
+    const target = event.currentTarget as HTMLButtonElement;
+    const cells = Array.from(target.parentElement!.querySelectorAll('button'));
+    cells[cells.indexOf(target) + steps[event.key]]?.focus();
+  }
+</script>
+
+<div class="panels" role="group" aria-label="Parte de la fecha">
+  {#each ['Año', 'Mes', 'Día'] as part}
+    <button type="button" aria-pressed={panel === part} onclick={() => panel = part}>{part}</button>
+  {/each}
+</div>
+<div class="calendar">
+  <div class="years" class:visible={panel === 'Año'}>
+    <h3>Año</h3>
+    <div class="tiles" role="group" aria-label="Año">
+      {#each years as y}
+        <button type="button" aria-pressed={y === year} tabindex={y === year ? 0 : -1}
+          onkeydown={e => navigate(e, 5)} onclick={() => move(y, month)}>{y}</button>
+      {/each}
+    </div>
+  </div>
+  <div class="months" class:visible={panel === 'Mes'}>
+    <h3>Mes</h3>
+    <div class="tiles" role="group" aria-label="Mes">
+      {#each months as name, i}
+        <button type="button" aria-label={name} disabled={outside(year, i + 1)} aria-pressed={i + 1 === month}
+          tabindex={i + 1 === month ? 0 : -1} onkeydown={e => navigate(e, 4)} onclick={() => move(year, i + 1)}>{name.slice(0, 3)}</button>
+      {/each}
+    </div>
+  </div>
+  <div class="days" class:visible={panel === 'Día'}>
+    <div class="between">
+      <button type="button" aria-label="Mes anterior" disabled={outside(year, month - 1)} onclick={() => move(year, month - 1)}><Icon name="previous" /></button>
+      <strong>{months[month - 1]} {year}</strong>
+      <button type="button" aria-label="Mes siguiente" disabled={outside(year, month + 1)} onclick={() => move(year, month + 1)}><Icon name="next" /></button>
+    </div>
+    <div class="tiles weekdays" aria-hidden="true">
+      {#each ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as label}<span>{label}</span>{/each}
+    </div>
+    <div class="tiles" role="group" aria-label="Día">
+      {#each Array(daysIn(year, month)) as _, i}
+        {@const key = iso(year, month, i + 1)}
+        <button type="button" style:grid-column={i === 0 ? offset + 1 : undefined} disabled={key < min || key > max}
+          aria-pressed={i + 1 === day} tabindex={i + 1 === day ? 0 : -1}
+          onkeydown={e => navigate(e, 7)} onclick={() => pick(key)}>{i + 1}</button>
+      {/each}
+    </div>
+  </div>
+</div>
+
+<style>
+  .calendar { display: grid; grid-template-columns: 1fr 1.14fr; gap: 12px 26px; margin-top: 17px; }
+  .panels { display: none; }
+  h3 { margin: 0 0 5px; color: var(--muted); font-size: .82rem; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .months .tiles { grid-template-columns: repeat(4, 1fr); }
+  .days { grid-area: 1 / 2 / 3; padding-left: 24px; border-left: 1px solid var(--hair); }
+  .days .tiles { grid-template-columns: repeat(7, 1fr); }
+  .weekdays { margin: 14px 0 9px; text-align: center; font-size: .78rem; color: var(--muted); }
+  button { min-height: 32px; font-size: .86rem; border-radius: 7px; font-weight: 650; }
+  .days button { min-height: 37px; }
+  .years button, .months button { background: var(--surface); }
+  button:hover:not(:disabled) { background: var(--tint); }
+  button[aria-pressed=true], button[aria-pressed=true]:hover:not(:disabled) { background: var(--violet); color: var(--surface); }
+  @media (max-width: 680px) {
+    .panels { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; background: var(--tint); padding: 3px; border-radius: 9px; }
+    .calendar { display: block; margin-top: 10px; }
+    .calendar > div:not(.visible), h3 { display: none; }
+    .days { padding: 0; border: 0; }
+    .years button, .months button { min-height: 36px; }
+    .days button { min-height: 30px; }
+    .weekdays { margin: 5px 0; }
+  }
+</style>

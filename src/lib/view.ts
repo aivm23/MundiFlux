@@ -16,7 +16,7 @@ export function startOf(days: string[], period: Period) {
 }
 
 export function resolveRange(days: string[], start: string, finish: string) {
-  if (!start || !finish || start < days[0] || finish > days.at(-1)! || start >= finish) return null;
+  if (start.length !== 10 || finish.length !== 10 || start < days[0] || finish > days.at(-1)! || start >= finish) return null;
   const base = days.findLastIndex(day => day <= start);
   const end = days.findLastIndex(day => day <= finish);
   return base < end ? { base, end } : null;

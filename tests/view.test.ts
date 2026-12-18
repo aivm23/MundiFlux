@@ -15,6 +15,7 @@ test('the two requested dates resolve to distinct common sessions inside the edi
   expect(resolveRange(days, days[2], days[1])).toBeNull();
   expect(resolveRange(days, '2016-12-14', days[3])).toBeNull();
   expect(resolveRange(days, days[1], '2026-12-18')).toBeNull();
+  expect(resolveRange(days, days[0], '20240-01-02')).toBeNull();
 });
 
 test('a historical end is distinct from the cursor; old links still cover the whole edition', () => {
