@@ -12,10 +12,12 @@ export async function reconcile(
   const bytes = await capture();
   const id = await digest(bytes);
   const sessions = await readHistory(bytes, id);
-  for (const [i, date] of expected.entries()) {
-    if (sessions[i]?.date !== date) throw new Error(`Falta la sesión prevista: ${date}.`);
+  for (let i = 0; i < Math.max(sessions.length, expected.length); i++) {
+    const due = expected[i];
+    const observed = sessions[i]?.date;
+    if (observed && (!due || observed < due)) throw new Error(`Sesión no prevista: ${observed}.`);
+    if (observed !== due) throw new Error(`Falta la sesión prevista: ${due}.`);
   }
-  if (sessions.length !== expected.length) throw new Error('Sesiones fuera del calendario previsto.');
 
   if (active) {
     for (const [i, previous] of active.sessions.entries()) {

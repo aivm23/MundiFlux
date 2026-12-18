@@ -41,6 +41,18 @@ test('an outage or an incomplete response never changes the prior series or its 
   expect(active).toEqual(prior);
 });
 
+test('an extra holiday row is not a missing session after the break', async () => {
+  const active = await start();
+  const prior = structuredClone(active);
+  const extra = expected.toSpliced(4, 0, '2025-04-18');
+  await expect(reconcile(active, expected, async () => syntheticZip(extra)))
+    .rejects.toThrow('Sesión no prevista: 2025-04-18.');
+  expect(active).toEqual(prior);
+  await expect(reconcile(active, expected, async () => syntheticZip(expected.toSpliced(4, 1))))
+    .rejects.toThrow('Falta la sesión prevista: 2025-04-22.');
+  expect(active).toEqual(prior);
+});
+
 test('a retroactive correction is quarantined and identifies the exact observation', async () => {
   const active = await start();
   const prior = structuredClone(active);

@@ -81,21 +81,31 @@ test('local pilot: overlapping releases and full restoration from an independent
 
     const b = await reconcile(a, days, async () => syntheticZip(days, '0.9600'));
     const backupB = await build(app, join(root, 'B'), b);
+    const c = await reconcile(a, days, async () => syntheticZip(days, '0.9800'));
+    const backupC = await build(app, join(root, 'C'), c);
     await rm(app, { recursive: true });
     const promote = site.prepare(backupB);
-    const stale = site.prepare(backupB);
+    const stale = site.prepare(backupC);
     expect(site.state).toEqual(stateA);
     await verify(page, a, '0,00 %', '0.00%');
     // Preview only B's document: all its subresources must already be on the bridge.
     cached = await readFile(join(root, 'B/en/fx/index.html'));
     await page.goto('/en/fx/');
     await expect(page.getByTestId('change')).toHaveText('+4.17%');
-    cached = undefined;
+    // A preview served before activation must still resolve its assets afterwards.
+    const previewC = await readFile(join(root, 'C/en/fx/index.html'));
+    cached = previewC;
+    await page.goto('/en/fx/');
+    await expect(page.getByTestId('change')).toHaveText('+2.04%');
     expect(site.state).toEqual(stateA);
     promote();
     expect(stale).toThrow('Generación obsoleta');
     const stateB = { generation: 2, edition: b.id, cutoff: days.at(-1) };
     expect(site.state).toEqual(stateB);
+    await page.reload();
+    await expect(page.locator('footer button')).toContainText(c.id.slice(0, 8));
+    await expect(page.getByTestId('change')).toHaveText('+2.04%');
+    cached = undefined;
     await verify(page, b, '+4,17 %', '+4.17%');
     cached = htmlA;
     await page.goto('/es/fx/');

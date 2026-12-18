@@ -36,9 +36,9 @@ Con el sitio compilado y Chromium instalado en `/usr/bin/chromium`, ejecuta `pnp
 
 ## Piloto local sin conexión al BCE
 
-`pnpm test` incluye una simulación de cinco sesiones previstas con ZIP sintéticos. Comprueba el festivo sin filas artificiales, una caída, truncamiento, revisión histórica en cuarentena y omisión del trabajo. El control de retrasos compara la última sesión confirmada con las que ya deberían haberse recibido: una ausente indica retraso y dos o más indican incidencia. El calendario es de prueba; no hay programador ni alertas externas.
+`pnpm test` incluye una simulación de cinco sesiones previstas con ZIP sintéticos. Distingue una sesión ausente de una fila inesperada en festivo. Simula una caída, truncamiento, revisión histórica en cuarentena y omisión del trabajo. El control de retrasos compara la última sesión confirmada con las que ya deberían haberse recibido: una ausente indica retraso y dos o más indican incidencia. El calendario es de prueba; no hay programador ni alertas externas.
 
-El recorrido de Chromium también compila dos sitios temporales con datos de prueba y las dependencias instaladas. No ejecuta `pnpm data` ni reemplaza el ZIP de trabajo. Verifica la copia de cada sitio por SHA-256, prepara los activos de ambas ediciones y ensaya **A → B → A**: el retorno a A crea una tercera generación. Comprueba ambas lenguas, documentos de la edición anterior, una segunda activación obsoleta y una copia dañada.
+El recorrido de Chromium también compila tres sitios temporales con datos de prueba y las dependencias instaladas. No ejecuta `pnpm data` ni reemplaza el ZIP de trabajo. Verifica la copia de cada sitio por SHA-256, prepara dos candidatas distintas mientras la primera edición sigue activa y ensaya **A → B → A**: el retorno a A crea una tercera generación. Comprueba ambas lenguas, documentos de la edición anterior, los recursos de la vista previa descartada, una segunda activación obsoleta y una copia dañada.
 
 Este ensayo usa un único proceso, respuestas locales interceptadas y copias en disco temporal. No comprueba propagación por CDN, concurrencia entre máquinas, conservación en un archivo externo ni cinco días reales de operación.
 

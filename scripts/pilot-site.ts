@@ -75,13 +75,13 @@ export class PilotSite {
       if (existing && !existing.equals(bytes)) throw new Error(`Conflicto de recurso inmutable: ${path}`);
       bridge.set(path, bytes);
     }
-    // Old HTML can fetch its old resources even after the new HTML becomes active.
-    for (const [path, bytes] of bridge) {
-      if (path.startsWith('/_app/immutable/')) next.set(path, bytes);
-    }
     this.files = bridge;
     return () => {
       if (generation !== this.current.generation) throw new Error('Generación obsoleta.');
+      // Other previews may have exposed new immutable assets since this one was staged.
+      for (const [path, bytes] of this.files) {
+        if (path.startsWith('/_app/immutable/')) next.set(path, bytes);
+      }
       this.files = next;
       this.current = { generation: generation + 1, edition: archive.edition, cutoff: archive.cutoff };
       this.activated.add(archive.checksum);
