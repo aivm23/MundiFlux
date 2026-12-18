@@ -34,6 +34,9 @@ nav button { color: var(--muted); }
 .actions { margin-left: auto; gap: 18px; }
 .language { display: grid; place-items: center; min-width: 32px; min-height: 40px; text-decoration: none; color: var(--muted); font-size: .84rem; font-weight: 800; }
 .language:hover { color: var(--violet); }
+@media (scripting: none) {
+  .actions > .language, header button, footer button { display: none; }
+}
 .snapshot summary { margin-block: 12px; cursor: pointer; font-weight: 700; color: var(--violet); }
 .theme, dialog .between button { width: 40px; height: 40px; border-radius: 50%; }
 .theme:hover, .swap:hover, dialog .between button:hover { background: var(--tint); }

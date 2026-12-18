@@ -81,8 +81,18 @@ test('both static pages declare their own language, original source and method w
     }
     await expect(page.getByRole('table').getByRole('row')).toHaveCount(12);
     await expect(page.getByRole('link', { name: /Banco Central Europeo|European Central Bank/ })).toBeVisible();
+    await expect(page.locator('header button:visible, footer button:visible')).toHaveCount(0);
+    await expect(page.locator('footer a[download]')).toHaveAttribute('download', 'eurofxref-hist.zip');
     await page.locator('summary').click();
     await expect(page.locator('details')).toContainText(lang === 'en' ? 'geometric mean' : 'media geométrica');
+    const other = lang === 'en' ? 'es' : 'en';
+    const link = page.getByRole('link', { name: other === 'es' ? 'Español' : 'English' });
+    await expect(page.locator('header .language:visible')).toHaveCount(1);
+    await expect(link).toHaveAttribute('href', '/' + other + '/fx/');
+    await link.click();
+    await expect(page).toHaveURL('/' + other + '/fx/');
+    await expect(page.locator('html')).toHaveAttribute('lang', other);
+    await expect(page.getByRole('table').getByRole('row')).toHaveCount(12);
   }
   await context.close();
 });
@@ -105,6 +115,7 @@ test('a shared comparison cannot lose its fragment before hydration', async ({ p
     const control = page.locator('header .language');
     await expect(control).toBeVisible();
     await expect(control).not.toHaveAttribute('href');
+    await expect(page.locator('.snapshot summary')).toHaveCount(0);
   } finally {
     release();
   }

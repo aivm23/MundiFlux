@@ -14,6 +14,7 @@
   let { data }: PageProps = $props();
   const { lang, t, date, index, price } = $derived(ui());
   const other = $derived(lang === 'es' ? 'en' : 'es');
+  const languageName = $derived(other === 'en' ? 'English' : 'Español');
   let fragment = $state<string>();
   let sessions = $state.raw<Session[]>([]);
   const days = $derived(sessions.map(s => s.date));
@@ -93,7 +94,11 @@
       <div class="actions">
         <a class="language" lang={other} hreflang={other} aria-disabled={fragment === undefined}
           href={fragment === undefined ? undefined : `/${other}/fx/${fragment}`}
-          aria-label={other === 'en' ? 'English' : 'Español'}>{other.toUpperCase()}</a>
+          aria-label={languageName}>{other.toUpperCase()}</a>
+        <noscript>
+          <a class="language" lang={other} hreflang={other} href="/{other}/fx/"
+            aria-label={languageName}>{other.toUpperCase()}</a>
+        </noscript>
         <button class="theme" onclick={() => dark = !dark} aria-pressed={dark} aria-label={t.theme}><Icon name={dark ? 'sun' : 'moon'} size={20} /></button>
         <button class="solid" disabled={!selected} onclick={share} aria-label={t.share} title={t.copy}>
           <Icon name={copied ? 'check' : 'share'} size={17} /><span>{copied ? t.copied : t.share}</span>
@@ -119,11 +124,13 @@
     {:else}
       <div class="snapshot">
         <p>{t.snapshot(price(data.rate), date(data.end))}</p>
-        <noscript>{t.enable}</noscript>
-        <details>
-          <summary>{t.methodTitle}</summary>
-          {#each t.methodText as paragraph}<p>{paragraph}</p>{/each}
-        </details>
+        <noscript>
+          {t.enable}
+          <details>
+            <summary>{t.methodTitle}</summary>
+            {#each t.methodText as paragraph}<p>{paragraph}</p>{/each}
+          </details>
+        </noscript>
         <table>
           <caption>{t.snapshotTitle(date(data.start), date(data.end))}</caption>
           <thead><tr><th>{t.currency}</th><th>{t.index}</th><th>{t.ahead}</th></tr></thead>
@@ -140,6 +147,7 @@
     <span>{t.source}: <a href={source}>{t.bank} <Icon name="link" size={14} /></a></span>
     <span>{t.credit}</span>
     <button onclick={() => method.showModal()}>MF11 · {t.edition} {data.id.slice(0, 8)} <Icon name="info" size={15} /></button>
+    <noscript><a href={original} download="eurofxref-hist.zip">MF11 · {t.edition} {data.id.slice(0, 8)} · {t.download}</a></noscript>
   </footer>
   <dialog bind:this={method} aria-labelledby="method-title">
     <div class="between">

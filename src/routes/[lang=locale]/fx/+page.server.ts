@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { digest, readHistory } from '../../../lib/ecb.ts';
 import { exchange, ranking } from '../../../lib/fx.ts';
+import { locales } from '../../../params.ts';
 
-export const entries = () => [{ lang: 'es' }, { lang: 'en' }];
+export const entries = () => locales.map(lang => ({ lang }));
 
 // This runs at prerender time, not on a public server.
 export async function load() {

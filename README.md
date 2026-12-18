@@ -20,7 +20,7 @@ Abre `/es/fx/` en español o `/en/fx/` en inglés en la dirección que indique V
 
 ### Probar el explorador
 
-**EN** y **ES** cambian el idioma de la página sin alterar la comparación. La ruta indica el idioma y el fragmento conserva la edición, el método, la vista, el par, las fechas y el cursor. Sin JavaScript se puede consultar la referencia de la edición y desplegar la metodología; la selección del enlace requiere JavaScript.
+**EN** y **ES** cambian el idioma de la página sin alterar la comparación. La ruta indica el idioma y el fragmento conserva la edición, el método, la vista, el par, las fechas y el cursor. Sin JavaScript, **EN** y **ES** abren la referencia estática del otro idioma. Se puede desplegar la metodología y descargar el original; recuperar la selección de un enlace requiere JavaScript.
 
 Elige un par en los selectores o pulsa una fila de la clasificación para cambiar la primera moneda. Los intervalos (1M a Máx.) fijan una nueva base 100. Mueve el puntero sobre el gráfico para inspeccionar; pulsa para fijar una sesión o utiliza el deslizador con las flechas, Inicio y Fin. La tabla muestra hasta doce sesiones anteriores, incluida la seleccionada. Las miniaturas de la clasificación representan el período completo con escala propia.
 
