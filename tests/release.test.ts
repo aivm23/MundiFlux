@@ -37,6 +37,7 @@ const past: { id: number; payload: typeof payload; url: string; state: string }[
 const id = hash('sha256', original);
 let root: string;
 let onRun: ((cmd: string, cwd: string) => void) | undefined;
+let onLookup: ((origin: string) => Response | void) | undefined;
 let remote: string;
 let releasedTag: string;
 const commands: string[] = [];
@@ -73,6 +74,7 @@ function build(dir: string, bytes: Uint8Array) {
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'mundiflux-test-'));
   onRun = undefined;
+  onLookup = undefined;
   production = url;
   reconciliations = 0;
   recent = recentXml([...dates, '2026-12-18']);
@@ -178,7 +180,7 @@ beforeEach(() => {
     if (init?.cache === 'no-cache') {
       const { origin, pathname } = new URL(input);
       const at = origin === 'https://mundiflux.com' ? production : origin;
-      return new Response(published.get(at)?.get(pathname) ?? 'unknown production');
+      return onLookup?.(origin) ?? new Response(published.get(at)?.get(pathname) ?? 'unknown production');
     }
     if (input === 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref.zip') {
       events.push('BCE');
@@ -371,6 +373,26 @@ it('publishes one new edition under the same code tag and never republishes unch
   expect(commands).toEqual([]);
 });
 
+it('requires the fixed software ZIP to still exist on disk after the daily build', async () => {
+  await initial();
+  const backup = join(root, 'backup');
+  const path = join(backup, tag, 'MundiFlux-' + tag + '.zip');
+  onRun = cmd => { if (cmd === 'build') renameSync(path, path + '.moved'); };
+  await expect(daily(root, backup, friday)).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(events).toEqual(['BCE']);
+  expect(state).toBe('success');
+});
+
+it('refuses to upload if the fixed ZIP changes during final confirmation', async () => {
+  await initial();
+  const backup = join(root, 'backup');
+  const path = join(backup, tag, 'MundiFlux-' + tag + '.zip');
+  onLookup = () => { if (state === 'in_progress') writeFileSync(path, 'changed'); };
+  await expect(daily(root, backup, friday)).rejects.toThrow('No coincide la base del respaldo diario.');
+  expect(events).toEqual(['BCE', 'create', 'in_progress', 'failure']);
+  expect(readFileSync(path, 'utf8')).toBe('changed');
+});
+
 it('blocks a daily ZIP if the recent feed revises the previous session or differs on the new one', async () => {
   await initial();
   const backup = join(root, 'backup');
@@ -524,6 +546,42 @@ it('uses the matching verified release after Pages rolls back to an older URL', 
   await release(root, join(root, 'backup'));
   expect(events.slice(0, 3)).toEqual(['create', 'in_progress', 'upload']);
   expect(events.at(-1)).toBe('success');
+});
+
+it.each([404, 503])('reports a historical Pages HTTP %s without losing a unique confirmed match', async status => {
+  await initial();
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    onLookup = origin => { if (origin === url) return new Response(null, { status }); };
+    await daily(root, join(root, 'backup'), friday);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(url + '/es/fx/'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('HTTP ' + status));
+    expect(events.filter(event => event === 'upload')).toHaveLength(1);
+    expect(events.at(-1)).toBe('success');
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+it('still aborts if the public domain itself is unavailable', async () => {
+  await initial();
+  onLookup = origin => { if (origin === 'https://mundiflux.com') return new Response(null, { status: 503 }); };
+  await expect(daily(root, join(root, 'backup'), friday)).rejects.toThrow('No se pudo confirmar la edición pública de Pages.');
+  expect(events).toEqual([]);
+  expect(commands).toEqual([]);
+});
+
+it('does not upload over a rollback while the final deployment scan is pending', async () => {
+  await initial();
+  let sampled = false;
+  onLookup = origin => {
+    if (state !== 'in_progress') return;
+    if (origin === 'https://mundiflux.com') sampled = true;
+    else if (sampled) production = url;
+  };
+  await expect(daily(root, join(root, 'backup'), friday)).rejects.toThrow('La producción de Pages ha cambiado.');
+  expect(production).toBe(url);
+  expect(events).toEqual(['BCE', 'create', 'in_progress', 'failure']);
 });
 
 it('rejects indistinguishable production deployments instead of choosing the first one', async () => {

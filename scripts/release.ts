@@ -158,6 +158,11 @@ function backupPath(backup: string, tag: string, cutoff?: string, digest?: strin
   return { dir, name };
 }
 
+function softwareArchive(backup: string, tag: string) {
+  const { dir, name } = backupPath(backup, tag);
+  return readFileSync(join(dir, name));
+}
+
 function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snapshot>,
   source: Base | Buffer, cutoff?: string) {
   const archive = Buffer.isBuffer(source)
@@ -174,16 +179,21 @@ function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snap
     writeFileSync(join(dir, name), archive, { flag: 'wx', mode: 0o600 });
     writeFileSync(join(dir, name + '.sha256'), check, { flag: 'wx', mode: 0o600 });
   }
-  const stored = readFileSync(join(dir, name));
-  if (hash('sha256', stored) !== digest || readFileSync(join(dir, name + '.sha256'), 'utf8') !== check) {
-    throw Error('La copia existente no coincide. No se sobrescribirá.');
+  function verify() {
+    const path = backupPath(backup, tag, cutoff, digest);
+    const stored = readFileSync(join(path.dir, path.name));
+    if (hash('sha256', stored) !== digest || readFileSync(join(path.dir, path.name + '.sha256'), 'utf8') !== check) {
+      throw Error('La copia existente no coincide. No se sobrescribirá.');
+    }
+    // The authenticated delta binds the exact software ZIP that recovery will read from disk.
+    const copy = Buffer.isBuffer(source) ? restoreDaily(stored, softwareArchive(backup, tag)) :
+      new Map(Object.entries(unzipSync(stored)).map(([name, bytes]) => [name.slice(6), bytes]));
+    for (const [file, bytes] of files) {
+      if (!copy.get(file) || !bytes.equals(copy.get(file)!)) throw Error(`No se pudo restaurar ${file}.`);
+    }
   }
-  const copy = Buffer.isBuffer(source) ? restoreDaily(stored, source) :
-    new Map(Object.entries(unzipSync(stored)).map(([name, bytes]) => [name.slice(6), bytes]));
-  for (const [path, bytes] of files) {
-    if (!copy.get(path) || !bytes.equals(copy.get(path)!)) throw Error(`No se pudo restaurar ${path}.`);
-  }
-  return digest;
+  verify();
+  return { digest, verify };
 }
 
 async function checkSite(files: Map<string, Buffer>) {
@@ -225,19 +235,30 @@ async function liveProduction(cwd = tmpdir()) {
     '--environment', 'production', '--json'], { cwd, encoding: 'utf8', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
   // A rollback need not reorder the production deployments.
   async function page(origin: string) {
-    const response = await fetch(origin + '/es/fx/', { redirect: 'error', cache: 'no-cache' });
-    if (!response.ok) throw Error('No se pudo confirmar la edición pública de Pages.');
+    const response = await fetch(origin + '/es/fx/', {
+      redirect: 'error', cache: 'no-cache', signal: AbortSignal.timeout(30000)
+    });
+    if (!response.ok) throw Error(origin === site ? 'No se pudo confirmar la edición pública de Pages.' : `HTTP ${response.status}`);
     return Buffer.from(await response.arrayBuffer());
   }
   const live = await page(site);
   let match: string | undefined;
   for (const { Deployment } of history) {
     if (!/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(Deployment)) throw Error('Proyecto de Pages no confirmado.');
-    if (!live.equals(await page(Deployment))) continue;
+    let html: Buffer;
+    try {
+      html = await page(Deployment);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Error de red';
+      console.warn(`No se pudo consultar ${Deployment}/es/fx/: ${reason}.`);
+      continue;
+    }
+    if (!live.equals(html)) continue;
     if (match && match !== Deployment) throw Error('No se pudo confirmar la edición pública de Pages.');
     match = Deployment;
   }
-  if (!match) throw Error('La producción de Pages ha cambiado.');
+  // Re-sample after the scan: a rollback can happen while historical URLs are pending.
+  if (!match || !live.equals(await page(site))) throw Error('La producción de Pages ha cambiado.');
   return match;
 }
 
@@ -292,8 +313,7 @@ async function restored(backup: string, previous: Awaited<ReturnType<typeof late
   const marker = unzipSync(stored, { filter: f => f.name === 'BASE.sha256' })['BASE.sha256'];
   let software = stored;
   if (marker) {
-    const full = backupPath(backup, tag);
-    software = readFileSync(join(full.dir, full.name));
+    software = softwareArchive(backup, tag);
     if (!Buffer.from(marker).equals(Buffer.from(hash('sha256', software) + '\n'))) {
       throw Error('No coincide la base del respaldo diario.');
     }
@@ -386,7 +406,7 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
       writeFileSync(file, bytes);
     }
     await assertProduction(previous, temp);
-    const archive = backupSite(backup, bundle, source, cutoff);
+    const { digest: archive, verify } = backupSite(backup, bundle, source, cutoff);
     const { id, sha: recorded } = post('', { ref: sha, environment: 'production', auto_merge: false,
       production_environment: true, description: `MundiFlux ${label}`,
       payload: { version: tag, archive_sha256: archive, cutoff, edition: bundle.edition } });
@@ -397,6 +417,7 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
     try {
       if (post(statuses, { state: 'in_progress' }).state !== 'in_progress') throw Error('GitHub no confirmó el inicio.');
       await assertProduction(previous, temp);
+      if (cutoff) verify();
       const output = join(temp, 'wrangler.ndjson');
       execFileSync('wrangler', ['pages', 'deploy', 'build', '--project-name', 'mundiflux', '--branch', 'main',
         '--commit-hash', sha, '--commit-message', `MundiFlux ${label}`], {
