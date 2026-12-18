@@ -101,9 +101,9 @@ export function prepare(root: string, data?: Uint8Array) {
   }
 }
 
-function backupPath(backup: string, tag: string, digest: string, cutoff?: string) {
+function backupPath(backup: string, tag: string, cutoff?: string, digest?: string) {
   // Rebuilding after a failed upload may change the build bytes for the same cutoff.
-  const key = cutoff ? `${tag}-${cutoff}-${digest}` : tag;
+  const key = cutoff ? [tag, cutoff, digest].filter(Boolean).join('-') : tag;
   const dir = join(backup, key);
   const name = `MundiFlux-${key}.zip`;
   for (const path of [dir, join(dir, name), join(dir, name + '.sha256')]) {
@@ -117,7 +117,7 @@ function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snap
   entries.SHA256SUMS = Buffer.from(sums);
   const archive = zipSync(entries, { mtime: new Date(2000, 0, 1) });
   const digest = hash('sha256', archive);
-  const { dir, name } = backupPath(backup, tag, digest, cutoff);
+  const { dir, name } = backupPath(backup, tag, cutoff, digest);
   const check = `${digest}  ${name}\n`;
   if (!existsSync(dir)) {
     mkdirSync(dir, { mode: 0o700 });
@@ -201,8 +201,12 @@ function latest() {
 
 // The first two releases recorded the archive digest, but not the enclosed ECB digest.
 async function restored(backup: string, previous: ReturnType<typeof latest>) {
-  const { dir, name } = backupPath(backup, previous.tag, previous.digest, previous.cutoff);
-  const stored = readFileSync(join(dir, name));
+  const { tag, cutoff, digest } = previous;
+  let path = backupPath(backup, tag, cutoff, digest);
+  if (cutoff && !lstatSync(path.dir, { throwIfNoEntry: false })) {
+    path = backupPath(backup, tag, cutoff);
+  }
+  const stored = readFileSync(join(path.dir, path.name));
   if (hash('sha256', stored) !== previous.digest) throw Error('No coincide el respaldo de producción.');
   const entries = unzipSync(stored, { filter: file => file.name.endsWith('.zip') });
   const zips = Object.values(entries);

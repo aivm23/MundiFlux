@@ -283,6 +283,30 @@ it('publishes one new edition under the same code tag and never republishes unch
   expect(commands).toEqual([]);
 });
 
+it('verifies the previous dated ZIP only when the digest directory is absent', async () => {
+  const backup = join(root, 'backup');
+  const cutoff = '2026-12-18';
+  const key = tag + '-' + cutoff;
+  const archive = zipSync({ 'build/_app/immutable/assets/data.zip': newer });
+  const digest = hash('sha256', archive);
+  payload = { version: tag, cutoff, archive_sha256: digest, edition: hash('sha256', newer) };
+  const legacy = join(backup, key, 'MundiFlux-' + key + '.zip');
+  mkdirSync(dirname(legacy));
+  writeFileSync(legacy, archive);
+  await daily(root, backup, friday);
+  expect(readFileSync(legacy)).toEqual(Buffer.from(archive));
+
+  writeFileSync(legacy, 'damaged');
+  await expect(daily(root, backup, friday)).rejects.toThrow('No coincide el respaldo de producción.');
+  writeFileSync(legacy, archive);
+  const current = key + '-' + digest;
+  mkdirSync(join(backup, current));
+  writeFileSync(join(backup, current, 'MundiFlux-' + current + '.zip'), 'damaged');
+  await expect(daily(root, backup, friday)).rejects.toThrow('No coincide el respaldo de producción.');
+  expect(events).toEqual([]);
+  expect(commands).toEqual([]);
+});
+
 it('prevents a software release from restoring stale data after a daily update', async () => {
   await initial();
   const backup = join(root, 'backup');
