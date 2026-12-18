@@ -12,7 +12,7 @@ El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzami
 
 El mantenedor prueba la entrega antes del commit y sube exactamente esos bytes después del push. Los dos comandos son locales: no hay publicación por cada push, integración Git de Pages ni credenciales en GitHub Actions.
 
-1. Incrementa la versión de `package.json`. Usa el ZIP de la última edición publicada (descárgalo desde el pie de la web y coteja su SHA-256 con `payload.edition` de GitHub Deployments). Si hay una copia de desarrollo distinta, consérvala aparte antes de sustituirla en `src/lib/eurofxref-hist.zip`. Prepara con `git add` solo los archivos que quieras publicar.
+1. Incrementa la versión de `package.json`. Usa el ZIP de la última edición publicada (descárgalo desde el pie de la web y coteja su SHA-256 con `payload.edition` de GitHub Deployments). Para las betas 1 y 2, que no registraron ese campo, comprueba el respaldo completo con `payload.archive_sha256` y usa el único ZIP del BCE de su interior. El publicador verifica esta copia antes de aceptar la nueva versión. Si hay una copia de desarrollo distinta, consérvala aparte antes de sustituirla en `src/lib/eurofxref-hist.zip`. Prepara con `git add` solo los archivos que quieras publicar.
 2. Ejecuta `pnpm run verify`. Exige que no queden cambios sin preparar. Prueba y compila una copia temporal de los archivos del índice, con el ZIP local y las dependencias instaladas. Tras las pruebas, los tipos y Chromium, copia el resultado a `build/` y guarda en `.svelte-kit/` un sello del árbol de Git y de esos archivos.
 3. Revisa `git diff --cached`, haz el commit y crea la etiqueta anotada. Desde la rama de la entrega, publica ambos en una operación sin forzar:
 
@@ -36,7 +36,7 @@ El control se fija a las **17:30 en Europe/Berlin**. El [BCE](https://www.ecb.eu
 
 Sin sesiones pendientes no se descarga ni se publica. Si faltan varias, el ZIP debe cubrirlas todas, sin revisiones de las cotizaciones previas. Un error de descarga o comprobación detiene el proceso. La entrega se prueba y compila en aislamiento y se comprueba que la producción no haya cambiado antes de cargarla. Cada nueva edición conserva la etiqueta de la aplicación y añade fecha y SHA-256 del original al despliegue. La copia de recuperación usa `<etiqueta>-AAAA-MM-DD`.
 
-`release` y `daily` se excluyen mediante `.publicando` en la carpeta de producción. Si el proceso se interrumpió, comprueba antes los procesos activos, GitHub Deployments, Pages y las huellas del respaldo. No repitas una carga aceptada. Solo si no queda ningún publicador activo y el estado está conciliado, retira el directorio vacío con `rmdir`. Una carpeta de respaldo incompleta se conserva aparte; nunca se sobrescribe.
+`release` y `daily` se excluyen mediante `.publicando` en la carpeta de producción. Si el proceso se interrumpió, comprueba antes los procesos activos, GitHub Deployments, Pages y las huellas del respaldo. Si falló antes de cambiar Pages, identifica la entrega que sigue sirviéndose, contrástala por HTTPS y restablece en GitHub el registro de esa producción con su código y sus huellas. No marques como correcta la carga fallida. No repitas una carga aceptada. Solo si no queda ningún publicador activo y el estado está conciliado, retira el directorio vacío con `rmdir`. Una carpeta de respaldo incompleta se conserva aparte; nunca se sobrescribe.
 
 ## Probar en local
 

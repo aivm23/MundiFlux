@@ -3,7 +3,7 @@ import { hash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { unzipSync } from 'fflate';
+import { unzipSync, zipSync } from 'fflate';
 import { syntheticZip } from './pilot-fixture.ts';
 import { source } from '../src/lib/ecb.ts';
 import { daily, prepare, release } from '../scripts/release.ts';
@@ -12,7 +12,7 @@ const cli = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', () => ({ execFileSync: cli }));
 
 const sha = 'a'.repeat(40);
-const tag = 'v0.1.0-beta.2';
+const tag = 'v0.1.0-beta.3';
 const url = 'https://1234abcd.mundiflux.pages.dev';
 const dates = ['2026-12-16', '2026-12-17'];
 const original = syntheticZip(dates);
@@ -48,8 +48,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'mundiflux-test-'));
   onRun = undefined;
   production = url;
-  payload = {};
-  state = '';
+  state = 'success';
   remote = sha;
   releasedTag = sha;
   commands.length = 0;
@@ -59,7 +58,11 @@ beforeEach(() => {
   assets.clear();
   mkdirSync(join(root, '.svelte-kit'));
   mkdirSync(join(root, 'node_modules'));
-  mkdirSync(join(root, 'backup'));
+  const previous = join(root, 'backup', 'v0.1.0-beta.2');
+  mkdirSync(previous, { recursive: true });
+  const archive = zipSync({ 'build/_app/immutable/assets/data.zip': original });
+  writeFileSync(join(previous, 'MundiFlux-v0.1.0-beta.2.zip'), archive);
+  payload = { version: 'v0.1.0-beta.2', archive_sha256: hash('sha256', archive) };
   writeFileSync(join(root, 'package.json'), JSON.stringify({ version: tag.slice(1) }));
   mkdirSync(join(root, 'src/lib'), { recursive: true });
   writeFileSync(join(root, 'src/lib/eurofxref-hist.zip'), original);
@@ -81,7 +84,7 @@ beforeEach(() => {
     }
     if (cmd === 'gh') {
       if (!opts.input) return JSON.stringify(args.some((a: string) => a.includes('/statuses'))
-        ? [{ state, log_url: url }] : [{ id: 42, sha, payload }]);
+        ? [{ state, log_url: url }] : [{ id: 42, sha: payload.version === tag ? sha : 'b'.repeat(40), payload }]);
       const data = JSON.parse(opts.input);
       if (data.state) state = data.state;
       else payload = data.payload;
@@ -215,6 +218,26 @@ it('records failure instead of success when a published file returns 522', async
   await expect(release(root, join(root, 'backup'))).rejects.toThrow(/522/);
   expect(events.at(-1)).toBe('failure');
   expect(events).not.toContain('success');
+});
+
+it('checks the beta.2 archive before the first software release without an edition field', async () => {
+  prepare(root);
+  const backup = join(root, 'backup');
+  const previous = join(backup, 'v0.1.0-beta.2', 'MundiFlux-v0.1.0-beta.2.zip');
+  const saved = readFileSync(previous);
+  writeFileSync(previous, 'damaged');
+  await expect(release(root, backup)).rejects.toThrow('No coincide el respaldo de producción.');
+  const wrong = zipSync({ 'build/_app/immutable/assets/data.zip': newer });
+  writeFileSync(previous, wrong);
+  payload.archive_sha256 = hash('sha256', wrong);
+  await expect(release(root, backup)).rejects.toThrow('Usa el ZIP de la última edición publicada.');
+  expect(events).toEqual([]);
+  writeFileSync(previous, saved);
+  payload.archive_sha256 = hash('sha256', saved);
+  await release(root, backup);
+  expect(payload).toMatchObject({ version: tag, edition: id });
+  expect(readFileSync(previous)).toEqual(saved);
+  expect(events.at(-1)).toBe('success');
 });
 
 async function initial() {

@@ -9,6 +9,7 @@ import { nextEdition } from './daily.ts';
 
 const repo = 'aivm23/MundiFlux';
 const site = 'https://mundiflux.com';
+const tagPattern = /^v\d+\.\d+\.\d+(?:-beta\.\d+)?$/;
 const stamp = '.svelte-kit/mundiflux-verified.json';
 const required = ['index.html', 'es/fx/index.html', 'en/fx/index.html', '404.html', '_headers',
   'licencia.txt', 'avisos-terceros.txt', 'manrope-OFL.txt', 'mundiflux.svg', 'aivm23-logo.svg', 'aivm23-logo-fondo-claro.svg'];
@@ -26,7 +27,7 @@ function stagedTree(root: string) {
 
 function version(root: string) {
   const tag = 'v' + JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
-  if (!/^v\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(tag)) throw Error('Versión no válida.');
+  if (!tagPattern.test(tag)) throw Error('Versión no válida.');
   return tag;
 }
 
@@ -172,16 +173,33 @@ function production(path = '?environment=production&per_page=1') {
     `repos/${repo}/deployments${path}`], { encoding: 'utf8' }))[0];
 }
 
-function latest(tag: string, sha: string) {
+function latest() {
   const record = production();
   const status = Number.isSafeInteger(record?.id) && production(`/${record.id}/statuses?per_page=1`);
   const data = record?.payload;
   if (status?.state !== 'success' || !/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(status.log_url) ||
-      record.sha !== sha || data?.version !== tag || !/^[a-f0-9]{64}$/.test(data.archive_sha256) ||
+      typeof data?.version !== 'string' || !tagPattern.test(data.version) || !/^[a-f0-9]{64}$/.test(data.archive_sha256) ||
       (data.cutoff !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(data.cutoff))) {
     throw Error('Verifica la producción anterior en GitHub.');
   }
-  return { id: record.id, url: status.log_url, cutoff: data.cutoff, digest: data.archive_sha256, edition: data.edition };
+  return { id: record.id, url: status.log_url, sha: record.sha, tag: data.version,
+    cutoff: data.cutoff, digest: data.archive_sha256, edition: data.edition };
+}
+
+// The first two releases recorded the archive digest, but not the enclosed ECB digest.
+async function restored(backup: string, previous: ReturnType<typeof latest>) {
+  const { dir, name } = backupPath(backup, previous.tag, previous.cutoff);
+  const stored = readFileSync(join(dir, name));
+  if (hash('sha256', stored) !== previous.digest) throw Error('No coincide el respaldo de producción.');
+  const entries = unzipSync(stored, { filter: file => file.name.endsWith('.zip') });
+  const zips = Object.values(entries);
+  if (zips.length !== 1) throw Error('La entrega anterior debe contener un único ZIP del BCE.');
+  const active = await identifyHistory(zips[0]);
+  if ((previous.edition !== undefined && previous.edition !== active.id) ||
+      (previous.cutoff && previous.cutoff !== active.sessions.at(-1)!.date)) {
+    throw Error('La edición archivada no coincide con GitHub.');
+  }
+  return active;
 }
 
 async function exclusive(backup: string, run: () => Promise<void>) {
@@ -199,17 +217,9 @@ export async function daily(root: string, backup: string, now = new Date()) {
   await exclusive(backup, async () => {
     const tag = version(root);
     const sha = checkedCommit(root, tag);
-    const previous = latest(tag, sha);
-    const { dir, name } = backupPath(backup, tag, previous.cutoff);
-    const stored = readFileSync(join(dir, name));
-    if (hash('sha256', stored) !== previous.digest) throw Error('No coincide el respaldo de producción.');
-    const entries = unzipSync(stored, { filter: file => file.name.endsWith('.zip') });
-    const zips = Object.values(entries);
-    if (zips.length !== 1) throw Error('La entrega anterior debe contener un único ZIP del BCE.');
-    const active = await identifyHistory(zips[0]);
-    if (previous.edition !== active.id || (previous.cutoff && previous.cutoff !== active.sessions.at(-1)!.date)) {
-      throw Error('La edición archivada no coincide con GitHub.');
-    }
+    const previous = latest();
+    if (previous.sha !== sha || previous.tag !== tag) throw Error('Verifica la producción anterior en GitHub.');
+    const active = await restored(backup, previous);
     const candidate = await nextEdition(active, now);
     if (!candidate) {
       console.log(`Sin sesiones pendientes desde ${active.sessions.at(-1)!.date}.`);
@@ -218,10 +228,10 @@ export async function daily(root: string, backup: string, now = new Date()) {
     const cutoff = candidate.sessions.at(-1)!.date;
     const bundle = prepare(root, candidate.bytes);
     if (bundle.tree !== git(root, 'rev-parse', sha + '^{tree}') || bundle.tag !== tag || bundle.edition !== candidate.id ||
-        checkedCommit(root, tag) !== sha || latest(tag, sha).id !== previous.id) {
+        checkedCommit(root, tag) !== sha || latest().id !== previous.id) {
       throw Error('La versión o el despliegue cambió durante las pruebas.');
     }
-    await publish(backup, bundle, sha, { cutoff, previous: previous.url });
+    await publish(backup, bundle, sha, previous.url, cutoff);
   });
 }
 
@@ -233,16 +243,17 @@ export async function release(root: string, backup: string) {
   }
   const sha = checkedCommit(root, bundle.tag);
   await exclusive(backup, async () => {
-    const current = production()?.payload?.edition;
-    if (current && current !== bundle.edition) throw Error('Usa el ZIP de la última edición publicada.');
-    await publish(backup, bundle, sha);
+    const previous = latest();
+    const active = await restored(backup, previous);
+    if (active.id !== bundle.edition) throw Error('Usa el ZIP de la última edición publicada.');
+    await publish(backup, bundle, sha, previous.url);
   });
 }
 
 async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha: string,
-  update?: { cutoff: string; previous: string }) {
+  previous: string, cutoff?: string) {
   const { tag, files } = bundle;
-  const label = update ? `${tag} · BCE ${update.cutoff}` : tag;
+  const label = cutoff ? `${tag} · BCE ${cutoff}` : tag;
   const temp = mkdtempSync(join(tmpdir(), 'mundiflux-release-'));
   function post(path: string, data: object) {
     return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com', '--method', 'POST',
@@ -258,11 +269,11 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
     const history = JSON.parse(execFileSync('wrangler', ['pages', 'deployment', 'list', '--project-name', 'mundiflux',
       '--environment', 'production', '--json'], { cwd: temp, encoding: 'utf8', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
     if (!history[0]?.Deployment?.endsWith('.mundiflux.pages.dev')) throw Error('Proyecto de Pages no confirmado.');
-    if (update && history[0].Deployment !== update.previous) throw Error('La producción de Pages ha cambiado.');
-    const archive = backupSite(backup, bundle, update?.cutoff);
+    if (history[0].Deployment !== previous) throw Error('La producción de Pages ha cambiado.');
+    const archive = backupSite(backup, bundle, cutoff);
     const { id, sha: recorded } = post('', { ref: sha, environment: 'production', auto_merge: false,
       production_environment: true, description: `MundiFlux ${label}`,
-      payload: { version: tag, archive_sha256: archive, cutoff: update?.cutoff, edition: bundle.edition } });
+      payload: { version: tag, archive_sha256: archive, cutoff, edition: bundle.edition } });
     if (!Number.isSafeInteger(id) || recorded !== sha) throw Error('GitHub no confirmó el despliegue.');
     console.log(`GitHub Deployments: ${id}`);
     const statuses = `/${id}/statuses`;
