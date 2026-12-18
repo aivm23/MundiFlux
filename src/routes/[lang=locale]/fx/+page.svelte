@@ -14,7 +14,7 @@
   let { data }: PageProps = $props();
   const { lang, t, date, index, price } = $derived(ui());
   const other = $derived(lang === 'es' ? 'en' : 'es');
-  let fragment = $state('');
+  let fragment = $state<string>();
   let sessions = $state.raw<Session[]>([]);
   const days = $derived(sessions.map(s => s.date));
   let selected = $state.raw<Selection | null>(null);
@@ -91,7 +91,8 @@
         <button onclick={() => method.showModal()} aria-label={t.method}><Icon name="book" /><span>{t.method}</span></button>
       </nav>
       <div class="actions">
-        <a class="language" href="/{other}/fx/{fragment}" lang={other} hreflang={other}
+        <a class="language" lang={other} hreflang={other} aria-disabled={fragment === undefined}
+          href={fragment === undefined ? undefined : `/${other}/fx/${fragment}`}
           aria-label={other === 'en' ? 'English' : 'Español'}>{other.toUpperCase()}</a>
         <button class="theme" onclick={() => dark = !dark} aria-pressed={dark} aria-label={t.theme}><Icon name={dark ? 'sun' : 'moon'} size={20} /></button>
         <button class="solid" disabled={!selected} onclick={share} aria-label={t.share} title={t.copy}>

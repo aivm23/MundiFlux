@@ -86,3 +86,32 @@ test('both static pages declare their own language, original source and method w
   }
   await context.close();
 });
+
+test('a shared comparison cannot lose its fragment before hydration', async ({ page }) => {
+  await page.goto('/es/fx/');
+  await page.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await expect(page).toHaveURL(/at=2015-01-15/);
+  const target = new URL(page.url());
+  target.pathname = '/en/fx/';
+
+  let release!: () => void;
+  const paused = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/*.js', async route => {
+    await paused;
+    await route.continue();
+  });
+  try {
+    await page.reload({ waitUntil: 'commit' });
+    const control = page.locator('header .language');
+    await expect(control).toBeVisible();
+    await expect(control).not.toHaveAttribute('href');
+  } finally {
+    release();
+  }
+
+  const english = page.getByRole('link', { name: 'English' });
+  await expect(english).toHaveAttribute('href', target.pathname + target.hash);
+  await english.click();
+  await expect(page).toHaveURL(target.href);
+  await expect(page.getByTestId('change')).toHaveText('+16.83%');
+});
