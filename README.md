@@ -34,6 +34,10 @@ Elige un par en los selectores o pulsa una fila de la clasificación para cambia
 
 Con el sitio compilado y Chromium instalado en `/usr/bin/chromium`, ejecuta `pnpm exec playwright test --project=chromium`. Las pruebas sirven temporalmente la compilación en el puerto 4173.
 
+## Piloto local sin conexión al BCE
+
+`pnpm test` incluye una simulación de cinco sesiones previstas con ZIP sintéticos. Comprueba el festivo sin filas artificiales, una caída, truncamiento, revisión histórica en cuarentena y omisión del trabajo. El control de retrasos compara la última sesión confirmada con las que ya deberían haberse recibido: una ausente indica retraso y dos o más indican incidencia. El calendario es de prueba; no hay programador ni alertas externas.
+
 ## Entregas para probar
 
 1. **Comparación local.** Abrir CHF/EUR, recorrer la serie y cotejar el resultado con la tabla.
