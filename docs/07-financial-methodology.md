@@ -1,0 +1,107 @@
+# 07 · Qué mide la fortaleza de una moneda
+
+**Una moneda no tiene una rentabilidad cambiaria absoluta.** Proponemos medir su apreciación nominal contra una cesta común y, al lado, contar frente a cuántas monedas sube. La primera cifra resume magnitud; la segunda, amplitud. Un movimiento grande frente a una sola moneda puede dominar la primera y no la segunda. No miden entradas de capital, rentabilidad con intereses ni valor fundamental.
+
+Convención propuesta **MF-FX 1.0**, pendiente de aprobación. Cálculos propios salvo donde se indica. [Decisión y alternativas](adr/0002-medida.md) · [evidencia reproducible](11-performance-and-benchmarks.md) · [pruebas](10-security-and-quality.md). Fuentes consultadas el 17-12-2026 UTC.
+
+## 1. Una cotización que se pueda leer en voz alta
+
+Sea $q_i(t)>0$ el número de unidades de la moneda $i$ que se obtienen por una unidad del numerario de publicación. En el [BCE](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html), $q_{EUR}=1$ **por identidad**, no por observación. En esta notación `i/j` siempre significa «1 i compra X j».
+
+$$
+X_{i/j}(t)=q_j(t)/q_i(t),\quad X_{i/i}=1,\quad X_{i/j}X_{j/k}=X_{i/k}.
+$$
+
+Si EUR/USD sube, el EUR se aprecia frente al USD. Si sube $q_{USD}$, el USD se deprecia frente al EUR. El 02-01-2024, 1 EUR = 1,0956 USD = 0,9305 CHF; por tanto 1 USD ≈ 0,849306 CHF. No son cotizaciones ejecutables: no incluyen diferencial comprador/vendedor, comisiones ni sincronía de mercados fuera del corte del BCE.
+
+Para dos fechas válidas $a,t$ definimos el logaritmo de la apreciación contra el numerario y el retorno bilateral:
+
+$$
+y_i=\ln q_i(a)-\ln q_i(t),\qquad r_{ij}=\ln\frac{X_{i/j}(t)}{X_{i/j}(a)}=y_i-y_j,\qquad R_{ij}=\exp(r_{ij})-1.
+$$
+
+Los logaritmos se suman entre intervalos; los factores brutos se multiplican. $r_{ji}=-r_{ij}$ pero $R_{ji}=-R_{ij}/(1+R_{ij})$: +25 % al invertir corresponde a −20 %, no a −25 %. No sumar porcentajes simples. Usar `log1p` y `expm1` cuando proceda y redondear solo al presentar.
+
+## 2. El índice común
+
+Universo ordenado MF11: EUR, USD, CHF, GBP, JPY, CNY, CAD, AUD, NZD, SEK, NOK. Pesos positivos, fijos, suma uno; inicialmente $w_j=1/11$. El usuario selecciona lo que **ve**, no altera la cesta. Para toda moneda:
+
+$$
+\mu=\sum_j w_j y_j,\quad g_i=y_i-\mu=\sum_jw_jr_{ij},\quad I_i(t;a)=100\exp(g_i)=100\prod_j\left(\frac{X_{i/j}(t)}{X_{i/j}(a)}\right)^{w_j}.
+$$
+
+El término propio vale uno en el producto. Es un índice geométrico, **no** una cartera negociable con pesos monetarios constantes. Un promedio aritmético de factores no conserva inversión: para 2 y 1/2 devuelve 1,25 aun cuando sus logaritmos se compensan. Para una cartera real sí importan los pesos económicos y la estrategia de rebalanceo.
+
+**Propiedades útiles para desarrollo y revisión:**
+
+1. Base: $I_i(a;a)=100$. Cambiar base a $b$ equivale a $100I_i(t;a)/I_i(b;a)$ con la misma metodología y soporte. Ampliar la vista no mueve la base. Un nivel 112 significa +12 % desde la base, no un 12 % de sobrevaloración.
+2. Independencia: si se recotiza $q'_i(t)=c(t)q_i(t)$ con el mismo $c(t)>0$ para todos, cada $y'_i=y_i+\ln c(a)-\ln c(t)$. El sumando común también entra en $\mu$ y desaparece. Requiere mismos cortes, fechas y cifras sin redondeos intermedios. Cambiar proveedor o pesos **no** es cambiar numerario.
+3. Centro: $\sum_i w_i g_i=0$ y $\prod_i(I_i/100)^{w_i}=1$. La media aritmética de niveles no tiene por qué ser 100. El centro es una restricción de construcción, no un precio objetivo.
+4. Lectura cruzada: $I_i/I_j=\exp(y_i-y_j)=1+R_{ij}$. La diferencia de logaritmos separa el movimiento del par en dos movimientos frente a la misma referencia. No reparte causalidad. Con pesos comunes fijos, el orden de las monedas en dos fechas tampoco depende de la elección de pesos; sí cambian sus niveles y signos individuales.
+5. Amplitud: $B_i=\#\{j\ne i:r_{ij}>0\}/(n-1)$. Mostrar «sube frente a 7 de 10», empates por separado. Comparar $q_i(a)q_j(t)$ con $q_i(t)q_j(a)$ conservando coeficientes enteros y ajustando ambas escalas decimales a la misma potencia de diez. Igualdad exacta → empate, mismo puesto y desempate visual alfabético, sin convertir el empate en una victoria. No usar el porcentaje redondeado ni el binario para ordenar. Si falta una entrada del panel no cambiar denominador. **No es evidencia independiente del puesto:** sin empates, con los mismos extremos, ganar a `n − puesto` monedas es una identidad. El contador traduce el puesto a una frase. Para saber si una sola contraparte explica gran parte del resultado, inspeccionar las contribuciones $w_j r_{ij}$ y la mediana bilateral, no sumar votos y clasificación.
+
+## 3. La alternativa «todas las demás» no es idéntica
+
+Si para cada $i$ se elimina su propio peso y se renormaliza el resto, el resultado logarítmico es
+
+$$
+h_i=\sum_{j\ne i}\frac{w_j}{1-w_i}r_{ij}=\frac{g_i}{1-w_i}.
+$$
+
+En una cesta equiponderada, $h_i=n g_i/(n-1)$: misma ordenación y signo, 10 % más de amplitud **logarítmica** con once monedas. El cociente de niveles queda elevado a $11/10$ y deja de ser el factor del par. Con pesos distintos incluso la ordenación puede cambiar. Si cada país tiene socios y pesos propios ni siquiera se aplica esa reescala común. Ambas opciones son invariantes al numerario; la decisión es de interpretación.
+
+**Contraejemplo mínimo:** A gana 21 % frente a B y C, que no varían entre sí. Con referencia común A marca $100(1,21)^{2/3}$ y B y C $100(1,21)^{-1/3}$; el cociente es 1,21. Excluyéndose, A marca 121 y B 90,9091; su cociente es 1,331. Comparar esas dos líneas como si el par hubiera ganado 33,1 % sería falso. Contra una sola moneda fija B se obtiene otro gráfico válido: B permanece en 100 por definición, no por estabilidad económica.
+
+## 4. Tres preguntas con datos del BCE
+
+Cálculos propios sobre el [corte medido](11-performance-and-benchmarks.md), sin interpolación. Inicio y fin son observaciones comunes. Ejemplos retrospectivos, no señales operativas.
+
+| Periodo | CHF / EUR, retorno bilateral | Índice CHF | Índice EUR | CHF gana frente a | Lectura |
+|---|---:|---:|---:|---:|---|
+| 02 → 03 enero 2024 | −0,1824 % | 99,9284 | 100,1110 | 5/10 | CHF retrocede frente al EUR aunque mejora frente a la mitad del resto. |
+| 14 → 15 enero 2015 | +16,8288 % | 114,0007 | 97,5793 | 10/10 | Apreciación amplia en el episodio del [fin del cambio mínimo del BNS](https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2015/pre_20150115/publications0_en/pre_20150115.en.pdf). No eliminar por atípico. |
+| 02 enero 2014 → 02 enero 2024 | +32,2622 % | 134,4814 | 101,6778 | 10/10 | CHF lidera y USD le sigue (126,7539); el EUR también supera 100. No hace falta que el euro caiga frente a la cesta. |
+
+**Últimos diez años al corte de la investigación:** entre el 16-12-2016 (el 17 fue sábado) y el 17-12-2026, los niveles MF11 calculados fueron CHF 127,50; CNY 111,57; GBP 110,37; EUR 110,31; USD 107,51; CAD 99,58; SEK 95,26; AUD 94,45; NOK 92,91; NZD 81,85; JPY 78,83. El CHF lideró entre **estas once**, no entre todas las divisas del mundo. Ganó un 15,58 % frente al EUR. Cálculo propio contrastado por dos vías en [11](11-performance-and-benchmarks.md); sin intereses ni inflación.
+
+Para la consulta móvil «últimos diez años»: partir del último cierre completo, restar diez años civiles (29-02 → 28-02 si procede), usar el último día común **no posterior** a la fecha solicitada con el calendario previsto, indicar ambas fechas. Nunca saltar por encima de un fallo de datos como si fuera festivo. La comparación de crisis usa ventanas declaradas antes/después, marca la fuente del evento, muestra la sensibilidad a mover la base y no implica causalidad.
+
+## 5. Comercio, inflación y poder de compra
+
+- **NEER de la moneda i:** $100\exp(\sum_j w_{ij}r_{ij})$ para pesos fijos por socio en un tramo. No asumir que importaciones bilaterales equivalen a competencia exterior. El [BIS](https://data.bis.org/topics/EER) usa comercio manufacturero, doble ponderación por competencia en terceros mercados y ventanas trienales; el [BCE](https://www.ecb.europa.eu/mopo/eaec/eer/html/index.en.html) aporta otra referencia para el euro. Preferir serie oficial identificada a una réplica aproximada. Rebasar para comparar no iguala coberturas ni metodologías.
+- **REER, convención subida = apreciación real:** sea $p_i=\ln(P_i(t)/P_i(a))$ con $P_i$ índice de precios comparable. El bien interno relativo en moneda del socio varía como $X_{i/j}P_i/P_j$; por tanto $r^{real}_{ij}=r_{ij}+p_i-p_j$. Agregar con los mismos pesos por tramo. Con tipo estable, precios internos +5 % y externos +2 %, la apreciación real es $1,05/1,02-1=2,94$ %. Puede indicar encarecimiento relativo, no enriquecimiento de los residentes. En el ejemplo, el poder de compra interno de una unidad cae 4,76 %. Si además la moneda cae un 1 % nominal, el factor real bilateral es $0,99 × 1,05 / 1,02$ y aún se aprecia un 1,91 % real. Especificar IPC, deflactor o costes laborales; no intercambiarlos.
+- **Poder de compra interno:** una unidad monetaria compra $P_i(a)/P_i(t)$ de su cesta local. El rendimiento real del inversor es $(1+R_{inv})P_{inv}(a)/P_{inv}(t)-1$. No aplicar sin más el signo del REER. No derivar paridades de poder de compra en niveles a partir de índices de precios normalizados.
+- **Frecuencia:** si se construye una variante experimental común, emplear periodos mensuales completos y una convención explícita (p. ej. media geométrica de niveles diarios sobre fechas comunes), IPC de nivel no desestacionalizado y geografía correspondiente, no una tasa interanual como nivel. Eurozona no es Alemania. No interpolar hacia atrás el IPC de fin de mes ni extender el último como observado. Mostrar fecha de publicación más tardía entre insumos. Separar MF11 real experimental del REER oficial.
+
+## 6. Muestras y estadística
+
+Para el retorno logarítmico diario de fuerza $z_{i,d}=\ln(I_i(d)/I_i(d-1))$, considerar **sesiones previstas consecutivas**. Fin de semana entre dos sesiones válidas no es un hueco. Si falta una sesión esperada, romper el tramo diario y no introducir ceros. Un cambio acumulado entre extremos observados sigue siendo calculable con cesta fija; rotular la discontinuidad.
+
+| Pregunta | Convención propuesta | Lo que puede engañar |
+|---|---|---|
+| ¿Es volátil? | $s_i=\sqrt{\sum_d(z_{i,d}-\bar z_i)^2/(k-1)}$; anualizar por $\sqrt{252}$ en diario, $\sqrt{52}$ semanal o $\sqrt{12}$ mensual. | Escalado convencional, no predicción si hay autocorrelación o saltos. Mostrar frecuencia, periodo y número de observaciones. |
+| ¿Se mueven juntas? | Pearson en los últimos 60 retornos completos, no niveles: $\rho_{ij}=\sum (z_i-\bar z_i)(z_j-\bar z_j)/[(k-1)s_i s_j]$. Ventana termina en la sesión seleccionada; 61 niveles. | Varianza nula o ventana corta → no disponible. Misma muestra en toda la matriz, no eliminación por par. Probar estabilidad a 20 y 252 antes de afirmar persistencia. |
+| ¿Se separan? | Dispersión transversal $D=\sqrt{\sum_i w_i g_i^2}$ sobre horizonte común; mostrar también rango intercuartílico para resistir extremos. | No es volatilidad temporal. Un valor alto no anticipa convergencia. |
+| ¿Cambió el régimen? | Superponer fechas institucionales verificadas y resumir volatilidad, amplitud y correlación por tramos. En análisis posterior, detectar quiebres con ventanas y umbral fijados antes, y validar fuera de muestra. | Detección retrospectiva ≠ predicción; etiquetar la fecha de detección además de la del posible quiebre. Múltiples pares y ventanas solapadas crean coincidencias. |
+
+**Dependencia inducida:** $\sum w_i z_i=0$ implica covarianza singular. Incluso si los retornos latentes fueran independientes e idénticos, al restarles la media equiponderada su correlación teórica sería $-1/(n-1)$. Compartir USD como referencia puede introducir, al contrario, correlación positiva. Mostrar siempre referencia; complementar con volatilidad del cruce $z_i-z_j$. No dibujar flechas causales ni inferir diversificación de una semana.
+
+## 7. Cambios de cesta y sesgo temporal
+
+Elegir monedas actuales mirando atrás introduce sesgo de selección y supervivencia. MF11 es una descripción retrospectiva **de esas once**, no «el mundo». No enlazar MF10 antes de 2005. Una redenominación exige conversión documentada y fecha efectiva; una desaparición o suspensión no justifica fijar el valor. Distinguir CNY de CNH y países de monedas compartidas.
+
+Si cambia la cesta, nueva versión y periodo de solapamiento. Si se pide una serie encadenada, mantener pesos anteriores hasta el cierre de enlace y aplicar los nuevos al siguiente retorno: $I_i(t)=I_i(t-1)\exp[\sum_j w_{ij,t-1}r_{ij,t}]$. La entrada nueva arranca con base explícita, sin inventar pasado. Publicar contribuciones y vigencias. Con pesos comunes variables se conservan diferencias bilaterales en soporte común, pero no un centro de niveles necesariamente igual a 100 con los pesos finales. Para simulaciones, usar solo pesos ya publicados. El BIS ilustra el riesgo: para 2009 utiliza también comercio de 2010. Una descarga actual no reconstruye lo que se conocía entonces.
+
+## 8. Impacto sobre inversiones: especificación independiente
+
+Para un activo con retorno total $R_A$ en su moneda A y un inversor en B, definir $F=X_{A/B}(t)/X_{A/B}(a)-1$. Sin flujos intermedios, cobertura ni costes:
+
+$$
+R_B=(1+R_A)(1+F)-1=R_A+F+R_AF,\qquad R_A^*=\frac{1+R_{objetivo}}{1+F}-1.
+$$
+
+Mostrar por separado activo, cambio e interacción, o «efecto total del cambio» $R_B-R_A=(1+R_A)F$, nunca sumar ambos desgloses. Con activo +10 % y divisa −20 %, resultado −12 %, efecto total −22 puntos; para quedar a cero necesita +25 %. $F\le-1$ no admite compensación finita. Para tipo invertido invertir factores, no signos.
+
+- Cartera sin movimientos: $R=\sum_k a_k[(1+R_k)(1+F_k)-1]$ para pesos iniciales en la moneda del inversor, suma uno incluyendo efectivo, sin apalancamiento. Ejemplo 60 % en el caso anterior y 40 % en efectivo B al 0 % → −7,2 %. Simular primero cada exposición; no promediar el FX aislado.
+- Con rebalanceos, encadenar factores por subperiodo con los pesos vigentes; con aportaciones separar retorno ponderado por tiempo de TIR. Convertir distribuciones en su fecha o especificar reinversión local. La divisa de cotización de un fondo no revela la exposición de sus subyacentes. Coberturas, fiscalidad y carry necesitan datos adicionales.
+- Interfaz futura: valores, códigos de moneda, convención y fechas entran; desglose y diagnósticos salen. Sin red, DOM, persistencia ni clases de ValorGrid. Importes nunca en URL. Extraer paquete solo tras validar dos consumidores y definir compatibilidad de precisión, moneda y cortes.

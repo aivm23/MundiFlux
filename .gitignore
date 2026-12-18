@@ -1,0 +1,12 @@
+# Salida local y dependencias
+node_modules/
+.svelte-kit/
+build/
+playwright-report/
+test-results/
+
+# Estado del operador y seguimiento privado
+.env
+.env.*
+/odd/
+*.zip

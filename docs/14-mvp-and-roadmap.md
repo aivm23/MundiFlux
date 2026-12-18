@@ -1,0 +1,32 @@
+# 14 · Primer producto y criterios para avanzar
+
+**MVP: una persona puede responder «¿fue el CHF, el EUR o ambos?» y compartir una comparación reproducible.** La aplicación puede ser pequeña sin perder trazabilidad. Son etapas propuestas, no tareas iniciadas ni fechas comprometidas. La implementación empieza solo después de revisión humana.
+
+## Qué entra y qué no
+
+- Entran los once códigos de [MF11](07-financial-methodology.md), serie diaria común del BCE, fortaleza nominal equiponderada con base editable, lectura del cambio bilateral, amplitud, ordenación y matriz de cruces como vista alternativa. Un solo panel y un método versionado.
+- Entran dos líneas iniciales, selector de intervalo y paso por sesión, un episodio CHF de enero de 2015, tabla, estado de actualización, explicación y fuentes, enlace fijado, español e inglés, móvil y escritorio, temas y teclado. La matriz puede ofrecer en móvil lectura por fila, nunca ocultar la información.
+- Entran verificación de entradas, captura autorizada, promoción completa, restauración y observabilidad mínima. La actualización operativa debe poder automatizarse, aunque la validación inicial pueda ser manual.
+- **No** entran tiempo real, alertas, cestas personalizadas, IPC interpolado, predicciones, cuentas, carteras, API pública, base de datos de usuarios, exportación masiva, streaming, reproducción automática, redes o 3D. No se llama «flujo de capital» a un cambio de precio.
+
+## Secuencia propuesta
+
+| Hito | Resultado que se revisa | Criterio verificable para continuar |
+|---|---|---|
+| 0 · Decidir | Ratificar límites del MVP, identidad, fuente, método y licencias. | Decisiones registradas en [ADR](00-executive-summary.md). Sin autorización de uso de datos, solo fixtures sintéticos; sin conformidad humana no comenzar producto. |
+| 1 · Corte vertical local | Un ZIP autorizado o muestra sintética → edición → comparación en tabla sin red externa. | Mismos bytes a entradas fijas. Para el corte medido, 5 561 fechas comunes y los cuatro intervalos de [07](07-financial-methodology.md) reproducidos; para otra edición justificar diferencias. Cambiar numerario no cambia resultados. |
+| 2 · Explorador | [Partitura](08-data-visualization.md), rango, regla, orden y cruce en una selección compartida. | Ocultar una línea o ampliar no cambia niveles. Mover el cursor actualiza las tres lecturas. Enlace abierto en otro navegador restaura cifras de la edición y método o explica por qué no puede restaurarlos. Cubrir ausencia, edición antigua y estado de carga. |
+| 3 · Comprensión y acceso | ES/EN, claro/oscuro, lector, teclado, móvil y episodio anotado. | Pasar [controles](10-security-and-quality.md) y [presupuestos](11-performance-and-benchmarks.md) en equipo identificado. Prueba formativa propuesta con cinco personas: al menos cuatro identifican signo, base y amplitud sin ayuda; si alguien infiere una transferencia comprobada, revisar el texto antes de publicar. No es una inferencia estadística. |
+| 4 · Piloto de operación | Actualización automática y restauración en entorno aislado; todavía sin lanzamiento público. | Cinco sesiones previstas consecutivas correctamente procesadas, festivo simulado sin fila artificial, caída, truncamiento, corrección retroactiva, doble promoción y restauración ensayados. Alerta comprobada ante omisión del programador. Archivo y gasto aceptados. Probar solapamiento en ambos sentidos y recuperación del sitio completo, no solo de datos. Repetir las medidas con el formato legalmente autorizado. |
+| 5 · Decisión de lanzamiento | Paquete estático portable, datos autorizados y atribuidos. | Revisar seguridad, accesibilidad, derechos, condiciones del alojamiento, identidad y copia independiente. **La publicación exige autorización separada.** |
+| 6 · FX analítico | Volatilidad, dispersión, correlaciones, reproducción controlada y exportaciones permitidas. | Comparación con oráculo, ventana y n visibles, sin correlación en muestras insuficientes; pausa y tabla equivalentes. Descargar valores completos, no trazado reducido. |
+| 7 · Tipos efectivos y precios | NEER/REER oficiales junto al índice común; precios mensuales publicados. | Frecuencia, signo, pesos, revisiones y fuentes visibles. Frente a un corte anterior a publicación, el IPC futuro no aparece. No llamar REER a una simple deflación de cartera. |
+| 8 · Inversiones | Escenarios locales sin datos de cartera en servidor. | Composición, compensación y desglose multimoneda comprobados. Solo extraer paquete independiente si otro consumidor verifica los mismos vectores. |
+| 9 · Capital, condicional | Una serie de compras y ventas TIC con una contraparte y periodo definidos; TFF solo como posicionamiento. | Verificar archivo de transacciones, discontinuidad de 2023, signo y conciliación de totales. Prohibir flechas basadas en diferencias de saldos. No afirmar cobertura mundial. |
+| 10 · Liquidity, condicional | Piloto de una serie de balance o curva oficial, sin «liquidez global» inventada. | Verificar unidades, vencimientos, FX de conversión, consolidación y política de revisiones. Solo agregar con definición defendible y cobertura comparable. |
+
+Los hitos 6–10 no son compromisos de alcance. Priorizar el siguiente según preguntas reales y coste de mantenimiento. Antes de cualquier integración con otro repositorio, presentar una propuesta independiente con versiones, derechos y pruebas, no importar configuraciones ajenas.
+
+## Instrucciones para el primer encargo futuro
+
+Leer primero el [informe](00-executive-summary.md) y el ADR del área. Para un cambio de fórmula, partir de la definición y del caso independiente de 07 y 10; para un proveedor, de permisos y muestra de 05 y contrato de 06. Cambiar la definición en un único lugar, enlazar desde el resto y documentar si exige nueva edición. El prototipo no debe convertirse accidentalmente en publicación ni adoptar un servicio para resolver un problema aún no medido.
