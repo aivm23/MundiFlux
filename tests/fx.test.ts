@@ -69,6 +69,11 @@ test.each([
   await expect(readHistory(data, await digest(data))).rejects.toThrow(error);
 });
 
+test('an oversized archive keeps the rejection used by the pilot and prerender', async () => {
+  await expect(identifyHistory(new Uint8Array(2_000_001)))
+    .rejects.toThrow('No coincide la huella de la edición del BCE.');
+});
+
 test('an original gets an identity at intake and an independent check on replay', async () => {
   const data = zip(header, row.replace('0.9000', '0.90000000'), earlier);
   const edition = await identifyHistory(data);

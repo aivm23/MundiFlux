@@ -38,6 +38,7 @@ export async function installHistory(target: URL, bytes: Uint8Array) {
   // The exclusive file is both staging area and lock. Never remove another writer's file.
   const file = await open(pending, 'wx');
   let moved = false;
+  let failure: unknown;
   try {
     try {
       const active = await installed(target);
@@ -54,7 +55,17 @@ export async function installHistory(target: URL, bytes: Uint8Array) {
     await rename(pending, target);
     moved = true;
     return candidate;
+  } catch (error) {
+    failure = error;
+    throw error;
   } finally {
-    if (!moved) await unlink(pending);
+    if (!moved) {
+      try {
+        await unlink(pending);
+      } catch (cleanup) {
+        if (failure instanceof Error) throw new AggregateError([failure, cleanup], failure.message);
+        throw cleanup;
+      }
+    }
   }
 }

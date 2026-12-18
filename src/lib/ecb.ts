@@ -14,7 +14,7 @@ const quotePattern = new RegExp(String.raw`^\d{1,8}(\.\d{1,${quoteDecimals}})?$`
 
 // Intake establishes an identity. Replay must instead check an independent reference.
 export async function identifyHistory(input: Uint8Array) {
-  if (input.length > archiveLimit) throw new Error('El ZIP supera el tamaño previsto.');
+  if (input.length > archiveLimit) throw new Error('No coincide la huella de la edición del BCE.');
   const bytes = new Uint8Array(input);
   return { id: await digest(bytes), bytes, sessions: parseHistory(bytes) };
 }

@@ -16,9 +16,9 @@ Abre `/es/fx/` en español o `/en/fx/` en inglés en la dirección que indique V
 
 `pnpm data` descarga el [ZIP histórico del BCE](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip) sin alterarlo. Comprueba formato, fechas y cotizaciones, y muestra el SHA-256 de la copia que queda instalada. La huella identifica los bytes, no autentica al proveedor. Conserva el original y su huella para reproducir la edición; Git no guarda el ZIP.
 
-**Para actualizar**, ejecuta `pnpm data` y vuelve a compilar. El importador solo sustituye el ZIP si añade sesiones comunes MF11 sin perder ni revisar las anteriores. Un corte idéntico conserva la copia instalada. Si retrocede, cambia una cotización histórica o el original no se puede leer, se detiene: contrasta las fechas y cifras con la fuente antes de sustituir nada. Este control no equivale a comprobar el calendario de publicación del BCE.
+**Para actualizar**, ejecuta `pnpm data` y vuelve a compilar. El importador solo sustituye el ZIP si añade sesiones comunes MF11 sin perder ni revisar las anteriores. El importador compara los valores decimales exactos: `0.9000` y `0.90000000` son la misma cotización. Sin sesiones nuevas conserva la copia instalada, incluso si cambia la compresión. Si retrocede, cambia una cotización histórica o el original no se puede leer, se detiene: contrasta las fechas y cifras con la fuente antes de sustituir nada. Este control no equivale a comprobar el calendario de publicación del BCE.
 
-Una segunda escritura simultánea falla con `EEXIST` sobre `src/lib/pending.zip`. Espera a que termine la primera. Si el proceso se interrumpió, comprueba que ningún importador sigue activo y aparta el temporal para inspeccionarlo antes de reintentar. No borres el histórico instalado.
+Una segunda escritura simultánea falla con `EEXIST` sobre `src/lib/pending.zip`. Espera a que termine la primera. Si el proceso se interrumpió, comprueba que ningún importador sigue activo y aparta el temporal para inspeccionarlo antes de reintentar. Si también falla la limpieza, el error muestra el motivo original y el fallo al retirar el temporal. No borres el histórico instalado.
 
 `pnpm test` usa casos sintéticos sin consultar al BCE. `pnpm check` comprueba tipos y componentes. `pnpm build` genera el sitio estático en `build/` y `pnpm preview` sirve esa compilación localmente.
 
