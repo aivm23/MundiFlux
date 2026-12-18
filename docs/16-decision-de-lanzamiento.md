@@ -28,7 +28,7 @@ El inventario `SHA256SUMS` incluye el sitio completo, esta guía y la licencia d
 
 ## Criterios del paquete privado y alcance de la beta pública
 
-La decisión de no publicar **este paquete privado** se mantiene. La [beta pública](14-mvp-and-roadmap.md) es otra entrega. Combina una base original y, cuando existen, [novedades con sus propias huellas](06-data-engineering.md#ciclo-diario-del-bce). Su [recuperación diaria](06-data-engineering.md#recuperar-una-edición-diaria) no utiliza este paquete privado. Para cerrar la beta se comprobó la publicación de una versión, la incorporación de una sesión real del BCE y una activación programada sin sesiones pendientes. Estas comprobaciones orientan la operación:
+La decisión de no publicar **este paquete privado** se mantiene. La [beta pública](14-mvp-and-roadmap.md) es otra entrega. Combina una base original y, cuando existen, [novedades con sus propias huellas](06-data-engineering.md#ciclo-diario-del-bce). Su [recuperación diaria](06-data-engineering.md#recuperar-una-edición-diaria) no utiliza este paquete privado. Para cerrar la beta se comprobaron la publicación de una versión y la incorporación de una sesión real del BCE. El 18/12/2026 se ensayó por separado el temporizador con una activación adicional de prueba, sin sesiones pendientes. Al tomar la decisión de cierre no se había observado todavía una cita ordinaria de las 17:30. Estas comprobaciones orientan la operación:
 
 - **Derechos e identidad.** Confirmar permisos por uso, incluidos archivo, visualización, descarga y derivados, y autorizar la identidad que se publicará.
 - **Alojamiento y seguridad.** Aceptar condiciones, coste, registros, retención, cabeceras y política de contenido en el destino elegido. Un servidor local no reproduce una CDN.

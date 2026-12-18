@@ -124,7 +124,7 @@ Restauración: conservar también HTML, lector y dependencias compiladas, no sol
 
 El [publicador](desarrollo-y-publicacion.md#trasladar-el-publicador-a-otra-máquina) ejecuta un ciclo con `pnpm run daily` y termina. El programador y el almacén de copias pueden cambiar de máquina. Cloudflare Pages sirve el sitio estático; solo recibe una nueva edición de datos cuando hay sesiones pendientes y los datos superan las comprobaciones.
 
-La instalación inicial utiliza un temporizador de usuario de `systemd` a las **17:30 de Berlín** y una carpeta privada de Nextcloud. Con `Persistent=true` y sin sesión permanente, una cita perdida mientras el equipo está apagado o la sesión cerrada se recupera al volver a activar el temporizador. Esto no reintenta un servicio que sí arrancó y falló.
+La configuración inicial prevé un temporizador de usuario de `systemd` a las **17:30 de Berlín** y una carpeta privada de Nextcloud. El calendario permanente se habilita solo después de verificar en producción la versión estándar `v0.1.0` y su copia de ejecución. Con `Persistent=true` y sin sesión permanente, una cita perdida mientras el equipo está apagado o la sesión cerrada se recupera al volver a activar el temporizador. Esto no reintenta un servicio que sí arrancó y falló.
 
 ```mermaid
 ---
