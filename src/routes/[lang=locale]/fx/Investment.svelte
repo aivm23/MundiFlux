@@ -1,15 +1,20 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { Session } from '../../../lib/ecb.ts';
-  import { exchange } from '../../../lib/fx.ts';
+  import { currencies, exchange, type Currency } from '../../../lib/fx.ts';
   import { liquidation, purchaseSession } from '../../../lib/investment.ts';
   import { ui } from '../../../lib/i18n.ts';
   import Icon from '../../../lib/Icon.svelte';
 
   let { sessions }: { sessions: Session[] } = $props();
-  const { t, date, price, locale } = $derived(ui());
-  const money = { style: 'currency', currency: 'EUR', useGrouping: 'always' } as const;
-  const euro = $derived(new Intl.NumberFormat(locale, money));
+  const { t, date, price, locale, names } = $derived(ui());
+  let reference = $state<Currency>('EUR');
+  const places = $derived(reference === 'JPY' ? 0 : 2);
+  const money = $derived({
+    style: 'currency', currency: reference, useGrouping: 'always',
+    currencyDisplay: reference === 'EUR' ? 'symbol' : 'code'
+  } as const);
+  const value = $derived(new Intl.NumberFormat(locale, money));
   const signed = $derived(new Intl.NumberFormat(locale, { ...money, signDisplay: 'exceptZero' }));
   const percent = $derived(new Intl.NumberFormat(locale, {
     style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero'
@@ -32,8 +37,8 @@
     const index = purchaseSession(days, requested);
     return index === null ? null : sessions[index];
   });
-  const result = $derived(session && liquidation(initial, current,
-    { usdPerEuro: session.quotes.USD }, { usdPerEuro: latest.quotes.USD }));
+  const rate = ({ quotes }: Session) => ({ usdPerEuro: quotes.USD, referencePerEuro: quotes[reference] });
+  const result = $derived(session && liquidation(initial, current, rate(session), rate(latest)));
 
   async function calculate(event: SubmitEvent) {
     event.preventDefault();
@@ -48,6 +53,7 @@
   }
 
   function clear() {
+    reference = 'EUR';
     requested = initial = current = '';
     submitted = false;
   }
@@ -63,9 +69,15 @@
     <button aria-label={t.close} onclick={() => dialog.close()}><Icon name="close" /></button>
   </div>
   <p>{t.saleReference(date(latest.date))}</p>
-  <form method="dialog" autocomplete="off" novalidate oninput={() => submitted = false} onsubmit={calculate}>
+  <form method="dialog" autocomplete="off" novalidate onsubmit={calculate}
+    oninput={e => { if (e.target instanceof HTMLInputElement) submitted = false; }}>
     <label>{t.purchased}
       <input type="date" min={sessions[0].date} max={latest.date} required bind:this={purchase} bind:value={requested} />
+    </label>
+    <label>{t.referenceCurrency}
+      <select bind:value={reference}>
+        {#each currencies as code}<option value={code}>{code} · {names.of(code)}</option>{/each}
+      </select>
     </label>
     <label>{t.initialUSD}<input inputmode="decimal" required bind:value={initial} /></label>
     <label>{t.currentUSD}<input inputmode="decimal" required bind:value={current} /></label>
@@ -76,22 +88,22 @@
   </form>
   {#if result && session}
     <section aria-labelledby="proceeds" tabindex="-1" bind:this={summary}>
-      <div class="proceeds">
+      <div class="proceeds" aria-live="polite">
         <h3 id="proceeds">{t.proceeds}</h3>
-        <strong>{euro.format(result.amount('proceeds'))}</strong>
+        <strong>{value.format(result.amount('proceeds', places))}</strong>
         <b class:gain={result.gain > 0} class:loss={result.gain < 0}>
-          {t.totalGain}: {delta(result.amount('gain'))} ({change(result.returnRate)})
+          {t.totalGain}: {delta(result.amount('gain', places))} ({change(result.returnRate)})
         </b>
       </div>
       {#if requested !== session.date}<p>{t.previousRate(date(requested), date(session.date))}</p>{/if}
       <dl>
-        <div><dt>{t.entry} · {date(session.date)}</dt><dd>1 USD = {price(exchange(session.quotes, 'USD', 'EUR'))} EUR</dd></div>
-        <div><dt>{t.exit} · {date(latest.date)}</dt><dd>1 USD = {price(exchange(latest.quotes, 'USD', 'EUR'))} EUR</dd></div>
-        <div><dt>{t.initialEUR}</dt><dd>{euro.format(result.amount('cost'))}</dd></div>
-        <div><dt>{t.constantEUR}</dt><dd>{euro.format(result.amount('constant'))}</dd></div>
-        <div><dt>{t.assetGain}</dt><dd>{delta(result.amount('assetGain'))}</dd></div>
+        <div><dt>{t.entry} · {date(session.date)}</dt><dd>1 USD = {price(exchange(session.quotes, 'USD', reference))} {reference}</dd></div>
+        <div><dt>{t.exit} · {date(latest.date)}</dt><dd>1 USD = {price(exchange(latest.quotes, 'USD', reference))} {reference}</dd></div>
+        <div><dt>{t.initialCost}</dt><dd>{value.format(result.amount('cost', places))}</dd></div>
+        <div><dt>{t.constantValue}</dt><dd>{value.format(result.amount('constant', places))}</dd></div>
+        <div><dt>{t.assetGain}</dt><dd>{delta(result.amount('assetGain', places))}</dd></div>
         <div class="currency"><dt>{t.currencyEffect}</dt>
-          <dd class:gain={result.currencyEffect > 0} class:loss={result.currencyEffect < 0}>{delta(result.amount('currencyEffect'))}</dd>
+          <dd class:gain={result.currencyEffect > 0} class:loss={result.currencyEffect < 0}>{delta(result.amount('currencyEffect', places))}</dd>
         </div>
         <div><dt>{t.breakEven}</dt><dd>{change(result.breakEvenRate)}</dd></div>
       </dl>
@@ -113,9 +125,9 @@
   h2 { font-size: clamp(1.12rem, 3vw, 1.4rem); line-height: 1.2; }
   p { color: var(--muted); font-size: .88rem; line-height: 1.55; margin: 8px 0 16px; }
   form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  form > :is(label:first-child, button, p) { grid-column: 1 / -1; }
+  form > :is(button, p) { grid-column: 1 / -1; }
   label { font-weight: 700; font-size: .86rem; min-width: 0; }
-  input { width: 100%; min-width: 0; height: 44px; margin-top: 5px; padding: 0 10px; font-size: 1rem; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface); }
+  input, select { width: 100%; min-width: 0; height: 44px; margin-top: 5px; padding: 0 10px; font-size: 1rem; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface); }
   [role=alert] { color: var(--fall); margin: 0; }
   section { scroll-margin-top: 76px; margin-top: 18px; border-radius: 12px; overflow-wrap: anywhere; }
   .proceeds { background: var(--tint); border-radius: 12px; padding: 14px 18px; }

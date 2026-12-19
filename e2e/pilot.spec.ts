@@ -309,9 +309,9 @@ test('daily site serves and checks both original downloads and pins comparisons 
         expect(requests['/' + filename]).toBe('no-cache');
         expect(Object.entries(requests).find(([url]) => url.includes('eurofxref-hist'))?.[1]).toBe('force-cache');
         // The XML gives 1.10 USD per EUR; the last daily ZIP gives 1.20.
-        const calculator = en ? 'USD → EUR investment' : 'Inversión USD → EUR';
+        const calculator = en ? 'USD investment' : 'Inversión en USD';
         await expect(noJS.getByRole('button', { name: calculator })).toHaveCount(0);
-        const launch = page.getByRole('button', { name: calculator });
+        const launch = page.getByRole('button', { name: calculator, exact: true });
         await expect(launch).toBeVisible();
         await launch.click();
         const dialog = page.getByRole('dialog');
@@ -334,6 +334,19 @@ test('daily site serves and checks both original downloads and pins comparisons 
           'Resultado del activo a cambio fijo', '+20,00 €', 'Efecto total del dólar', '−10,00 €',
           'Rendimiento en USD para recuperar el coste', '+9,09 %'
         ]);
+        // The verified XML and daily ZIP also supply 1.00 and 0.80 CHF per EUR.
+        const reference = dialog.getByRole('combobox', { name: en ? 'Reference currency' : 'Moneda de referencia' });
+        await reference.selectOption('CHF');
+        await expect(result.locator('strong')).toHaveText(en ? 'CHF 88.00' : '88,00 CHF');
+        await expect(result.locator('b')).toHaveText(en ? 'Total return: −CHF 12.00 (−12.00%)' : 'Resultado: −12,00 CHF (−12,00 %)');
+        await expect(result.locator('dd')).toHaveText(en ? [
+          '1 USD = 0.90909 CHF', '1 USD = 0.66667 CHF', 'CHF 100.00', 'CHF 120.00',
+          '+CHF 20.00', '−CHF 32.00', '+36.36%'
+        ] : [
+          '1 USD = 0,90909 CHF', '1 USD = 0,66667 CHF', '100,00 CHF', '120,00 CHF',
+          '+20,00 CHF', '−32,00 CHF', '+36,36 %'
+        ]);
+        await reference.selectOption('EUR');
         // 119.97 / 1.20 = 99.975 EUR. Round the proceeds and the loss independently.
         const value = dialog.getByLabel(en ? 'Current value in USD' : 'Valor actual en USD');
         await value.fill('119.97');

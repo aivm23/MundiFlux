@@ -13,8 +13,8 @@ export function purchaseSession(days: string[], requested: string) {
   return i;
 }
 
-// Keep the original ECB divisor. Its reciprocal usually has no finite decimal expansion.
-type Rate = number | { usdPerEuro: string };
+// Keep both ECB quotes: their ratio may have no finite decimal expansion.
+type Rate = number | { usdPerEuro: string; referencePerEuro?: string };
 
 // Preserve decimal inputs without rounding intermediate values or inverting a float.
 function fraction(value: number) {
@@ -26,8 +26,9 @@ function fraction(value: number) {
 
 function rate(value: Rate) {
   if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? fraction(value) : null;
-  const divisor = units(value.usdPerEuro);
-  return divisor > 0n ? [units('1'), divisor] : null;
+  const reference = units(value.referencePerEuro ?? '1');
+  const usd = units(value.usdPerEuro);
+  return reference > 0n && usd > 0n ? [reference, usd] : null;
 }
 
 function amount(value: string | number) {
@@ -40,7 +41,7 @@ function amount(value: string | number) {
 }
 
 // Signed decimal for Intl, rounded once with ties away from zero.
-function decimal(n: bigint, d: bigint, places: 2 | 4) {
+function decimal(n: bigint, d: bigint, places: 0 | 2 | 4) {
   const magnitude = (n < 0n ? -n : n) * 10n ** BigInt(places);
   const rounded = (2n * magnitude + d) / (2n * d);
   return `${n < 0n ? -rounded : rounded}e-${places}` as `${number}`;
@@ -62,17 +63,20 @@ export function liquidation(initial: string | number, current: string | number, 
     currencyEffect: proceeds - constant,
     gain: proceeds - cost
   };
-  const euros = (value: bigint) => Number(value) / Number(divisor);
+  // Preserve exact whole amounts even when both products exceed Number.MAX_SAFE_INTEGER.
+  const numeric = (value: bigint) => value % divisor === 0n
+    ? Number(value / divisor)
+    : Number(value) / Number(divisor);
   const result = {
-    cost: euros(cost), constant: euros(constant), proceeds: euros(proceeds),
-    assetGain: euros(values.assetGain), currencyEffect: euros(values.currencyEffect), gain: euros(values.gain),
+    cost: numeric(cost), constant: numeric(constant), proceeds: numeric(proceeds),
+    assetGain: numeric(values.assetGain), currencyEffect: numeric(values.currencyEffect), gain: numeric(values.gain),
     factor: Number(proceeds) / Number(cost),
     breakEvenFactor: Number(buy) / Number(sell)
   };
   if (!Object.values(result).every(Number.isFinite)) return null;
   return {
     ...result,
-    amount: (field: keyof typeof values) => decimal(values[field], divisor, 2),
+    amount: (field: keyof typeof values, places: 0 | 2 = 2) => decimal(values[field], divisor, places),
     returnRate: decimal(values.gain, cost, 4),
     breakEvenRate: decimal(buy - sell, sell, 4)
   };

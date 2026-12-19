@@ -12,6 +12,29 @@ test('liquidation separates the asset at the entry rate and the full FX effect',
   expect(result.factor).toBeCloseTo(1.136842105263158, 12);
 });
 
+test('USD sales use both original quotation ratios, including cross-currency costs and returns', () => {
+  const buy = { usdPerEuro: '1.10', referencePerEuro: '0.9900' };
+  const sell = { usdPerEuro: '1.20', referencePerEuro: '0.8000' };
+  const sale = liquidation('110', '132', buy, sell)!;
+  expect(sale).toMatchObject({
+    cost: 99, constant: 118.8, proceeds: 88, assetGain: 19.8, currencyEffect: -30.8, gain: -11
+  });
+  expect(Number(sale.returnRate)).toBe(-0.1111);
+  expect(Number(sale.breakEvenRate)).toBe(0.35);
+  expect(liquidation('110', '132', buy, { ...sell, referencePerEuro: '0' })).toBeNull();
+  expect(liquidation('110', '132', { usdPerEuro: '1.10' }, { usdPerEuro: '1.20' }))
+    .toMatchObject({ cost: 100, proceeds: 110, currencyEffect: -10, gain: 10 });
+});
+
+test('yen proceeds round directly to whole units, not first to cents', () => {
+  const sale = liquidation('1', '1', { usdPerEuro: '2', referencePerEuro: '201.99' },
+    { usdPerEuro: '2', referencePerEuro: '200.99' })!;
+  // Exact cost 100.995, proceeds 100.495 and loss 0.5.
+  expect(Number(sale.amount('cost', 0))).toBe(101);
+  expect(Number(sale.amount('proceeds', 0))).toBe(100);
+  expect(Number(sale.amount('gain', 0))).toBe(-1);
+});
+
 test('the total rounds half a cent away from zero without subtracting rounded euro amounts', () => {
   const euro = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' });
   const sale = liquidation(100, 100.05, 0.95, 0.90)!;

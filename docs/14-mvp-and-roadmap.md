@@ -29,13 +29,15 @@ Los hitos 6–10 no son compromisos de alcance. Priorizar el siguiente según pr
 
 ## Si vendo hoy, ¿cuánto recibo en euros?
 
-**Simulador del hito 8.** «Invertí en dólares en 2023 y aún mantengo la inversión. ¿Cuánto ganaría o perdería por el cambio si vendiera en euros?» Abre **Inversión USD → EUR** junto a la fecha de los datos. Indica el día de compra y los importes inicial y actual en USD, sin separadores de miles. Pulsa **Calcular**. Si el día elegido fue de cierre, verás la fecha de la sesión anterior. La venta usa la última referencia disponible de la edición, aunque el gráfico muestre otro intervalo. Ambas referencias se expresan en euros por dólar. No son precios de ejecución.
+**Simulador del hito 8.** «Invertí en dólares en 2023 y aún mantengo la inversión. ¿Cuánto ganaría o perdería por el cambio si vendiera en euros?» Abre **Inversión en USD** junto a la fecha de los datos o **Simular venta** en las preguntas. Indica el día de compra y los importes inicial y actual en USD, sin separadores de miles. Elige tu **Moneda de referencia** (EUR por defecto) y pulsa **Calcular**. Puedes cambiar entre las once monedas de MF11 sin volver a escribir los importes. En USD no hay efecto cambiario.
 
-Comparar el valor actual convertido al tipo de venta con ese mismo valor al tipo de compra. La diferencia aísla el [efecto total de la divisa](07-financial-methodology.md#8-impacto-sobre-inversiones-especificación-independiente), incluida la interacción con el activo. Separarlo del resultado del activo a cambio constante y mostrar el resultado conjunto en euros y en porcentaje.
+Si el día elegido fue de cierre, verás la fecha de la sesión anterior. La venta usa la última referencia disponible de la edición, aunque el gráfico muestre otro intervalo. Ambas referencias se expresan en unidades de la moneda elegida por dólar. No son precios de ejecución.
+
+Comparar el valor actual convertido al tipo de venta con ese mismo valor al tipo de compra. La diferencia aísla el [efecto total de la divisa](07-financial-methodology.md#8-impacto-sobre-inversiones-especificación-independiente), incluida la interacción con el activo. Separarlo del resultado del activo a cambio constante y mostrar el resultado conjunto en la moneda elegida y en porcentaje.
 
 **Ejemplo ilustrativo, no cotizaciones de 2023.** Una compra de 10 000 USD a 0,95 EUR por dólar equivale a 9 500 EUR. Si hoy vale 12 000 USD, serían 11 400 EUR al cambio inicial, pero solo 10 800 EUR a 0,90. El activo aporta 1 900 EUR y el cambio resta 600 EUR. Resultado: **+1 300 EUR (+13,68 %)**. Supuesto sin movimientos intermedios, cobertura, comisiones ni impuestos. Los importes se calculan en el navegador, no se envían al servidor ni se incluyen en enlaces y se borran al cerrar la ventana.
 
-**Cartera 60/40.** Al final del explorador, compara [dos escenarios ilustrativos](07-financial-methodology.md#8-impacto-sobre-inversiones-especificación-independiente) con la misma inversión en dólares. Solo cambia la moneda del efectivo: euros o francos suizos. Las aportaciones del activo y de las divisas se suman en puntos porcentuales; la rentabilidad total se muestra en porcentaje.
+**Cartera 60/40.** Pulsa **Ver ejemplo** en la sección de preguntas para comparar [dos escenarios ilustrativos](07-financial-methodology.md#8-impacto-sobre-inversiones-especificación-independiente) con la misma inversión en dólares. Solo cambia la moneda del efectivo: euros o francos suizos. Las aportaciones del activo y de las divisas se suman en puntos porcentuales; la rentabilidad total se muestra en porcentaje.
 
 ## ¿Qué peso tiene cada divisa en el mundo?
 
