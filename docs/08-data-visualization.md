@@ -13,6 +13,8 @@ Ejemplo retrospectivo: **«El CHF ganó un 32,26 % frente al EUR. Ambos subieron
 
 **Evitar una pista falsa:** las posiciones de la clasificación no deben desplazarse bajo el dedo o el foco. Durante arrastre o reproducción mantener orden de filas, actualizar valor y ordinal, reordenar al confirmar manteniendo el foco en el mismo código. La reproducción avanza por observaciones, indica fechas saltadas, tiene pausa y paso manual. Sin interpolación de cifras ni simulación de precios intradía.
 
+**Reproducir** avanza una sesión por segundo desde la fecha confirmada. Si estás en la última sesión del intervalo, empieza por la primera. La regla indica los días sin observaciones. Puedes cambiar entre gráfico y tabla. **Pausar** o llegar al final confirma la fecha: hasta entonces, el enlace y el orden de las filas conservan la selección anterior. Si ocultas la pestaña, se detiene en el punto visible sin modificar el enlace. Vuelve a pulsar **Reproducir** para continuar.
+
 ## Valor informativo por técnica
 
 | Vista | Qué representa con rigor | Trampa y remedio | Momento / técnica |
@@ -21,7 +23,7 @@ Ejemplo retrospectivo: **«El CHF ganó un 32,26 % frente al EUR. Ambos subieron
 | Clasificación y amplitud | Magnitud y número de cruces positivos, con fecha sincronizada. | Confundir puesto y distancia; indicar valor y empates. | Inicial; tabla DOM con barras alineadas a cero. |
 | Mapa de calor n × n | Fila i compra columna j; cambio entre base y cursor. 11 divisas implican 55 relaciones no redundantes y 110 sentidos. | Diagonal neutra, no faltante. Relleno simétrico sobre retorno logarítmico, texto con porcentaje simple: las celdas opuestas no son porcentajes negados. | Inicial si supera prueba de lectura; HTML, teclado y modo lista por fila en móvil. |
 | Histórico de un cruce | Cuántas unidades se compran por una; inversión explícita. | No superponer nivel de precio y base 100 en un eje. | Inicial como lectura exacta del par; serie de precio en modo aparte después. |
-| Eventos y reproducción | Corte por sesión, ventana antes/después y fuentes. | Una secuencia no demuestra causa; sin reproducción automática ni eventos sin referencia. | Inicial con un episodio y avance manual; reproducción continua posterior. |
+| Eventos y reproducción | Corte por sesión, ventana antes/después y fuentes. | Una secuencia no demuestra causa; sin reproducción automática ni eventos sin referencia. | Episodio del franco suizo, avance manual y reproducción por sesiones. |
 | Correlación móvil | Pearson de retornos de fuerza, no niveles; misma ventana para todos. | Centro compartido, falta de datos, coincidencia mecánica. Dominio fijo −1 a +1, indicar n y fechas. | Segunda etapa; matriz HTML o Canvas más tabla. |
 | Dispersión | Eje X volatilidad, Y rendimiento del mismo horizonte, o nube de retornos sincrónicos. | No mezclar horizontes, declarar anualización y atípicos. | Segunda etapa; SVG, ejes y etiquetas, sin áreas decorativas. |
 | Comparación de indicadores | Varias bandas con tiempo alineado y unidades por banda. | No presentar dato mensual como diario. Seleccionar último dato disponible al corte con su propia fecha, no inventar observaciones. | Al integrar IPC o tipos efectivos. |

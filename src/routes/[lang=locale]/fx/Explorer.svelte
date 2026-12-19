@@ -1,5 +1,6 @@
 <script lang="ts">
   import { line } from 'd3-shape';
+  import { afterNavigate } from '$app/navigation';
   import { currencies, exchange, levels, ranking, type Currency } from '../../../lib/fx.ts';
   import type { Session } from '../../../lib/ecb.ts';
   import { normalizeEnd, periods, startOf, type Selection } from '../../../lib/view.ts';
@@ -28,9 +29,22 @@
   const series = $derived(sessions.slice(base, end + 1).map(s => levels(first, s.quotes)));
   const windows = $derived(periods.map(label => ({ label, base: startOf(days, label) })));
   let preview = $state<number | null>(null);
+  let frame = $state<number | null>(null);
+  let playing = $state(false);
   let table = $state(false);
   let highlight = $state<Currency>();
-  const at = $derived(preview !== null && preview >= base && preview <= end ? preview : selected.at);
+  // Navigation can replace the interval before afterNavigate clears the old frame.
+  const provisional = $derived(frame ?? preview);
+  const at = $derived(provisional !== null && provisional >= base && provisional <= end ? provisional : selected.at);
+  const skipped = $derived.by(() => {
+    if (at === base) return '';
+    const day = 86_400_000;
+    const start = Date.parse(days[at - 1]) + day;
+    const finish = Date.parse(days[at]) - day;
+    if (start > finish) return '';
+    const label = (time: number) => date(new Date(time).toISOString());
+    return t.skipped(start === finish ? label(start) : label(start) + ' – ' + label(finish));
+  });
   const current = $derived(series[at - base]);
   const factor = $derived(current[from] / current[to]);
   const rate = $derived(exchange(sessions[at].quotes, from, to));
@@ -51,10 +65,42 @@
   }
   const sparks = $derived(Object.fromEntries(currencies.map(c => [c, spark(c)])));
 
-  function select(patch: Partial<Selection>) {
+  function clearPreview() {
+    playing = false;
+    frame = null;
     preview = null;
-    choose(normalizeEnd({ ...selected, ...patch }, days));
   }
+
+  function select(patch: Partial<Selection>) {
+    const next = { ...selected, at: frame ?? selected.at, ...patch };
+    clearPreview();
+    choose(normalizeEnd(next, days));
+  }
+
+  function finish(session: number) {
+    if (session === selected.at) clearPreview();
+    else select({ at: session });
+  }
+
+  function togglePlayback() {
+    if (playing) return finish(at);
+    preview = null;
+    const start = frame ?? selected.at;
+    frame = start === end ? base : start;
+    playing = true;
+  }
+
+  // Preview only: keep history, the shared link and row order at the confirmed date.
+  $effect(() => {
+    if (!playing) return;
+    const timer = window.setInterval(() => {
+      if (at + 1 >= end) finish(end);
+      else frame = at + 1;
+    }, 1000);
+    return () => window.clearInterval(timer);
+  });
+
+  afterNavigate(clearPreview);
 
   function setCurrency(side: 'from' | 'to', code: Currency) {
     if (code === (side === 'from' ? to : from)) select({ from: to, to: from });
@@ -72,7 +118,8 @@
   </div>
 {/snippet}
 
-<svelte:window onhashchange={() => preview = null} />
+<svelte:window onhashchange={clearPreview} />
+<svelte:document onvisibilitychange={() => { if (document.hidden) playing = false; }} />
 
 <div class="board" class:crosses={selected.crosses}>
   <section class="studio" aria-label={t.comparator}>
@@ -125,13 +172,15 @@
       </div>
     {:else}
       <Plot {series} {from} {to} {base} {days} {at} {highlight}
-        inspect={i => preview = i} commit={i => select({ at: i })} />
+        inspect={i => { if (frame === null) preview = i; }} commit={i => select({ at: i })} />
     {/if}
     <div class="ruler">
       <div class="date"><Icon name="calendar" size={16}/>{date(days[base])}</div>
       <div class="slider">
+        <button class="playback" aria-label={playing ? t.pause : t.play} title={playing ? t.pause : t.play}
+          onclick={togglePlayback}><Icon name={playing ? 'pause' : 'play'} size={20} /></button>
         <input type="range" min={base} max={end} value={at} aria-label={t.session}
-          aria-valuetext={date(days[at])} oninput={e => preview = +e.currentTarget.value}
+          aria-valuetext={date(days[at])} oninput={e => { clearPreview(); preview = +e.currentTarget.value; }}
           onchange={e => select({ at: +e.currentTarget.value })} />
       </div>
       <div class="steppers">
@@ -140,7 +189,8 @@
         <button aria-label={t.next} disabled={at === end} onclick={() => select({ at: at + 1 })}><Icon name="next" size={16}/></button>
       </div>
     </div>
-    <p class="reading" aria-live={preview === null ? 'polite' : 'off'}>
+    <p class="reading" aria-live={preview === null && frame === null ? 'polite' : 'off'}>
+      {#if skipped}<span>{skipped}</span>{/if}
       {#if at === base}
         {t.base}
       {:else}
@@ -202,7 +252,7 @@
   <section class="events" aria-labelledby="events-title">
     <h2 id="events-title">{t.events}</h2>
     <FrancEpisode {days} {announcement} {base} {end} {at} {select}
-      reset={() => { table = false; choose(); }} />
+      reset={() => { clearPreview(); table = false; choose(); }} />
   </section>
 {/if}
 
