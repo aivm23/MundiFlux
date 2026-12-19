@@ -33,9 +33,10 @@
     const years = Number(days[base + horizon].slice(0, 4)) - Number(days[base].slice(0, 4));
     const count = years >= 5 && years <= 10 && maxTicks > 5 ? 6 : maxTicks;
     const marks = Array.from({ length: count }, (_, i) => Math.round(horizon * i / (count - 1)));
-    const distinct = (digits: number) => new Set(marks.map(n => days[base + n].slice(0, digits))).size === count;
-    const opts: Intl.DateTimeFormatOptions = horizon >= 700 && distinct(4) ? { year: 'numeric' }
-      : horizon >= 60 && distinct(7) ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' };
+    const canShorten = (length: number) => frame === null ||
+      new Set(marks.map(n => days[base + n].slice(0, length))).size === count;
+    const opts: Intl.DateTimeFormatOptions = horizon >= 700 && canShorten(4) ? { year: 'numeric' }
+      : horizon >= 60 && canShorten(7) ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' };
     const formatter = new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' });
     return marks.map(n => ({ x: x(n), text: formatter.format(new Date(days[base + n])) }));
   });

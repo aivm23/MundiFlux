@@ -99,6 +99,18 @@ test('playback keeps the start, expands the time axis and fits the values alread
   await expect(end).toHaveText(lastLabel!);
 });
 
+test('a manual interval keeps its month labels when playback is off', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, 'es');
+  await page.getByRole('button', { name: 'Elegir fechas' }).click();
+  await page.getByLabel('Desde', { exact: true }).fill('2005-04-01');
+  await page.getByLabel('Hasta', { exact: true }).fill('2005-07-29');
+  await page.getByRole('button', { name: 'Aplicar fechas' }).click();
+  const plot = page.locator('.plot svg');
+  await expect(plot.locator('text[text-anchor="start"]')).toHaveText('abr 05');
+  await expect(plot.locator('text[text-anchor="end"]')).toHaveText('jul 05');
+});
+
 test('the growing axis keeps distinct labels across months and years', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, 'en');
