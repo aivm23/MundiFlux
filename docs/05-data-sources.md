@@ -48,6 +48,19 @@ Lectura técnica conservadora, no dictamen. Registrar URL, texto vigente, fecha,
 | [Banco de Canadá](https://www.bankofcanada.ca/terms/) | Copiar y distribuir contenido propio citando fuente y cambios, con diligencia y sin aval; comprobar datos de terceros. | Para contenido de pago avisar antes de la venta de su procedencia y disponibilidad gratuita. |
 | [Frankfurter, preguntas frecuentes](https://frankfurter.dev/) | Declara permitida la caché de sus mezclas y su uso comercial. Los valores de un proveedor seleccionado siguen los términos de ese proveedor. | No basar derechos en la licencia del servidor ni aceptar sin revisión la interpretación sobre mezclas. Citar agregador y productor. |
 
+### Reservas mundiales de divisas (COFER)
+
+**Fuente:** Fondo Monetario Internacional, [COFER](https://data.imf.org/en/datasets/IMF.STA%3ACOFER), **3T 2026**. Publicación y actualización: 18-12-2026 a las 14:00 UTC. El 100 % son las reservas oficiales mundiales de divisas, sin oro monetario, tenencias de DEG ni posición de reserva en el FMI. Los importes se expresan en USD a tipos de fin de trimestre. [Preguntas frecuentes del FMI](https://data.imf.org/en/Datasets/COFER/Frequently-Asked-Questions).
+
+Dos consultas manuales SDMX 2.1 del 19-12-2026, mundo (`G001`), frecuencia trimestral (`Q`). Seleccionar `TIME_PERIOD=2026-Q3`. La versión `7.0.1` identifica el flujo, no fija la edición. El FMI puede revisar las observaciones.
+
+- [Cuotas en porcentaje](https://api.imf.org/external/sdmx/2.1/data/IMF.STA,COFER,7.0.1/G001.AFXRA.CI_USD+CI_EUR+CI_JPY+CI_GBP+CI_CAD+CI_AUD+CI_CNY+CI_CHF+CI_OTHC.SHRO_PT.Q?startPeriod=2026-Q3): ocho monedas y `CI_OTHC` para las demás. No descomponer esa categoría ni asignarla a países.
+- [Total y parte imputada](https://api.imf.org/external/sdmx/2.1/data/IMF.STA,COFER,7.0.1/G001.TFXRA+TFXRA_IMP.CI_T..Q?startPeriod=2026-Q3): 13 063 411 494 750 USD (`TFXRA`, `NV_USD`). El FMI [estimó la composición](https://www.imf.org/en/publications/tnm/issues/2025/11/26/improving-the-analytical-usefulness-of-the-imfs-cofer-data-571706) del 10,89 % del total (`TFXRA_IMP`, `SHRO_PT`). Ya está incluida en las cuotas; no es una décima categoría.
+
+**Elaboración de MundiFlux.** El [corte local](../src/lib/reserves.ts) conserva los porcentajes publicados. Las áreas se reparten en proporción a las cifras sin redondear, de mayor a menor. Solo al mostrar se redondean las cuotas a dos decimales y el total a centésimas de billón de USD. Por eso las cuotas visibles suman 99,99 %; no se añade la centésima a ninguna moneda.
+
+**Reutilización.** Los [términos del FMI](https://www.imf.org/en/about/copyright-and-terms) rigen las cifras, incluso dentro del código y las pruebas. Mantener la atribución con enlace, identificar las transformaciones y transmitir las condiciones. La visualización gratuita no implica aval del FMI ni permiso para descargas masivas automatizadas. Solicitar autorización al FMI antes de cualquier posible reutilización comercial.
+
 ### Decisión para la beta pública de MundiFlux
 
 Revisión del 18-12-2026. La [página de tipos de referencia del euro del BCE](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) describe la concertación diaria entre bancos centrales y ofrece en «Time series» el [CSV histórico comprimido](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip). La edición con corte del 17-12-2026 conserva ese archivo estándar íntegro (645 319 bytes, SHA-256 `99dded810d7bd34480b8bdef89dd15d4a3df3060b277e33053b67cd921eaa553`). Contiene un único CSV de tipos de referencia, 7 160 fechas y 5 561 sesiones comunes MF11. No se identificó una fuente ajena ni una reserva específica de terceros en el archivo o en la ficha de tipos.

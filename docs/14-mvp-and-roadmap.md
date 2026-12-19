@@ -41,11 +41,9 @@ Comparar el valor actual convertido al tipo de venta con ese mismo valor al tipo
 
 ## ¿Qué peso tiene cada divisa en el mundo?
 
-**Idea para una fase posterior.** Explorar una gráfica con la participación de cada moneda en un total definido y su evolución. Permitir ver los importes equivalentes en EUR o USD. Si se convierte todo el gráfico de USD a EUR con el mismo tipo de cambio de la fecha, cambian los importes, no las cuotas.
+**Divisas · 0.7.0.** El mosaico muestra la participación de cada moneda en las [reservas oficiales mundiales de divisas](05-data-sources.md#reservas-mundiales-de-divisas-cofer) según el FMI. No representa todo el dinero en circulación, el volumen negociado ni los pesos de MF11. La fuente da un agregado mundial, no la distribución de las reservas por país.
 
-Antes de diseñarla, decidir qué representa el 100 %. Una opción es la composición por moneda de las reservas oficiales de divisas (COFER del FMI). No equivale a todo el dinero en circulación ni al volumen negociado en el mercado cambiario. No usar los pesos iguales de MF11 como estimación del peso económico mundial.
-
-Comprobar cobertura, fechas, revisiones, permisos y tratamiento de las categorías «otras» o sin desglosar. Mostrar fuente y denominador, y distinguir el efecto de la conversión de un cambio en las tenencias. Un aumento del saldo expresado en euros no prueba que se haya comprado más de esa moneda.
+Es un corte trimestral. No se infieren compras ni ventas a partir de los saldos: también influyen los tipos de cambio. Una futura comparación entre trimestres requeriría controlar las revisiones de la fuente. Expresar todos los importes en EUR en lugar de USD con un mismo tipo de cambio no alteraría las cuotas.
 
 ## Instrucciones para el primer encargo futuro
 

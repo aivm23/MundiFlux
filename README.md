@@ -19,7 +19,11 @@ En **Eventos destacados**, pulsa **Explorar** y elige un episodio: la decisión 
 
 Puedes compartir un enlace a la comparación con las fechas, la vista y la edición de datos que utilizaste.
 
-## De dónde salen los datos
+## Reservas mundiales de divisas
+
+Elige un bloque del mosaico o una fila de la lista para identificar la cuota de cada moneda en las reservas oficiales de divisas. Es una fotografía trimestral del [Fondo Monetario Internacional, COFER](https://data.imf.org/en/datasets/IMF.STA%3ACOFER), independiente de las fechas de tu comparación. Los datos conservan las [condiciones del FMI](https://www.imf.org/en/about/copyright-and-terms), no la licencia del código.
+
+## De dónde salen los tipos de cambio
 
 MundiFlux utiliza los [tipos de referencia del Banco Central Europeo](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). La fecha del explorador indica la última sesión común disponible. No son cotizaciones en tiempo real ni precios de compraventa.
 

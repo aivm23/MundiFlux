@@ -13,6 +13,7 @@
   import Icon from '../../../lib/Icon.svelte';
   import Explorer from './Explorer.svelte';
   import Investment from './Investment.svelte';
+  import Reserves from './Reserves.svelte';
 
   let investment = $state<Investment>();
   let { data }: PageProps = $props();
@@ -199,10 +200,10 @@
         </table>
       </div>
     {/if}
+    <p class="help">{t.source}: <a href={source}>{t.bank} <Icon name="link" size={14} /></a>. {t.credit}</p>
+    <Reserves />
   </main>
   <footer class="wrap">
-    <span>{t.source}: <a href={source}>{t.bank} <Icon name="link" size={14} /></a></span>
-    <span>{t.credit}</span>
     <button onclick={() => method.showModal()}>MundiFlux v{version} · MF11 <Icon name="info" size={15} /></button>
     <noscript><a href={original} download="eurofxref-hist.zip">MundiFlux v{version} · {t.download}</a></noscript>
     <details>
