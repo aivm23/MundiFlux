@@ -40,7 +40,7 @@
   // Navigation can replace the interval before afterNavigate clears the old frame.
   const inRange = (i: number | null) => i !== null && i >= base && i <= end ? i : null;
   const frame = $derived(inRange(playhead));
-  const at = $derived(frame ?? inRange(preview) ?? selected.at);
+  const at = $derived(inRange(preview) ?? frame ?? selected.at);
   const skipped = $derived.by(() => {
     if (at === base) return '';
     const day = 86_400_000;
@@ -69,6 +69,10 @@
     return line<number>().x((_, i) => i * 63 / (length - 1)).y(v => 20 - 18 * (v - min) / range)(samples);
   }
   const sparks = $derived(Object.fromEntries(currencies.map(c => [c, spark(c)])));
+
+  function inspect(i: number | null) {
+    if (!speed) preview = frame !== null && i !== null && i > frame ? null : i;
+  }
 
   function stopPlayback() {
     if (document.activeElement === pauseButton) playButton.focus({ preventScroll: true });
@@ -198,8 +202,8 @@
         </table>
       </div>
     {:else}
-      <Plot {series} {from} {to} {base} {days} {at} {highlight} progressive={frame !== null}
-        inspect={i => { if (frame === null) preview = i; }} commit={i => select({ at: i })} />
+      <Plot {series} {from} {to} {base} {days} {at} {highlight} {frame}
+        {inspect} commit={i => select({ at: i })} />
     {/if}
     <div class="ruler">
       <div class="date"><Icon name="calendar" size={16}/>{date(days[base])}</div>

@@ -7,9 +7,9 @@
   const { date, locale } = $derived(ui());
 
   type Point = Record<Currency, number>;
-  let { series, from, to, days, base, at, highlight, progressive, inspect, commit }: {
+  let { series, from, to, days, base, at, highlight, frame, inspect, commit }: {
     series: Point[]; from: Currency; to: Currency; days: string[]; base: number; at: number;
-    highlight?: Currency; progressive: boolean; inspect: (at: number | null) => void; commit: (at: number) => void;
+    highlight?: Currency; frame: number | null; inspect: (at: number | null) => void; commit: (at: number) => void;
   } = $props();
   let width = $state(720);
   let height = $state(350);
@@ -48,7 +48,7 @@
   const b = $derived(paths(to));
   const cursor = $derived(x(at - base));
   // Reveal the existing paths without rebuilding them or rescaling the axes on each tick.
-  const clip = $derived(progressive ? 'url(#played)' : undefined);
+  const clip = $derived(frame !== null ? 'url(#played)' : undefined);
   const tag = $derived(Math.min(width - 60, Math.max(60, cursor)));
   const nearest = (e: PointerEvent) => base + Math.round(x.copy().clamp(true).invert(e.offsetX));
 </script>
@@ -58,8 +58,8 @@
     onpointermove={e => inspect(nearest(e))} onpointerleave={() => inspect(null)}
     onpointerup={e => commit(nearest(e))} onpointercancel={() => inspect(null)}>
     <defs>
-      {#if progressive}
-        <clipPath id="played"><rect x={x(0)} width={cursor - x(0)} height={height} /></clipPath>
+      {#if frame !== null}
+        <clipPath id="played"><rect x={x(0)} width={x(frame - base) - x(0)} height={height} /></clipPath>
       {/if}
       <linearGradient id="primary" x2="0" y2="1">
         <stop stop-color="var(--jade)" stop-opacity=".19"/>
