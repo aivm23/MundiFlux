@@ -23,18 +23,16 @@ test('the same button cycles 1×, 2×, 4×, 8× and 16× without skipping sessio
     const control = page.getByRole('button', { name: new RegExp('Speed ' + speed + '×') });
     await expect(control).toBeFocused();
     await expect(control).toHaveText(speed + '×');
-    const firstTick = Math.ceil(1000 / speed);
-    await page.clock.runFor(firstTick - 1);
-    await expect(slider).toHaveValue(String(position));
-    await page.clock.runFor(1);
-    await expect(slider).toHaveValue(String(position + 1));
-    if (speed > 1) {
-      await page.clock.runFor(999 - firstTick);
-      await expect(slider).toHaveValue(String(position + speed - 1));
+    let elapsed = 0;
+    for (let step = 1; step <= speed; step++) {
+      const deadline = Math.ceil(step * 1000 / speed);
+      await page.clock.runFor(deadline - elapsed - 1);
+      await expect(slider).toHaveValue(String(position));
       await page.clock.runFor(1);
+      position++;
+      await expect(slider).toHaveValue(String(position));
+      elapsed = deadline;
     }
-    position += speed;
-    await expect(slider).toHaveValue(String(position));
     await expect(page).toHaveURL(url);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -44,6 +42,79 @@ test('the same button cycles 1×, 2×, 4×, 8× and 16× without skipping sessio
   await expect(slider).toHaveValue(String(base + 32));
   await page.goBack();
   await expect(slider).toHaveValue(String(base));
+});
+
+test('playback keeps the start, expands the time axis and fits the values already drawn', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await open(page, 'es');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const plot = page.locator('.plot svg');
+  const start = plot.locator('text[text-anchor="start"]');
+  const end = plot.locator('text[text-anchor="end"]');
+  const prices = plot.locator('text[x="0"]');
+  const slider = page.getByRole('slider');
+
+  // Compare against the same first 17 sessions selected by hand.
+  await button('Elegir fechas').click();
+  await page.getByLabel('Desde', { exact: true }).fill('2005-04-01');
+  await page.getByLabel('Hasta', { exact: true }).fill('2005-04-25');
+  await button('Aplicar fechas').click();
+  await expect(end).toHaveText('25 abr');
+  const april = await prices.allTextContents();
+  await button('Máx.').click();
+  await slider.press('Home');
+  await expect(page).toHaveURL(/at=2005-04-01/);
+  const full = page.url();
+  const last = await slider.getAttribute('max');
+  const lastLabel = await end.textContent();
+
+  await button('Reproducir').press('Enter');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Space');
+  await expect(start).toHaveText('1 abr');
+  await expect(end).toHaveText('5 abr');
+  await expect(prices).toHaveText(['100']);
+  await page.clock.runFor(1000);
+  await expect(slider).toHaveAttribute('aria-valuetext', '25 abr 2005');
+  await expect(start).toHaveText('1 abr');
+  await expect(end).toHaveText('27 abr');
+  await expect(prices).toHaveText(april);
+  await expect(slider).toHaveAttribute('max', last!);
+  await expect(page).toHaveURL(full);
+
+  await button('Pausar').press('Enter');
+  await expect(page).toHaveURL(/at=2005-04-25/);
+  const left = Number(await start.getAttribute('x'));
+  const right = Number(await end.getAttribute('x'));
+  const cursor = Number(await plot.locator('circle').getAttribute('cx'));
+  expect((cursor - left) / (right - left)).toBeCloseTo(16 / 18);
+  await plot.hover({ position: { x: (left + right) / 2, y: 45 } });
+  await expect(plot.locator('.cursor-date')).toHaveText('14 abr 2005');
+  await expect(end).toHaveText('27 abr');
+  await expect(prices).toHaveText(april);
+  await button('Reproducir').press('Enter');
+  await page.clock.runFor(1000);
+  await expect(start).toHaveText('1 abr');
+  await expect(end).toHaveText('28 abr');
+  await slider.press('End');
+  await expect(end).toHaveText(lastLabel!);
+});
+
+test('the growing axis keeps distinct labels across months and years', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, 'en');
+  await page.getByRole('button', { name: 'Max', exact: true }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Space');
+  const dates = page.locator('.plot svg text[text-anchor]:not(.cursor-date)');
+  let elapsed = 0;
+  for (const steps of [55, 640]) {
+    const deadline = Math.ceil(steps * 1000 / 16);
+    await page.clock.runFor(deadline - elapsed);
+    const labels = await dates.allTextContents();
+    expect(labels.length).toBeGreaterThan(2);
+    expect(new Set(labels).size).toBe(labels.length);
+    elapsed = deadline;
+  }
 });
 
 test('the visible strokes and fills end at the current frame, including while paused', async ({ page }) => {
@@ -138,6 +209,7 @@ test('play advances by observations, keeps rows still and commits only on pause 
   await expect(cursor).toHaveAttribute('aria-valuetext', '7 abr 2026');
   const plot = page.locator('.plot svg');
   const clip = plot.locator('clipPath rect');
+  await expect(plot.locator('text[text-anchor="end"]')).toHaveText('8 abr');
   const width = await clip.getAttribute('width');
   await plot.hover({ position: { x: 40, y: 45 } });
   await expect(cursor).toHaveAttribute('aria-valuetext', '1 abr 2026');

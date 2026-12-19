@@ -16,38 +16,40 @@
   const right = $derived(width - 14);
   const bottom = $derived(height - 34);
   const extra = $derived(highlight !== from && highlight !== to ? highlight : undefined);
-  const x = $derived(scaleLinear([0, series.length - 1], [40, right]));
+  // Only the time axis looks ahead. Hovering a paused chart must not change either scale.
+  const drawn = $derived(frame === null ? series : series.slice(0, frame - base + 1));
+  const steps = $derived(drawn.length - 1);
+  const horizon = $derived(Math.min(series.length - 1, steps + Math.max(2, Math.ceil(steps / 10))));
+  const x = $derived(scaleLinear([0, horizon], [40, right]));
   const y = $derived.by(() => {
-    const q = series.flatMap(d => extra ? [d[from], d[to], d[extra]] : [d[from], d[to]]);
+    const q = drawn.flatMap(d => extra ? [d[from], d[to], d[extra]] : [d[from], d[to]]);
     const low = Math.min(...q), high = Math.max(...q);
     const margin = Math.max(0.01, (high - low) * 0.08);
     return scaleLinear([low - margin, high + margin], [bottom, 25]);
   });
-  const ticks = $derived(y.ticks(6));
+  const ticks = $derived(steps === 0 ? [] : y.ticks(6));
   const labels = $derived.by(() => {
-    const maxTicks = Math.min(Math.max(3, Math.floor(width / 102)), series.length);
-    const years = Number(days[base + series.length - 1].slice(0, 4)) - Number(days[base].slice(0, 4));
+    const maxTicks = Math.min(Math.max(3, Math.floor(width / 102)), horizon + 1);
+    const years = Number(days[base + horizon].slice(0, 4)) - Number(days[base].slice(0, 4));
     const count = years >= 5 && years <= 10 && maxTicks > 5 ? 6 : maxTicks;
-    const opts: Intl.DateTimeFormatOptions = series.length > 700 ? { year: 'numeric' }
-      : series.length > 60 ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' };
+    const marks = Array.from({ length: count }, (_, i) => Math.round(horizon * i / (count - 1)));
+    const distinct = (digits: number) => new Set(marks.map(n => days[base + n].slice(0, digits))).size === count;
+    const opts: Intl.DateTimeFormatOptions = horizon >= 700 && distinct(4) ? { year: 'numeric' }
+      : horizon >= 60 && distinct(7) ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' };
     const formatter = new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' });
-    return Array.from({ length: count }, (_, i) => {
-      const n = Math.round((series.length - 1) * i / (count - 1));
-      return { x: x(n), text: formatter.format(new Date(days[base + n])) };
-    });
+    return marks.map(n => ({ x: x(n), text: formatter.format(new Date(days[base + n])) }));
   });
   function paths(c: Currency) {
     const px = (_: Point, i: number) => x(i);
     const py = (d: Point) => y(d[c]);
     return {
-      stroke: line<Point>().x(px).y(py)(series),
-      fill: area<Point>().x(px).y0(bottom).y1(py)(series)
+      stroke: line<Point>().x(px).y(py)(drawn),
+      fill: area<Point>().x(px).y0(bottom).y1(py)(drawn)
     };
   }
   const a = $derived(paths(from));
   const b = $derived(paths(to));
   const cursor = $derived(x(at - base));
-  // Reveal the existing paths without rebuilding them or rescaling the axes on each tick.
   const clip = $derived(frame !== null ? 'url(#played)' : undefined);
   const tag = $derived(Math.min(width - 60, Math.max(60, cursor)));
   const nearest = (e: PointerEvent) => base + Math.round(x.copy().clamp(true).invert(e.offsetX));
@@ -59,7 +61,7 @@
     onpointerup={e => commit(nearest(e))} onpointercancel={() => inspect(null)}>
     <defs>
       {#if frame !== null}
-        <clipPath id="played"><rect x={x(0)} width={x(frame - base) - x(0)} height={height} /></clipPath>
+        <clipPath id="played"><rect x={x(0)} width={x(steps) - x(0)} height={height} /></clipPath>
       {/if}
       <linearGradient id="primary" x2="0" y2="1">
         <stop stop-color="var(--jade)" stop-opacity=".19"/>

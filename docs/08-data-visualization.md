@@ -15,7 +15,9 @@ Ejemplo retrospectivo: **«El CHF ganó un 32,26 % frente al EUR. Ambos subieron
 
 **Reproducir** empieza en la fecha confirmada o, si ya estás al final, en la primera sesión del intervalo. El mismo botón indica la velocidad actual. Cada pulsación duplica la velocidad: **1× → 2× → 4× → 8× → 16× → 1×**. A 16× se recorren hasta dieciséis sesiones por segundo sin omitir ninguna. La regla indica los días sin observaciones.
 
-Las líneas y el sombreado aparecen hasta el cursor, con los ejes fijos. Puedes cambiar entre gráfico y tabla. **Pausar**, junto a la velocidad, detiene el trazado y confirma la fecha. Hasta la pausa o el final, el enlace y el orden de las filas conservan la selección anterior. Si ocultas la pestaña, la reproducción se detiene sin modificar el enlace. Pulsa **Reproducir** para continuar a 1×.
+El gráfico mantiene fija la fecha inicial y amplía el eje temporal a medida que avanza la reproducción. Deja por delante un margen del 10 % de los pasos recorridos, redondeado hacia arriba y con un mínimo de dos sesiones, sin superar la fecha final elegida. Las líneas, el sombreado y la escala vertical solo usan las sesiones ya recorridas. El deslizador sigue cubriendo todo el intervalo y la base del índice no cambia.
+
+Puedes cambiar entre gráfico y tabla. **Pausar**, junto a la velocidad, detiene el trazado y confirma la fecha. Al pasar el puntero por una sesión ya dibujada, puedes consultarla sin mover los ejes ni modificar el enlace. Hasta la pausa o el final, el enlace y el orden de las filas conservan la selección anterior. Si ocultas la pestaña, la reproducción se detiene sin modificar el enlace. Pulsa **Reproducir** para continuar a 1×.
 
 ## Valor informativo por técnica
 
