@@ -2,6 +2,7 @@
   import Calendar from './Calendar.svelte';
   import Icon from '../../../lib/Icon.svelte';
   import { ui } from '../../../lib/i18n.ts';
+  import { dismissOnBackdrop } from './dismissOnBackdrop.ts';
   import { inEdition, rangeIssue, resolveRange } from '../../../lib/view.ts';
 
   let { days, base, end, custom, apply }: {
@@ -33,7 +34,7 @@
   {#if custom}{interval}{:else}<span>{t.dates}</span>{/if}
 </button>
 
-<dialog bind:this={dialog} aria-labelledby="range-heading">
+<dialog {@attach dismissOnBackdrop} bind:this={dialog} aria-labelledby="range-heading">
   <form method="dialog" onsubmit={() => range && apply(range)}>
     <div class="between">
       <h2 id="range-heading">{t.choose}</h2>

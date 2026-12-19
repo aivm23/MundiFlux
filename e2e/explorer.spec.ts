@@ -144,6 +144,55 @@ test('the fast year grid fits a phone and dismissing it leaves the interval unto
   await expect(page).toHaveURL(before);
 });
 
+test.describe('dialog backdrop', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 820 } });
+
+  test('only a press outside dismisses each dialog, without applying drafts or changing the comparison', async ({ page }) => {
+    await page.goto('/es/fx/');
+    await page.getByRole('button', { name: 'Máx.', exact: true }).click();
+    await expect(page).toHaveURL(/base=2005-04-01/);
+    const url = page.url();
+    const dialog = page.getByRole('dialog');
+    const dates = page.getByRole('button', { name: 'Elegir fechas' });
+    const investment = page.getByRole('button', { name: /¿Cuánto recibiría si vendiera mi inversión en dólares/ });
+    const reserves = page.getByRole('button', { name: /¿Cómo se reparten las reservas mundiales de divisas/ });
+    for (const launch of [
+      page.getByRole('button', { name: 'Metodología', exact: true }), dates,
+      page.getByRole('button', { name: /Análisis de MF11/ }),
+      page.getByRole('button', { name: 'Explorar', exact: true }), investment,
+      page.getByRole('button', { name: /¿Qué cambia si guardas el efectivo/ }), reserves
+    ]) {
+      await launch.click();
+      await expect(dialog).toBeVisible();
+      if (launch === dates) await dialog.getByLabel('Desde', { exact: true }).fill('2022-04-01');
+      if (launch === investment) await dialog.getByLabel('Inversión inicial en USD').fill('100');
+      if (launch === reserves) await dialog.getByRole('radio').first().check();
+      const box = await dialog.boundingBox();
+      if (!box) throw new Error('Expected an open dialog');
+      expect(box.x).toBeGreaterThan(2);
+      await page.mouse.click(box.x + 5, box.y + box.height / 2);
+      await expect(dialog).toBeVisible();
+      await page.mouse.down();
+      await page.mouse.move(2, 2);
+      await page.mouse.up();
+      await expect(dialog).toBeVisible();
+      if (launch === reserves) await page.touchscreen.tap(2, 2);
+      else await page.mouse.click(2, 2);
+      await expect(dialog).not.toBeVisible();
+      await expect(launch).toBeFocused();
+      await expect(page).toHaveURL(url);
+    }
+    await dates.click();
+    await expect(dialog.getByLabel('Desde', { exact: true })).toHaveValue('2005-04-01');
+    await page.keyboard.press('Escape');
+    await investment.click();
+    await expect(dialog.getByLabel('Inversión inicial en USD')).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await reserves.click();
+    await expect(dialog.getByRole('radio').first()).toBeChecked();
+  });
+});
+
 test('narrow display keeps both series, theme and method reachable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/es/fx/');

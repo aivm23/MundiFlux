@@ -8,6 +8,7 @@
   import { editionId, readUpdates } from '../../../lib/updates.ts';
   import { afterNavigate, goto } from '$app/navigation';
   import { ui } from '../../../lib/i18n.ts';
+  import { dismissOnBackdrop } from './dismissOnBackdrop.ts';
   import { decode, encode, type Selection } from '../../../lib/view.ts';
   import original from '../../../lib/eurofxref-hist.zip?url';
   import Icon from '../../../lib/Icon.svelte';
@@ -224,7 +225,7 @@
       <img src={dark ? '/aivm23-logo.svg' : '/aivm23-logo-fondo-claro.svg'} alt="aivm23" width="110" height="22" />
     </a>
   </footer>
-  <dialog bind:this={method} aria-labelledby="method-title">
+  <dialog {@attach dismissOnBackdrop} bind:this={method} aria-labelledby="method-title">
     <div class="between">
       <h2 id="method-title">{t.methodTitle}</h2>
       <button aria-label={t.close} onclick={() => method.close()}><Icon name="close"/></button>

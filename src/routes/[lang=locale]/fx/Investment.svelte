@@ -4,6 +4,7 @@
   import { currencies, exchange, type Currency } from '../../../lib/fx.ts';
   import { liquidation, purchaseSession } from '../../../lib/investment.ts';
   import { ui } from '../../../lib/i18n.ts';
+  import { dismissOnBackdrop } from './dismissOnBackdrop.ts';
   import Icon from '../../../lib/Icon.svelte';
 
   let { sessions }: { sessions: Session[] } = $props();
@@ -63,7 +64,7 @@
   <Icon name="chart" />{t.investment}
 </button>
 
-<dialog class="consultation" bind:this={dialog} aria-labelledby="investment-title" onclose={clear}>
+<dialog {@attach dismissOnBackdrop} class="consultation" bind:this={dialog} aria-labelledby="investment-title" onclose={clear}>
   <div class="between">
     <h2 id="investment-title">{t.saleQuestion}</h2>
     <button aria-label={t.close} onclick={() => dialog.close()}><Icon name="close" /></button>

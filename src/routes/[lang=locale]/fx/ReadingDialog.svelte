@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import Icon from '../../../lib/Icon.svelte';
   import { ui } from '../../../lib/i18n.ts';
+  import { dismissOnBackdrop } from './dismissOnBackdrop.ts';
 
   let { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } = $props();
   const id = $props.id();
@@ -15,7 +16,7 @@
   });
 </script>
 
-<dialog class="consultation" bind:this={dialog} aria-labelledby={id} {onclose}>
+<dialog {@attach dismissOnBackdrop} class="consultation" bind:this={dialog} aria-labelledby={id} {onclose}>
   <div class="between">
     <h2 {id} tabindex="-1" bind:this={heading}>{title}</h2>
     <button aria-label={t.close} onclick={() => dialog.close()}><Icon name="close" /></button>
