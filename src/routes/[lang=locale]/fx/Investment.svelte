@@ -42,13 +42,18 @@
     summary?.focus();
   }
 
+  export function open() {
+    dialog.showModal();
+    purchase.focus();
+  }
+
   function clear() {
     requested = initial = current = '';
     submitted = false;
   }
 </script>
 
-<button class="launch" aria-haspopup="dialog" onclick={() => { dialog.showModal(); purchase.focus(); }}>
+<button class="launch" aria-haspopup="dialog" onclick={open}>
   <Icon name="chart" />{t.investment}
 </button>
 
@@ -98,6 +103,9 @@
 
 <style>
   .launch { min-height: 44px; padding: 0 14px; border-radius: 10px; background: var(--tint); color: var(--violet); font-size: .87rem; }
+  @media (max-width: 410px) {
+    .launch { padding-inline: 10px; font-size: .8rem; }
+  }
   .launch:hover { text-decoration: underline; text-underline-offset: 3px; }
   dialog { width: 560px; max-width: 94vw; max-height: 90dvh; padding: 0 clamp(16px, 4vw, 28px) 20px; }
   .between { position: sticky; top: 0; background: var(--raised); gap: 8px; padding: 16px 0 8px; }

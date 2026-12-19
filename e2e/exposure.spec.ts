@@ -5,6 +5,11 @@ test('the illustrative 60/40 comparison isolates the effect of holding cash in E
   await page.goto('/es/fx/');
   await expect(page.getByRole('slider')).toBeVisible();
   const example = page.getByRole('region', { name: '¿Qué cambia si guardas el efectivo en francos?' });
+  const question = page.getByRole('button', { name: /¿Qué cambia si guardas el efectivo en francos/ });
+  await expect(question).toHaveAttribute('aria-expanded', 'false');
+  await expect(example).toHaveCount(0);
+  await question.press('Enter');
+  await expect(question).toHaveAttribute('aria-expanded', 'true');
   await expect(example).toContainText('Ejemplo ilustrativo · Cartera 60/40');
   await expect(example).toContainText('De 100 €, inviertes 60 € en un activo en dólares y guardas 40 € en efectivo.');
   await expect(example).toContainText('El activo sube un 10 % en dólares, pero el dólar cae un 20 % frente al euro.');
@@ -21,7 +26,10 @@ test('the illustrative 60/40 comparison isolates the effect of holding cash in E
   expect(await table.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
+  await question.click();
+  await expect(example).toHaveCount(0);
   await page.getByRole('link', { name: 'English' }).click();
+  await page.getByRole('button', { name: /What if you hold your cash in Swiss francs/ }).click();
   const english = page.getByRole('region', { name: 'What if you hold your cash in Swiss francs?' });
   await expect(english).toContainText('Illustrative example · 60/40 portfolio');
   await expect(english).toContainText('Of €100, you invest €60 in a dollar asset and keep €40 in cash.');

@@ -13,8 +13,8 @@
   import Icon from '../../../lib/Icon.svelte';
   import Explorer from './Explorer.svelte';
   import Investment from './Investment.svelte';
-  import PortfolioExample from './PortfolioExample.svelte';
 
+  let investment = $state<Investment>();
   let { data }: PageProps = $props();
   const { lang, t, date, index, price } = $derived(ui());
   const other = $derived(lang === 'es' ? 'en' : 'es');
@@ -31,6 +31,12 @@
   let copied = $state(false);
   let manualLink = $state('');
   let method: HTMLDialogElement;
+
+  function showQuestions() {
+    const heading = document.getElementById('questions');
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView();
+  }
 
   function restore() {
     fragment = location.hash;
@@ -154,14 +160,18 @@
         <div class="asof">
           <span>{t.asOf} <time datetime={data.end}>{date(data.end)}</time></span>
         </div>
-        {#if selected}<Investment {sessions} />{/if}
+        {#if selected}
+          <button class="jump" onclick={showQuestions}>
+            {t.questions} <Icon name="down" size={15} />
+          </button>
+          <Investment {sessions} bind:this={investment} />
+        {/if}
       </div>
     </div>
     {#if copied}<span class="sr" role="status">{t.confirmation}</span>{/if}
     {#if manualLink}<label>{t.manual} <input readonly value={manualLink} onfocus={e => e.currentTarget.select()} /></label>{/if}
     {#if selected}
-      <Explorer {sessions} {days} {selected} {choose} explain={() => method.showModal()} />
-      <PortfolioExample />
+      <Explorer {sessions} {days} {selected} {choose} explain={() => method.showModal()} invest={() => investment?.open()} />
     {:else if failed || sessions.length}
       <div class="notice">
         <p role="alert">{failed ? t.failed : t.invalid}</p>

@@ -10,12 +10,14 @@
   import Plot from './Plot.svelte';
   import DateRange from './DateRange.svelte';
   import Crosses from './Crosses.svelte';
-  import FrancEpisode, { francAnnouncement } from './FrancEpisode.svelte';
+  import { tick } from 'svelte';
+  import Episode, { featuredEvents } from './Episode.svelte';
+  import PortfolioExample from './PortfolioExample.svelte';
   import Analysis from './Analysis.svelte';
 
-  let { sessions, days, selected, choose, explain }: {
+  let { sessions, days, selected, choose, explain, invest }: {
     sessions: Session[]; days: string[]; selected: Selection;
-    choose: (s?: Selection) => void; explain: () => void;
+    choose: (s?: Selection) => void | Promise<void>; explain: () => void; invest: () => void;
   } = $props();
 
   const { t, change, date, index, price, names } = $derived(ui());
@@ -23,7 +25,6 @@
   const to = $derived(selected.to);
   const base = $derived(selected.base);
   const last = $derived(days.length - 1);
-  const announcement = $derived(francAnnouncement(days));
   const end = $derived(selected.end ?? last);
   const first = $derived(sessions[base].quotes);
   const series = $derived(sessions.slice(base, end + 1).map(s => levels(first, s.quotes)));
@@ -36,6 +37,14 @@
   let playButton: HTMLButtonElement;
   let pauseButton = $state<HTMLButtonElement>();
   let table = $state(false);
+  let example = $state(false);
+  let chartButton: HTMLButtonElement;
+  let tableButton: HTMLButtonElement;
+  let studio: HTMLElement;
+  const events = $derived(featuredEvents(days, t));
+  const active = $derived(events.find(({ window: w }) =>
+    w.from === from && w.to === to && w.base === base && w.end === end));
+  let previous = $state.raw<{ selection?: Selection; table: boolean; hash: string }>();
   let highlight = $state<Currency>();
   // Navigation can replace the interval before afterNavigate clears the old frame.
   const inRange = (i: number | null) => i !== null && i >= base && i <= end ? i : null;
@@ -90,6 +99,39 @@
     clearPreview();
     choose(normalizeEnd(next, days));
   }
+
+  async function explore(period: Selection) {
+    const selection = frame !== null ? { ...selected, at: frame } : location.hash ? selected : undefined;
+    const origin = active ? previous : { selection, table, hash: location.hash };
+    clearPreview();
+    table = false;
+    await choose(normalizeEnd({ ...period, crosses: selected.crosses }, days));
+    previous = origin;
+    // Measure after the return label wraps; keep the event and the whole plot together.
+    await tick();
+    studio.querySelector<HTMLButtonElement>('#return')?.focus({ preventScroll: true });
+    const plot = studio.querySelector('.plot');
+    const height = plot && plot.getBoundingClientRect().bottom - studio.getBoundingClientRect().top;
+    const target = height && height >= innerHeight ? studio.querySelector('#event-title') : studio;
+    target?.scrollIntoView();
+  }
+
+  async function returnToComparison() {
+    clearPreview();
+    table = previous?.table ?? false;
+    await choose(previous?.selection);
+    await tick();
+    (table ? tableButton : chartButton).focus({ preventScroll: true });
+    studio.scrollIntoView();
+  }
+
+  // Back or a manual change of period can also leave the guided view.
+  $effect(() => {
+    if (!active && previous) {
+      if (location.hash === previous.hash) table = previous.table;
+      previous = undefined;
+    }
+  });
 
   function finish(session: number) {
     if (session === selected.at) clearPreview();
@@ -153,7 +195,7 @@
 <svelte:document onvisibilitychange={() => { if (document.hidden) stopPlayback(); }} />
 
 <div class="board" class:crosses={selected.crosses}>
-  <section class="studio" aria-label={t.comparator}>
+  <section class="studio" bind:this={studio} aria-label={t.comparator}>
     <div class="pair">
       <div class="pickers">
         {@render picker('from', from)}
@@ -175,10 +217,14 @@
       <DateRange {days} {base} {end} custom={end !== last || !windows.some(w => w.base === base)}
         apply={range => select({ ...range, at: range.end })} />
       <div class="modes" role="group" aria-label={t.display}>
-        <button aria-label={t.chart} title={t.chart} aria-pressed={!table} onclick={() => table = false}><Icon name="chart" /></button>
-        <button aria-label={t.table} title={t.table} aria-pressed={table} onclick={() => table = true}><Icon name="table" /></button>
+        <button bind:this={chartButton} aria-label={t.chart} title={t.chart} aria-pressed={!table} onclick={() => table = false}><Icon name="chart" /></button>
+        <button bind:this={tableButton} aria-label={t.table} title={t.table} aria-pressed={table} onclick={() => table = true}><Icon name="table" /></button>
       </div>
     </div>
+    {#if active}
+      <Episode event={active} {days} {at} {select}
+        returning={!!previous} reset={returnToComparison} />
+    {/if}
     <div class="legend">
       <span><i class="stroke"></i>{from} <b>{index(current[from])}</b></span>
       <span><i class="stroke second"></i>{to} <b>{index(current[to])}</b></span>
@@ -285,16 +331,64 @@
   </aside>
 </div>
 
-<Analysis {series} {days} {base} {at} committed={selected.at} />
+<section class="questions" aria-labelledby="questions">
+  <h2 id="questions" tabindex="-1">{t.exploreQuestions}</h2>
+  <Analysis {series} {days} {base} {at} committed={selected.at} />
 
-{#if announcement !== undefined}
-  <section class="events" aria-labelledby="events-title">
-    <h2 id="events-title">{t.events}</h2>
-    <FrancEpisode {days} {announcement} {base} {end} {at} {select}
-      reset={() => { clearPreview(); table = false; choose(); }} />
-  </section>
-{/if}
+  <div class="options">
+    {#if events.length}
+      <section class="events" aria-labelledby="events-title">
+        <h2 id="events-title" class="category"><Icon name="calendar" />{t.events}</h2>
+        {#each events as event, i}
+          <section aria-labelledby="question-{i}">
+            <h3 id="question-{i}">{event.question}</h3>
+            <span>{event.window.from}/{event.window.to} · {date(days[event.window.at])}</span>
+            <button aria-describedby="question-{i}" onclick={() => explore(event.window)}>
+              {t.explore} <Icon name="next" size={15} />
+            </button>
+          </section>
+        {/each}
+      </section>
+    {/if}
+    <button aria-haspopup="dialog" onclick={invest}>
+      <span class="category"><Icon name="chart" />{t.calculator}</span>
+      <b>{t.investmentQuestion}</b>
+      <span>{t.purchased} · USD</span>
+      <span class="action">{t.estimateSale} <Icon name="next" size={15} /></span>
+    </button>
+    <button aria-expanded={example} onclick={() => example = !example}>
+      <span class="category"><Icon name="table" />{t.cashExample}</span>
+      <b>{t.cashQuestion}</b>
+      <span>60/40 · {t.cashDetail}</span>
+      <span class="action">{example ? t.hideExample : t.showExample} <Icon name="down" size={15} /></span>
+    </button>
+  </div>
+  {#if example}<PortfolioExample />{/if}
+</section>
 
 <style>
-  .events { margin-top: 16px; border-top: 1px solid var(--hair); padding-top: 28px; }
+  .questions { margin-top: 32px; }
+  #questions { scroll-margin-top: 16px; font-size: clamp(1.5rem, 2.3vw, 2rem); margin-bottom: 16px; }
+  .options { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .options > * { padding: 22px; }
+  .options > * + * { border-left: 1px solid var(--hair); }
+  .options > button, .events section { display: flex; flex-direction: column; align-items: flex-start; justify-content: start; text-align: left; gap: 6px; }
+  .events { display: flex; flex-direction: column; }
+  .events section { position: relative; flex: 1; }
+  .events section + section { border-top: 1px solid var(--hair); padding-top: 12px; margin-top: 12px; }
+  .options span, .category { font-size: .83rem; color: var(--muted); font-weight: 600; }
+  .options .category { display: flex; gap: 8px; align-items: center; font-weight: 800; color: var(--rise); letter-spacing: 0; }
+  .options > button:first-of-type .category { color: var(--violet); }
+  .options b, h3 { font-size: 1.1rem; font-weight: 780; line-height: 1.35; letter-spacing: -.025em; max-width: 32ch; text-wrap: balance; margin: 8px 0 0; }
+  .events h3 { margin-top: 14px; }
+  .events button, .options .action { display: flex; align-items: center; gap: 4px; color: var(--violet); font-size: .87rem; font-weight: 750; min-height: 44px; margin-top: auto; }
+  .events button::after { content: ''; position: absolute; inset: 0; }
+  .options > button:hover, .events:has(button:hover), .options > button[aria-expanded=true] { background: var(--tint); }
+  .options > button[aria-expanded=true] :global(.action svg) { transform: rotate(180deg); }
+  @media (max-width: 760px) {
+    .options { grid-auto-flow: row; }
+    .options > * { padding: 16px 0 8px; }
+    .options > * + * { border-left: 0; border-top: 1px solid var(--hair); }
+    .options b, h3 { max-width: none; font-size: 1.03rem; }
+  }
 </style>

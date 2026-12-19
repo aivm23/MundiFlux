@@ -45,7 +45,8 @@ nav button { color: var(--muted); }
 .solid:hover:not(:disabled) { background: var(--violet); color: var(--surface); }
 .heading, .between, footer { justify-content: space-between; }
 .heading { padding: 38px 0 34px; gap: 12px; }
-.references { display: flex; align-items: center; justify-content: flex-end; gap: 8px 16px; flex-wrap: wrap; }
+.references { display: flex; align-items: center; justify-content: flex-end; gap: 4px 14px; flex-wrap: wrap; }
+.jump { color: var(--muted); font-size: .85rem; gap: 4px; min-height: 44px; }
 h1 { font-size: clamp(2rem, 2.9vw, 2.7rem); font-weight: 750; letter-spacing: -.055em; line-height: 1.16; }
 h2 { font-size: 1.4rem; font-weight: 780; letter-spacing: -.04em; }
 .asof, .date, .legend span { display: flex; align-items: center; gap: 9px; }
@@ -178,8 +179,9 @@ dialog small, .snapshot small, .archive-hash { overflow-wrap: anywhere; color: v
   .actions .solid, nav button { height: 39px; min-height: 39px; width: 39px; padding: 0; }
   .heading { padding: 27px 0 18px; align-items: flex-start; flex-direction: column; gap: 7px; }
   h1 { font-size: clamp(1.52rem, 6.5vw, 2.1rem); }
-  .asof { font-size: .76rem; }
-  .references { justify-content: flex-start; }
+  .asof { font-size: .76rem; flex-basis: 100%; }
+  .references { justify-content: flex-start; column-gap: 8px; }
+  .jump { font-size: .8rem; }
   .pair { display: grid; justify-items: start; gap: 6px; }
   .pickers { gap: 18px; }
   .quote { border: none; padding: 0; gap: 16px; }
