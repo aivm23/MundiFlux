@@ -29,7 +29,7 @@
 <div class="episode">
   <p>{story.description}</p>
   <div class="sessions" role="group" aria-label={t.episodeSessions}>
-    {#each story.steps as label, i}
+    {#each t.episodeSteps(story.step) as label, i}
       {@const session = base + i}
       <button aria-pressed={session === selected} onclick={() => select(session)}>
         {label}<span>{date(days[session])}</span>
@@ -49,7 +49,7 @@
   </div>
   <Plot {series} {from} {to} {base} {days} {at} frame={null} inspect={i => preview = i} commit={select} />
   <p>{at === base ? t.base : t.breadth(from, wins)}</p>
-  <p class="note">{story.caution} <a href={event.url}>{story.source} <Icon name="link" size={13} /></a></p>
+  <p class="note">{t.episodeNote(date(days[base]))} <a href={event.url}>{story.source} <Icon name="link" size={13} /></a></p>
 </div>
 
 <style>

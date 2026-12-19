@@ -12,3 +12,15 @@ test('the Swiss franc episode needs all three sessions in order and next to each
     expect(featuredEvents(incomplete)).toEqual([]);
   }
 });
+
+test('available episodes are ordered by date, not by currency, and never bridge missing sessions', () => {
+  const uk = ['2016-06-23', '2016-06-24', '2016-06-27'];
+  const jp = ['2022-12-19', '2022-12-20', '2022-12-21'];
+  const events = featuredEvents([...days, ...uk, ...jp]);
+  expect(events.map(e => e.window)).toEqual([
+    { from: 'JPY', to: 'USD', base: 8, at: 9, end: 10 },
+    { from: 'GBP', to: 'EUR', base: 5, at: 6, end: 7 },
+    { from: 'CHF', to: 'EUR', base: 1, at: 2, end: 3 }
+  ]);
+  expect(featuredEvents([...days, ...uk.slice(1), ...jp.slice(0, 2)])).toEqual(events.slice(2));
+});

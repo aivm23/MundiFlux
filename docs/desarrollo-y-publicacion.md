@@ -38,7 +38,13 @@ Elige un par en los selectores o pulsa una fila de la clasificación para cambia
 
 **Preguntas** lleva a las consultas situadas después del análisis. Los eventos, el simulador y el ejemplo de cartera 60/40 se abren en diálogos sin cambiar la comparación. **Cerrar** o **Escape** devuelve el foco al botón de apertura. Para cambiar las fechas, cierra el diálogo y usa los controles del gráfico.
 
-En **Eventos destacados**, pulsa **Explorar** para ver el episodio del **franco suizo en enero de 2015** en un gráfico independiente, incluso si estabas viendo la tabla. Se muestran tres sesiones de CHF/EUR. El día 14 es la base; el cursor empieza en el anuncio del 15. Pulsa **Antes**, **Anuncio** o **Después** para comparar las referencias diarias del BCE. El [comunicado del Banco Nacional Suizo](https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2015/pre_20150115/publications0_en/pre_20150115.en.pdf) documenta la decisión, no sus efectos ni los flujos de capital. Mover el cursor del episodio no cambia el par, las fechas ni el enlace de la comparación principal.
+En **Eventos destacados**, pulsa **Explorar** y elige un episodio. Se muestran de más reciente a más antiguo. El cursor empieza en el anuncio y la variación se calcula desde la sesión anterior. El gráfico tiene su propio cursor: no cambia el par, las fechas ni el enlace de la comparación principal.
+
+- **JPY/USD, 19–21 de diciembre de 2022.** El [Banco de Japón](https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2022/k221220a.pdf) amplió el margen de fluctuación del rendimiento del bono a diez años el día 20.
+- **GBP/EUR, 23, 24 y 27 de junio de 2016.** La [Comisión Electoral británica](https://www.electoralcommission.org.uk/sites/default/files/pdf_file/2016-EU-referendum-report.pdf) anunció el resultado del referéndum el día 24. La siguiente referencia fue la del lunes.
+- **CHF/EUR, 14–16 de enero de 2015.** El [Banco Nacional Suizo](https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2015/pre_20150115/publications0_en/pre_20150115.en.pdf) retiró el tipo mínimo el día 15.
+
+Las fuentes documentan los hechos. Las referencias diarias del BCE no permiten atribuirles toda la variación ni identificar movimientos de capital.
 
 **Para reproducir la web con novedades**, usa `static/updates.zip` como entrada de `pnpm build`. El adaptador publica una sola copia, `/updates-<SHA-256>.zip`. Si utilizas `pnpm dev` sin compilación, guarda el archivo en `static/` con ese nombre completo en lugar del nombre corto. No mezcles ambos nombres ni bases distintas.
 

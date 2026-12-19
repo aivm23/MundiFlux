@@ -13,9 +13,9 @@ MundiFlux es un observatorio de divisas de código abierto. Permite comparar onc
 
 Una moneda puede apreciarse frente a otra y, al mismo tiempo, perder fuerza frente al conjunto. La clasificación muestra también frente a cuántas de las otras diez monedas se apreció.
 
-## Una historia para empezar
+## Tres momentos para explorar
 
-En **Eventos destacados**, pulsa **Explorar**. En el gráfico del franco suizo, pasa de **Antes** a **Anuncio**. Entre el 14 y el 15 de enero de 2015, el franco se apreció un **16,83 % frente al euro** y ganó terreno frente a las otras nueve monedas. Cierra la ventana para seguir con tu comparación.
+En **Eventos destacados**, pulsa **Explorar** y elige un episodio: la decisión del Banco de Japón de 2022, el resultado del referéndum británico de 2016 o la decisión del Banco Nacional Suizo de 2015. Compara las tres sesiones de cada episodio y consulta la fuente original. Al cerrar, tu comparación sigue disponible.
 
 Puedes compartir un enlace a la comparación con las fechas, la vista y la edición de datos que utilizaste.
 

@@ -12,7 +12,7 @@
   } = $props();
   const events = $derived(featuredEvents(days));
   let episode = $state.raw<FeaturedEvent>();
-  const { t, date } = $derived(ui());
+  const { t } = $derived(ui());
   let example = $state(false);
 </script>
 
@@ -23,15 +23,13 @@
     {#if events.length}
       <section class="events" aria-labelledby="events-title">
         <h2 id="events-title" class="category"><Icon name="calendar" />{t.events}</h2>
-        {#each events as event, i}
-          <section aria-labelledby="question-{i}">
-            <h3 id="question-{i}">{t.stories[event.id].question}</h3>
-            <span>{event.window.from}/{event.window.to} · {date(days[event.window.at])}</span>
-            <button aria-haspopup="dialog" aria-describedby="question-{i}" onclick={() => episode = event}>
-              {t.explore} <Icon name="next" size={15} />
-            </button>
-          </section>
-        {/each}
+        <section aria-labelledby="event-question">
+          <h3 id="event-question">{t.eventQuestion}</h3>
+          <span>{events.map(({ window: w }) => w.from + '/' + w.to).join(' · ')}</span>
+          <button aria-haspopup="dialog" aria-describedby="event-question" onclick={() => episode = events[0]}>
+            {t.explore} <Icon name="next" size={15} />
+          </button>
+        </section>
       </section>
     {/if}
     <button aria-haspopup="dialog" onclick={invest}>
@@ -48,8 +46,18 @@
     </button>
   </div>
   {#if episode}
-    <ReadingDialog title={t.stories[episode.id].title} onclose={() => episode = undefined}>
-      <Episode event={episode} {days} {sessions} />
+    <ReadingDialog title={t.events} onclose={() => episode = undefined}>
+      <div class="selector">
+        <label for="event-select">{t.episode}</label>
+        <select id="event-select" bind:value={episode}>
+          {#each events as event}
+            <option value={event}>{t.stories[event.id].title}</option>
+          {/each}
+        </select>
+      </div>
+      {#key episode.id}
+        <Episode event={episode} {days} {sessions} />
+      {/key}
     </ReadingDialog>
   {/if}
   {#if example}
@@ -68,7 +76,8 @@
   .options > button, .events section { display: flex; flex-direction: column; align-items: flex-start; justify-content: start; text-align: left; gap: 6px; }
   .events { display: flex; flex-direction: column; }
   .events section { position: relative; flex: 1; }
-  .events section + section { border-top: 1px solid var(--hair); padding-top: 12px; margin-top: 12px; }
+  .selector { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 6px 0; font-weight: 700; font-size: .88rem; }
+  select { min-height: 44px; max-width: 100%; padding: 0 10px; border: 1px solid var(--hair); border-radius: 8px; background: var(--tint); }
   .options span, .category { font-size: .83rem; color: var(--muted); font-weight: 600; }
   .options .category { display: flex; gap: 8px; align-items: center; font-weight: 800; color: var(--rise); letter-spacing: 0; }
   .options > button:first-of-type .category { color: var(--violet); }

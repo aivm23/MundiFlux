@@ -234,15 +234,32 @@ function language(lang: 'es' | 'en') {
     events: text('Eventos destacados', 'Featured events'),
     explore: text('Explorar', 'Explore'),
     episodeSessions: text('Sesiones del episodio', 'Episode sessions'),
+    eventQuestion: text('¿Cómo se movieron las divisas en días clave?', 'How did currencies move on key dates?'),
+    episode: text('Episodio', 'Episode'),
+    episodeNote: (base: string) => text(
+      `Variación desde el ${base}. Las referencias diarias del BCE no demuestran causalidad ni movimientos de capital.`,
+      `Change since ${base}. Daily ECB reference rates do not establish causality or show capital flows.`),
+    episodeSteps: (middle: string) => [text('Antes', 'Before'), middle, text('Después', 'After')],
     stories: {
+      japan2022: {
+        title: text('Banco de Japón · 2022', 'Bank of Japan · 2022'),
+        description: text('El 20 de diciembre, el Banco de Japón amplió de ±0,25 a ±0,50 puntos porcentuales el margen de fluctuación del rendimiento del bono público a diez años en torno al 0 %.',
+          'On 20 December, the Bank of Japan widened the band for the ten-year government bond yield from ±0.25 to ±0.50 percentage points around zero.'),
+        step: text('Decisión', 'Decision'),
+        source: text('Comunicado del Banco de Japón (PDF)', 'Bank of Japan statement (PDF)'),
+      },
+      brexit2016: {
+        title: 'Brexit · 2016',
+        description: text('El Reino Unido votó el 23 de junio. El día 24 se anunció que el 51,9 % había votado por salir de la Unión Europea. La siguiente sesión del BCE fue el lunes 27.',
+          'The UK voted on 23 June. The result announced on 24 June showed that 51.9% voted to leave the European Union. The next ECB session was Monday 27 June.'),
+        step: text('Resultado', 'Result'),
+        source: text('Informe de la Comisión Electoral británica (PDF)', 'UK Electoral Commission report (PDF)'),
+      },
       swissFranc2015: {
-        question: text('¿Qué ocurrió con el franco suizo en enero de 2015?', 'What happened to the Swiss franc in January 2015?'),
-        title: text('El franco suizo en enero de 2015', 'The Swiss franc in January 2015'),
+        title: text('Banco Nacional Suizo · 2015', 'Swiss National Bank · 2015'),
         description: text('El 15 de enero, el Banco Nacional Suizo retiró el tipo de cambio mínimo de 1,20 CHF por euro.',
           'On 15 January, the Swiss National Bank discontinued the minimum exchange rate of CHF 1.20 per euro.'),
-        steps: english ? ['Before', 'Announcement', 'After'] : ['Antes', 'Anuncio', 'Después'],
-        caution: text('Compara cada sesión con el día 14. Estas referencias diarias no demuestran causalidad ni movimientos de capital.',
-          'Compare each session with 14 January. Daily reference rates do not establish causality or show capital flows.'),
+        step: text('Anuncio', 'Decision'),
         source: text('Comunicado del Banco Nacional Suizo (PDF)', 'Swiss National Bank press release (PDF)'),
       }
     },
