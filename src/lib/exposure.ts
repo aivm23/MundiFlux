@@ -1,4 +1,4 @@
-import type { liquidation } from '../src/lib/investment.ts';
+import type { liquidation } from './investment.ts';
 
 type Position = { weight: number; sale: ReturnType<typeof liquidation> };
 

@@ -6,7 +6,9 @@ test('the original is local and the pair, date and table follow the cursor', asy
   await page.goto('/');
   const cursor = page.getByRole('slider', { name: 'Sesión' });
   await expect(cursor).toBeVisible();
-  await expect(page.getByRole('row')).toHaveCount(12);
+  const ranking = page.getByRole('table', { name: /^Clasificación del / });
+  await expect(ranking.getByRole('row')).toHaveCount(12);
+  await expect(ranking.getByRole('rowheader')).toHaveCount(11);
   await expect(page.getByRole('img', { name: 'MundiFlux' })).toBeVisible();
   const rate = page.getByTestId('rate');
   await expect(rate).toHaveText(/1 CHF = .+ EUR/);
@@ -24,7 +26,7 @@ test('the original is local and the pair, date and table follow the cursor', asy
   await page.getByRole('button', { name: '1A', exact: true }).click();
   await cursor.press('Home');
   await expect(page.getByTestId('change')).toHaveText(/0,00/);
-  await expect(page.locator('tbody tr').first()).toContainText('0/10');
+  await expect(ranking.locator('tbody tr').first()).toContainText('0/10');
   await cursor.press('ArrowRight');
   const date = await cursor.getAttribute('aria-valuetext');
   await page.getByRole('button', { name: 'Tabla', exact: true }).click();

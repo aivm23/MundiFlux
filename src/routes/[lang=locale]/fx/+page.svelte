@@ -13,6 +13,7 @@
   import Icon from '../../../lib/Icon.svelte';
   import Explorer from './Explorer.svelte';
   import Investment from './Investment.svelte';
+  import PortfolioExample from './PortfolioExample.svelte';
 
   let { data }: PageProps = $props();
   const { lang, t, date, index, price } = $derived(ui());
@@ -160,6 +161,7 @@
     {#if manualLink}<label>{t.manual} <input readonly value={manualLink} onfocus={e => e.currentTarget.select()} /></label>{/if}
     {#if selected}
       <Explorer {sessions} {days} {selected} {choose} explain={() => method.showModal()} />
+      <PortfolioExample />
     {:else if failed || sessions.length}
       <div class="notice">
         <p role="alert">{failed ? t.failed : t.invalid}</p>

@@ -191,6 +191,24 @@ function language(lang: 'es' | 'en') {
     matrixTitle: text('Matriz de cruces en porcentaje', 'Cross matrix in percent'),
     swipe: text('Desliza la matriz para ver todas las columnas.', 'Swipe the matrix to see all columns.'),
 
+    portfolioExample: text('Ejemplo ilustrativo · Cartera 60/40', 'Illustrative example · 60/40 portfolio'),
+    cashQuestion: text('¿Qué cambia si guardas el efectivo en francos?', 'What if you hold your cash in Swiss francs?'),
+    portfolioSetup: text(
+      'De 100 €, inviertes 60 € en un activo en dólares y guardas 40 € en efectivo. El activo sube un 10 % en dólares, pero el dólar cae un 20 % frente al euro.',
+      'Of €100, you invest €60 in a dollar asset and keep €40 in cash. The asset gains 10% in dollars, but the dollar falls 20% against the euro.'),
+    assetOutcome: (result: string, needed: string) => text(
+      `Rentabilidad del activo en euros: ${result}. Subida necesaria para recuperar los 60 € iniciales: ${needed} en dólares.`,
+      `The asset returns ${result} in euros. The dollar return needed to recover the initial €60 is ${needed}.`),
+    cashOutcome: text(
+      'En euros, el efectivo sigue valiendo 40 €. En el segundo escenario, 44 CHF pasan de valer 40 € a 50 €. Esos 10 € adicionales compensan la pérdida del activo.',
+      'The euro cash is still worth €40. In the second scenario, the value of 44 CHF rises from €40 to €50. The extra €10 offsets the loss on the asset.'),
+    cash: text('Efectivo', 'Cash'),
+    asset: text('Activo', 'Asset'),
+    portfolioReturn: text('Rentabilidad', 'Return'),
+    finalValue: text('Valor final', 'Final value'),
+    portfolioNote: text(
+      'Las aportaciones se expresan en puntos porcentuales (pp). Tipos ficticios, sin movimientos, cobertura, comisiones ni impuestos.',
+      'Contributions are in percentage points (pp). Hypothetical rates, with no cash flows, hedging, fees or taxes.'),
     events: text('Eventos destacados', 'Featured events'),
     episode: text('El franco suizo en enero de 2015', 'The Swiss franc in January 2015'),
     reset: text('Restablecer', 'Reset'),

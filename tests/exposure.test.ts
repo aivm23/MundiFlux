@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { portfolioImpact } from '../scripts/exposure.ts';
+import { portfolioImpact } from '../src/lib/exposure.ts';
 import { liquidation } from '../src/lib/investment.ts';
 
 // Illustrative positions, each valued in euros. Position size is set by the initial weight.
