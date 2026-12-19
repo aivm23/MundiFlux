@@ -31,7 +31,7 @@
   let preview = $state<number | null>(null);
   let playhead = $state<number | null>(null);
   let speed = $state(0);
-  const nextSpeed = $derived(speed === 1 ? 2 : speed === 2 ? 4 : 1);
+  const nextSpeed = $derived(speed > 0 && speed < 16 ? speed * 2 : 1);
   const playbackLabel = $derived(speed ? t.speed(speed, nextSpeed) : t.play);
   let playButton: HTMLButtonElement;
   let pauseButton = $state<HTMLButtonElement>();
@@ -106,22 +106,28 @@
     if (at !== selected.at) choose({ ...selected, at });
   }
 
-  function navigated() {
-    // Keep the revealed section when the navigation confirms a paused frame.
-    if (speed || frame !== selected.at) clearPreview();
-  }
-
   // Preview only: keep history, the shared link and row order at the confirmed date.
   $effect(() => {
     if (!speed) return;
-    const timer = window.setInterval(() => {
-      if (at + 1 >= end) finish(end);
-      else playhead = at + 1;
-    }, 1000 / speed);
-    return () => window.clearInterval(timer);
+    // At 16× each step takes 62.5 ms. Round the deadline, not every interval.
+    const interval = 1000 / speed;
+    let due = performance.now() + interval;
+    let timer = window.setTimeout(advance, Math.ceil(interval));
+    function advance() {
+      if (at + 1 >= end) return finish(end);
+      playhead = at + 1;
+      const now = performance.now();
+      due += interval;
+      if (due <= now) due = now + interval;
+      timer = window.setTimeout(advance, Math.ceil(due - now));
+    }
+    return () => window.clearTimeout(timer);
   });
 
-  afterNavigate(navigated);
+  afterNavigate(({ type }) => {
+    // Only a local pause can keep the frame. Back may restore another pair on the same day.
+    if (type !== 'goto' || speed || frame !== selected.at) clearPreview();
+  });
 
   function setCurrency(side: 'from' | 'to', code: Currency) {
     if (code === (side === 'from' ? to : from)) select({ from: to, to: from });
@@ -139,7 +145,7 @@
   </div>
 {/snippet}
 
-<svelte:window onhashchange={navigated} />
+<svelte:window onhashchange={clearPreview} />
 <svelte:document onvisibilitychange={() => { if (document.hidden) stopPlayback(); }} />
 
 <div class="board" class:crosses={selected.crosses}>

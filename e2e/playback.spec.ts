@@ -7,31 +7,41 @@ async function open(page: Page, lang: 'es' | 'en') {
   await page.clock.pauseAt(new Date('2026-05-04T10:01Z'));
 }
 
-test('the same button cycles 1×, 2× and 4× without skipping sessions or committing a speed change', async ({ page }) => {
+test('the same button cycles 1×, 2×, 4×, 8× and 16× without skipping sessions or committing a speed change', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await open(page, 'en');
+  await page.getByRole('button', { name: 'Max', exact: true }).click();
   const slider = page.getByRole('slider');
   await slider.press('Home');
   const base = Number(await slider.inputValue());
   const url = page.url();
   const button = page.getByRole('button', { name: 'Play', exact: true });
   await button.press('Enter');
-  for (const [step, speed, interval] of [[0, 1, 1000], [1, 2, 500], [2, 4, 250], [3, 1, 1000]]) {
-    if (step) await page.keyboard.press('Space');
+  let position = base;
+  for (const speed of [1, 2, 4, 8, 16, 1]) {
+    if (position !== base) await page.keyboard.press('Space');
     const control = page.getByRole('button', { name: new RegExp('Speed ' + speed + '×') });
     await expect(control).toBeFocused();
     await expect(control).toHaveText(speed + '×');
-    await page.clock.runFor(interval - 1);
-    await expect(slider).toHaveValue(String(base + step));
+    const firstTick = Math.ceil(1000 / speed);
+    await page.clock.runFor(firstTick - 1);
+    await expect(slider).toHaveValue(String(position));
     await page.clock.runFor(1);
-    await expect(slider).toHaveValue(String(base + step + 1));
+    await expect(slider).toHaveValue(String(position + 1));
+    if (speed > 1) {
+      await page.clock.runFor(999 - firstTick);
+      await expect(slider).toHaveValue(String(position + speed - 1));
+      await page.clock.runFor(1);
+    }
+    position += speed;
+    await expect(slider).toHaveValue(String(position));
     await expect(page).toHaveURL(url);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.getByRole('button', { name: 'Pause', exact: true }).press('Enter');
   await expect(button).toBeFocused();
   await page.clock.runFor(2000);
-  await expect(slider).toHaveValue(String(base + 4));
+  await expect(slider).toHaveValue(String(base + 32));
   await page.goBack();
   await expect(slider).toHaveValue(String(base));
 });
@@ -253,4 +263,25 @@ test('Back discards a frame outside the restored interval; a manual pair change 
   await expect(page).toHaveURL(/pair=EUR-CHF.*at=2026-04-02/);
   await expect(cursor).toHaveAttribute('aria-valuetext', '2 abr 2026');
   await expect(button('Reproducir')).toBeVisible();
+});
+
+test('Back restores the full graph and pointer inspection even if the paused date matches', async ({ page }) => {
+  await open(page, 'en');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Explore').click();
+  await expect(page).toHaveURL(/at=2015-01-15/);
+  const original = page.url();
+  await button('Swap currencies').click();
+  await expect(page).toHaveURL(/pair=EUR-CHF.*at=2015-01-15/);
+  const swapped = page.url();
+  await button('Play').press('Enter');
+  await button('Pause').press('Enter');
+  await expect(page).toHaveURL(swapped);
+  const plot = page.locator('.plot svg');
+  await expect(plot.locator('clipPath')).toHaveCount(1);
+  await page.goBack();
+  await expect(page).toHaveURL(original);
+  await expect(plot.locator('[clip-path]')).toHaveCount(0);
+  await plot.hover({ position: { x: 42, y: 40 } });
+  await expect(plot.locator('.cursor-date')).toHaveText('14 Jan 2015');
 });

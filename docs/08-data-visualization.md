@@ -13,7 +13,7 @@ Ejemplo retrospectivo: **«El CHF ganó un 32,26 % frente al EUR. Ambos subieron
 
 **Evitar una pista falsa:** las posiciones de la clasificación no deben desplazarse bajo el dedo o el foco. Durante arrastre o reproducción mantener orden de filas, actualizar valor y ordinal, reordenar al confirmar manteniendo el foco en el mismo código. La reproducción avanza por observaciones, indica fechas saltadas, tiene pausa y paso manual. Sin interpolación de cifras ni simulación de precios intradía.
 
-**Reproducir** empieza en la fecha confirmada o, si ya estás al final, en la primera sesión del intervalo. El mismo botón indica la velocidad actual. Púlsalo de nuevo para pasar de **1×** a **2×** y **4×**, y después volver a **1×**. Son una, dos o cuatro sesiones por segundo, sin omitir sesiones. La regla indica los días sin observaciones.
+**Reproducir** empieza en la fecha confirmada o, si ya estás al final, en la primera sesión del intervalo. El mismo botón indica la velocidad actual. Cada pulsación duplica la velocidad: **1× → 2× → 4× → 8× → 16× → 1×**. A 16× se recorren hasta dieciséis sesiones por segundo sin omitir ninguna. La regla indica los días sin observaciones.
 
 Las líneas y el sombreado aparecen hasta el cursor, con los ejes fijos. Puedes cambiar entre gráfico y tabla. **Pausar**, junto a la velocidad, detiene el trazado y confirma la fecha. Hasta la pausa o el final, el enlace y el orden de las filas conservan la selección anterior. Si ocultas la pestaña, la reproducción se detiene sin modificar el enlace. Pulsa **Reproducir** para continuar a 1×.
 
