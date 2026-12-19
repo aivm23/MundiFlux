@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { knownLevel, type MonthlyLevel } from '../scripts/prices.ts';
+import { knownLevel, realChange, type MonthlyLevel } from '../scripts/prices.ts';
 
 const march = '2025-03';
 const publication = new Date('2025-04-10T09:00:00Z');
@@ -35,4 +35,50 @@ test('without a reliable publication time, only the first capture of this revisi
   expect(knownLevel(history, march, before(seen), 'producer')?.level).toBe(105);
   expect(knownLevel(history, march, seen, 'producer')).toEqual({ level: 107, availableAt: seen });
   expect(knownLevel(history, march, seen, 'mundiflux')).toEqual({ level: 105, availableAt: release });
+});
+
+// FX is partner currency per domestic unit. Both CPIs are levels, not inflation rates.
+const february = '2025-02';
+const early = new Date('2025-03-12T09:00:00Z');
+const april = new Date('2025-04-01T00:00:00Z');
+const level = (month: string, level: number, time: Date) => ({ month, level, firstSeenAt: time, releasedAt: time });
+const series = (a: number, b: number) => [level(february, a, early), level(march, b, april)];
+const panel = { fx: series(2, 2), domesticCpi: [level(february, 100, early), first], partnerCpi: series(200, 204) };
+
+test('equal price changes cancel even when CPI base levels differ', () => {
+  const data = { ...panel, fx: series(2, 1.98), partnerCpi: series(200, 210) };
+  const result = realChange(data, february, march, release, 'producer')!;
+  expect(result.nominal).toBeCloseTo(-0.01, 12);
+  expect(result.real).toBeCloseTo(result.nominal, 12);
+  expect(result.availableAt).toEqual(publication);
+});
+
+test('5% vs 2% inflation: +2.94% real with flat FX, +1.91% after a 1% nominal depreciation', () => {
+  const flat = realChange(panel, february, march, release, 'mundiflux')!;
+  expect(flat.nominal).toBe(0);
+  expect(flat.real).toBeCloseTo(0.02941176470588235, 12);
+  expect(flat.availableAt).toEqual(release);
+  const lower = realChange({ ...panel, fx: series(2, 1.98) }, february, march, release, 'mundiflux')!;
+  expect(lower.nominal).toBeCloseTo(-0.01, 12);
+  expect(lower.real).toBeCloseTo(0.01911764705882353, 12);
+});
+
+test('no carry-forward, incomplete month or calculation before the last required input is available', () => {
+  expect(realChange(panel, february, march, before(publication), 'producer')).toBeNull();
+  expect(realChange(panel, february, march, before(release), 'mundiflux')).toBeNull();
+  const missing = { ...panel, partnerCpi: [panel.partnerCpi[0]] };
+  expect(realChange(missing, february, march, release, 'producer')).toBeNull();
+  const estimates = [level(february, 100, early), level(march, 105, early)];
+  expect(realChange({ fx: estimates, domesticCpi: estimates, partnerCpi: estimates },
+    february, march, before(april), 'producer')).toBeNull();
+});
+
+test('a revised base changes the calculation only at its own cutoff, never retroactively', () => {
+  const revision = new Date('2025-05-01T00:00:00Z');
+  const updated = { ...panel, domesticCpi: [...panel.domesticCpi, level(february, 105, revision)] };
+  const current = realChange(updated, february, march, revision, 'producer')!;
+  expect(current.real).toBeCloseTo(-0.0196078431372549, 12);
+  expect(current.availableAt).toEqual(revision);
+  expect(realChange(updated, february, march, release, 'producer')).toEqual(
+    realChange(panel, february, march, release, 'producer'));
 });

@@ -73,6 +73,10 @@ Para la consulta móvil «últimos diez años»: partir del último cierre compl
 - **Poder de compra interno:** una unidad monetaria compra $P_i(a)/P_i(t)$ de su cesta local. El rendimiento real del inversor es $(1+R_{inv})P_{inv}(a)/P_{inv}(t)-1$. No aplicar sin más el signo del REER. No derivar paridades de poder de compra en niveles a partir de índices de precios normalizados.
 - **Frecuencia:** si se construye una variante experimental común, emplear periodos mensuales completos y una convención explícita (p. ej. media geométrica de niveles diarios sobre fechas comunes), IPC de nivel no desestacionalizado y geografía correspondiente, no una tasa interanual como nivel. Eurozona no es Alemania. No interpolar hacia atrás el IPC de fin de mes ni extender el último como observado. Mostrar fecha de publicación más tardía entre insumos. Separar MF11 real experimental del REER oficial.
 
+**[Piloto bilateral](../scripts/prices.ts), sin datos oficiales.** En el [ensayo de febrero a marzo](../tests/prices.test.ts), el IPC interno pasa de 100 a 105 y el del socio de 200 a 204. Con un cambio de 2 a 1,98 unidades del socio por unidad interna, la moneda pierde el 1 % nominal y se aprecia un 1,91 % real. Los niveles de partida no tienen por qué coincidir: se comparan sus variaciones.
+
+El ensayo usa dos meses cerrados en UTC. Consulta los seis niveles (cambio e IPC de ambos lados, al inicio y al final) y devuelve el instante más tardío de disponibilidad. Si falta uno, no hay cálculo. Una revisión del mes inicial solo afecta a los cortes que ya la conocen. No es un índice efectivo, una estimación de la rentabilidad del inversor ni una serie publicada en el explorador.
+
 ## 6. Muestras y estadística
 
 Para el retorno logarítmico diario de fuerza $z_{i,d}=\ln(I_i(d)/I_i(d-1))$, considerar **sesiones previstas consecutivas**. Fin de semana entre dos sesiones válidas no es un hueco. Si falta una sesión esperada, romper el tramo diario y no introducir ceros. Un cambio acumulado entre extremos observados sigue siendo calculable con cesta fija; rotular la discontinuidad.
