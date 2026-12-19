@@ -29,13 +29,14 @@
   const series = $derived(sessions.slice(base, end + 1).map(s => levels(first, s.quotes)));
   const windows = $derived(periods.map(label => ({ label, base: startOf(days, label) })));
   let preview = $state<number | null>(null);
-  let frame = $state<number | null>(null);
+  let playhead = $state<number | null>(null);
   let playing = $state(false);
   let table = $state(false);
   let highlight = $state<Currency>();
   // Navigation can replace the interval before afterNavigate clears the old frame.
-  const provisional = $derived(frame ?? preview);
-  const at = $derived(provisional !== null && provisional >= base && provisional <= end ? provisional : selected.at);
+  const inRange = (i: number | null) => i !== null && i >= base && i <= end ? i : null;
+  const frame = $derived(inRange(playhead));
+  const at = $derived(frame ?? inRange(preview) ?? selected.at);
   const skipped = $derived.by(() => {
     if (at === base) return '';
     const day = 86_400_000;
@@ -67,7 +68,7 @@
 
   function clearPreview() {
     playing = false;
-    frame = null;
+    playhead = null;
     preview = null;
   }
 
@@ -86,7 +87,7 @@
     if (playing) return finish(at);
     preview = null;
     const start = frame ?? selected.at;
-    frame = start === end ? base : start;
+    playhead = start === end ? base : start;
     playing = true;
   }
 
@@ -95,7 +96,7 @@
     if (!playing) return;
     const timer = window.setInterval(() => {
       if (at + 1 >= end) finish(end);
-      else frame = at + 1;
+      else playhead = at + 1;
     }, 1000);
     return () => window.clearInterval(timer);
   });

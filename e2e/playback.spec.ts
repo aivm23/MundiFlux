@@ -35,7 +35,14 @@ test('play advances by observations, keeps rows still and commits only on pause 
   await page.locator('.plot svg').dispatchEvent('pointermove');
   await page.locator('.plot svg').dispatchEvent('pointerleave');
   await expect(cursor).toHaveAttribute('aria-valuetext', '2 abr 2026');
+  await page.getByRole('button', { name: 'Tabla', exact: true }).press('Enter');
+  const latest = page.getByRole('table', { name: /Evolución/ }).getByRole('rowheader').first();
+  await expect(latest).toHaveText('2 abr 2026');
+  await expect(page).toHaveURL(start);
   await page.clock.runFor(1000);
+  await expect(latest).toHaveText('7 abr 2026');
+  await page.getByRole('button', { name: 'Gráfico', exact: true }).press('Enter');
+  await expect(page.locator('.cursor-date')).toHaveText('7 abr 2026');
   await expect(cursor).toHaveAttribute('aria-valuetext', '7 abr 2026');
   await expect(page.locator('.reading')).toContainText('Sin observaciones: 3 abr 2026 – 6 abr 2026.');
   await expect(ranks).toHaveText(order);
@@ -128,6 +135,12 @@ test('hiding the page pauses without navigation; Back cancels playback', async (
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.clock.runFor(3000);
+  await expect(play).toBeVisible();
+  await expect(cursor).toHaveValue(String(Number(base) + 2));
+  await expect(page).toHaveURL(link);
+  await page.evaluate(() => {
     Reflect.deleteProperty(document, 'hidden');
     document.dispatchEvent(new Event('visibilitychange'));
   });
