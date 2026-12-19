@@ -118,6 +118,8 @@ function language(lang: 'es' | 'en') {
     day: text('Fecha', 'Date'),
     session: text('Sesión', 'Session'),
     play: text('Reproducir', 'Play'),
+    speed: (current: number, next: number) => text(
+      `Velocidad ${current}×. Cambiar a ${next}×`, `Speed ${current}×. Switch to ${next}×`),
     pause: text('Pausar', 'Pause'),
     skipped: (dates: string) => text(`Sin observaciones: ${dates}.`, `No observations: ${dates}.`),
     previous: text('Sesión anterior', 'Previous session'),

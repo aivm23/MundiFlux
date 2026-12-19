@@ -7,9 +7,9 @@
   const { date, locale } = $derived(ui());
 
   type Point = Record<Currency, number>;
-  let { series, from, to, days, base, at, highlight, inspect, commit }: {
+  let { series, from, to, days, base, at, highlight, progressive, inspect, commit }: {
     series: Point[]; from: Currency; to: Currency; days: string[]; base: number; at: number;
-    highlight?: Currency; inspect: (at: number | null) => void; commit: (at: number) => void;
+    highlight?: Currency; progressive: boolean; inspect: (at: number | null) => void; commit: (at: number) => void;
   } = $props();
   let width = $state(720);
   let height = $state(350);
@@ -47,6 +47,8 @@
   const a = $derived(paths(from));
   const b = $derived(paths(to));
   const cursor = $derived(x(at - base));
+  // Reveal the existing paths without rebuilding them or rescaling the axes on each tick.
+  const clip = $derived(progressive ? 'url(#played)' : undefined);
   const tag = $derived(Math.min(width - 60, Math.max(60, cursor)));
   const nearest = (e: PointerEvent) => base + Math.round(x.copy().clamp(true).invert(e.offsetX));
 </script>
@@ -56,6 +58,9 @@
     onpointermove={e => inspect(nearest(e))} onpointerleave={() => inspect(null)}
     onpointerup={e => commit(nearest(e))} onpointercancel={() => inspect(null)}>
     <defs>
+      {#if progressive}
+        <clipPath id="played"><rect x={x(0)} width={cursor - x(0)} height={height} /></clipPath>
+      {/if}
       <linearGradient id="primary" x2="0" y2="1">
         <stop stop-color="var(--jade)" stop-opacity=".19"/>
         <stop offset="1" stop-color="var(--jade)" stop-opacity="0"/>
@@ -74,13 +79,17 @@
     {#each labels as label, i}
       <text x={label.x} y={height-8} text-anchor={i === 0 ? 'start' : i === labels.length-1 ? 'end' : 'middle'}>{label.text}</text>
     {/each}
-    <path d={a.fill} fill="url(#primary)"/>
-    <path d={b.fill} fill="url(#secondary)"/>
+    <g clip-path={clip}>
+      <path d={a.fill} fill="url(#primary)"/>
+      <path d={b.fill} fill="url(#secondary)"/>
+    </g>
     <line x1="40" x2={right} y1={y(100)} y2={y(100)} stroke="var(--axis)" stroke-dasharray="4 4"/>
     <text x="0" y={y(100)+4} font-weight="800">100</text>
-    {#if extra}<path d={paths(extra).stroke} fill="none" stroke="var(--axis)" stroke-width="1.6"/>{/if}
-    <path d={b.stroke} fill="none" stroke="var(--violet)" stroke-width="2.2" stroke-dasharray="7 2.8"/>
-    <path d={a.stroke} fill="none" stroke="var(--jade)" stroke-width="2.5"/>
+    <g clip-path={clip}>
+      {#if extra}<path d={paths(extra).stroke} fill="none" stroke="var(--axis)" stroke-width="1.6"/>{/if}
+      <path d={b.stroke} fill="none" stroke="var(--violet)" stroke-width="2.2" stroke-dasharray="7 2.8"/>
+      <path d={a.stroke} fill="none" stroke="var(--jade)" stroke-width="2.5"/>
+    </g>
     <line x1={cursor} x2={cursor} y1="23" y2={bottom} stroke="var(--axis)" stroke-dasharray="3 3"/>
     <circle cx={cursor} cy={y(series[at-base][from])} r="5.5" fill="var(--jade)" stroke="var(--surface)" stroke-width="2" />
     <rect x={cursor-4.5} y={y(series[at-base][to])-4.5} width="9" height="9" fill="var(--violet)" stroke="var(--surface)" stroke-width="2"/>

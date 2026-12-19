@@ -7,6 +7,75 @@ async function open(page: Page, lang: 'es' | 'en') {
   await page.clock.pauseAt(new Date('2026-05-04T10:01Z'));
 }
 
+test('the same button cycles 1×, 2× and 4× without skipping sessions or committing a speed change', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await open(page, 'en');
+  const slider = page.getByRole('slider');
+  await slider.press('Home');
+  const base = Number(await slider.inputValue());
+  const url = page.url();
+  const button = page.getByRole('button', { name: 'Play', exact: true });
+  await button.press('Enter');
+  for (const [step, speed, interval] of [[0, 1, 1000], [1, 2, 500], [2, 4, 250], [3, 1, 1000]]) {
+    if (step) await page.keyboard.press('Space');
+    const control = page.getByRole('button', { name: new RegExp('Speed ' + speed + '×') });
+    await expect(control).toBeFocused();
+    await expect(control).toHaveText(speed + '×');
+    await page.clock.runFor(interval - 1);
+    await expect(slider).toHaveValue(String(base + step));
+    await page.clock.runFor(1);
+    await expect(slider).toHaveValue(String(base + step + 1));
+    await expect(page).toHaveURL(url);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByRole('button', { name: 'Pause', exact: true }).press('Enter');
+  await expect(button).toBeFocused();
+  await page.clock.runFor(2000);
+  await expect(slider).toHaveValue(String(base + 4));
+  await page.goBack();
+  await expect(slider).toHaveValue(String(base));
+});
+
+test('the visible strokes and fills end at the current frame, including while paused', async ({ page }) => {
+  await open(page, 'es');
+  const plot = page.locator('.plot svg');
+  const play = page.getByRole('button', { name: 'Reproducir', exact: true });
+  const edges = () => plot.evaluate(svg => {
+    const cursor = svg.querySelector('circle')!.cx.baseVal.value;
+    const paths = Array.from(svg.querySelectorAll('path'));
+    const ends = paths.map(path => {
+      const clip = path.closest('[clip-path]')?.getAttribute('clip-path');
+      const id = clip?.match(/^url\(#(.+)\)$/)?.[1];
+      const box = id && svg.querySelector<SVGRectElement>('#' + id + ' rect');
+      return box ? box.x.baseVal.value + box.width.baseVal.value : null;
+    });
+    return { cursor, ends };
+  });
+  const full = await edges();
+  expect(full.ends).toEqual([null, null, null, null]);
+  await play.press('Enter');
+  const start = await edges();
+  expect(start.ends).toEqual(Array(4).fill(start.cursor));
+  await page.clock.runFor(1000);
+  const middle = await edges();
+  expect(middle.cursor).toBeGreaterThan(start.cursor);
+  expect(middle.cursor).toBeLessThan(full.cursor);
+  for (const end of middle.ends) expect(end).toBeCloseTo(middle.cursor, 3);
+  await page.getByRole('button', { name: 'Pausar', exact: true }).press('Enter');
+  await expect(play).toBeFocused();
+  await page.clock.runFor(2000);
+  expect(await edges()).toEqual(middle);
+  await play.press('Enter');
+  await page.getByRole('button', { name: 'Comparar JPY', exact: true }).focus();
+  await page.clock.runFor(1000);
+  const highlighted = await edges();
+  expect(highlighted.cursor).toBeGreaterThan(middle.cursor);
+  expect(highlighted.ends).toHaveLength(5);
+  for (const end of highlighted.ends) expect(end).toBeCloseTo(highlighted.cursor, 3);
+  await page.getByRole('slider').press('End');
+  expect(await edges()).toEqual(full);
+});
+
 test('play advances by observations, keeps rows still and commits only on pause or finish', async ({ page }) => {
   await open(page, 'es');
   await page.getByRole('button', { name: 'Elegir fechas' }).click();
@@ -27,7 +96,8 @@ test('play advances by observations, keeps rows still and commits only on pause 
   await expect(cursor).toHaveAttribute('aria-valuetext', '8 abr 2026');
   await expect(play).toBeVisible();
   await play.press('Space');
-  await expect(pause).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Velocidad 1×. Cambiar a 2×' })).toBeFocused();
+  await expect(pause).toBeVisible();
   await expect(page.getByTestId('change')).toHaveText('0,00 %');
   await expect(page.locator('.reading')).toHaveAttribute('aria-live', 'off');
   await page.clock.runFor(1000);
@@ -170,7 +240,8 @@ test('Back discards a frame outside the restored interval; a manual pair change 
   await button('Explorar').click();
   await expect(page).toHaveURL(/at=2015-01-15/);
   await button('Reproducir').press('Enter');
-  await expect(button('Pausar')).toBeFocused();
+  await expect(button('Velocidad 1×. Cambiar a 2×')).toBeFocused();
+  await expect(button('Pausar')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(april);
   await expect(button('Reproducir')).toBeVisible();

@@ -30,7 +30,11 @@
   const windows = $derived(periods.map(label => ({ label, base: startOf(days, label) })));
   let preview = $state<number | null>(null);
   let playhead = $state<number | null>(null);
-  let playing = $state(false);
+  let speed = $state(0);
+  const nextSpeed = $derived(speed === 1 ? 2 : speed === 2 ? 4 : 1);
+  const playbackLabel = $derived(speed ? t.speed(speed, nextSpeed) : t.play);
+  let playButton: HTMLButtonElement;
+  let pauseButton = $state<HTMLButtonElement>();
   let table = $state(false);
   let highlight = $state<Currency>();
   // Navigation can replace the interval before afterNavigate clears the old frame.
@@ -66,8 +70,13 @@
   }
   const sparks = $derived(Object.fromEntries(currencies.map(c => [c, spark(c)])));
 
+  function stopPlayback() {
+    if (document.activeElement === pauseButton) playButton.focus({ preventScroll: true });
+    speed = 0;
+  }
+
   function clearPreview() {
-    playing = false;
+    stopPlayback();
     playhead = null;
     preview = null;
   }
@@ -83,25 +92,36 @@
     else select({ at: session });
   }
 
-  function togglePlayback() {
-    if (playing) return finish(at);
-    preview = null;
-    const start = frame ?? selected.at;
-    playhead = start === end ? base : start;
-    playing = true;
+  function playOrAccelerate() {
+    if (!speed) {
+      preview = null;
+      const start = frame ?? selected.at;
+      playhead = start === end ? base : start;
+    }
+    speed = nextSpeed;
+  }
+
+  function pause() {
+    stopPlayback();
+    if (at !== selected.at) choose({ ...selected, at });
+  }
+
+  function navigated() {
+    // Keep the revealed section when the navigation confirms a paused frame.
+    if (speed || frame !== selected.at) clearPreview();
   }
 
   // Preview only: keep history, the shared link and row order at the confirmed date.
   $effect(() => {
-    if (!playing) return;
+    if (!speed) return;
     const timer = window.setInterval(() => {
       if (at + 1 >= end) finish(end);
       else playhead = at + 1;
-    }, 1000);
+    }, 1000 / speed);
     return () => window.clearInterval(timer);
   });
 
-  afterNavigate(clearPreview);
+  afterNavigate(navigated);
 
   function setCurrency(side: 'from' | 'to', code: Currency) {
     if (code === (side === 'from' ? to : from)) select({ from: to, to: from });
@@ -119,8 +139,8 @@
   </div>
 {/snippet}
 
-<svelte:window onhashchange={clearPreview} />
-<svelte:document onvisibilitychange={() => { if (document.hidden) playing = false; }} />
+<svelte:window onhashchange={navigated} />
+<svelte:document onvisibilitychange={() => { if (document.hidden) stopPlayback(); }} />
 
 <div class="board" class:crosses={selected.crosses}>
   <section class="studio" aria-label={t.comparator}>
@@ -172,14 +192,20 @@
         </table>
       </div>
     {:else}
-      <Plot {series} {from} {to} {base} {days} {at} {highlight}
+      <Plot {series} {from} {to} {base} {days} {at} {highlight} progressive={frame !== null}
         inspect={i => { if (frame === null) preview = i; }} commit={i => select({ at: i })} />
     {/if}
     <div class="ruler">
       <div class="date"><Icon name="calendar" size={16}/>{date(days[base])}</div>
       <div class="slider">
-        <button class="playback" aria-label={playing ? t.pause : t.play} title={playing ? t.pause : t.play}
-          onclick={togglePlayback}><Icon name={playing ? 'pause' : 'play'} size={20} /></button>
+        <button class="playback" bind:this={playButton} aria-label={playbackLabel} title={playbackLabel}
+          onclick={playOrAccelerate}>
+          {#if speed}{speed}×{:else}<Icon name="play" size={20} />{/if}
+        </button>
+        {#if speed}
+          <button class="playback pause" bind:this={pauseButton} aria-label={t.pause} title={t.pause}
+            onclick={pause}><Icon name="pause" size={20} /></button>
+        {/if}
         <input type="range" min={base} max={end} value={at} aria-label={t.session}
           aria-valuetext={date(days[at])} oninput={e => { clearPreview(); preview = +e.currentTarget.value; }}
           onchange={e => select({ at: +e.currentTarget.value })} />
@@ -192,7 +218,7 @@
           onclick={() => { if (at < end) select({ at: at + 1 }); }}><Icon name="next" size={16}/></button>
       </div>
     </div>
-    <p class="reading" aria-live={preview === null && frame === null ? 'polite' : 'off'}>
+    <p class="reading" aria-live={!speed && preview === null && at === selected.at ? 'polite' : 'off'}>
       {#if skipped}<span>{skipped}</span>{/if}
       {#if at === base}
         {t.base}
