@@ -308,6 +308,26 @@ test('daily site serves and checks both original downloads and pins comparisons 
         const requests = await page.evaluate(() => (window as Window & { archiveRequests?: Record<string, string> }).archiveRequests!);
         expect(requests['/' + filename]).toBe('no-cache');
         expect(Object.entries(requests).find(([url]) => url.includes('eurofxref-hist'))?.[1]).toBe('force-cache');
+        // The XML gives 1.10 USD per EUR; the last daily ZIP gives 1.20.
+        const calculator = en ? 'USD → EUR investment' : 'Inversión USD → EUR';
+        await expect(noJS.getByRole('button', { name: calculator })).toHaveCount(0);
+        const launch = page.getByRole('button', { name: calculator });
+        await expect(launch).toBeVisible();
+        await launch.click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByLabel(en ? 'Purchase date' : 'Fecha de compra').fill('2026-12-18');
+        await dialog.getByLabel(en ? 'Initial investment in USD' : 'Inversión inicial en USD').fill('110');
+        await dialog.getByLabel(en ? 'Current value in USD' : 'Valor actual en USD').fill('132.00');
+        await dialog.getByRole('button', { name: en ? 'Calculate' : 'Calcular', exact: true }).click();
+        const result = dialog.getByRole('region', { name: en ? 'Estimated proceeds' : 'Venta estimada' });
+        await expect(result).toContainText(en ? '€110.00' : '110,00 €');
+        await expect(result).toContainText(en ? '+€10.00' : '+10,00 €');
+        await expect(result).toContainText(en ? '+10.00%' : '+10,00 %');
+        await expect(result.locator('dd')).toHaveText(en
+          ? ['1 USD = 0.90909 EUR', '1 USD = 0.83333 EUR', '€100.00', '€120.00', '+€20.00', '−€10.00', '+9.09%']
+          : ['1 USD = 0,90909 EUR', '1 USD = 0,83333 EUR', '100,00 €', '120,00 €', '+20,00 €', '−10,00 €', '+9,09 %']);
+        await page.keyboard.press('Escape');
+        await expect(launch).toBeFocused();
         await page.getByRole('button', { name: en ? 'Methodology' : 'Metodología' }).click();
         for (const method of [noJS.locator('.snapshot details'), page.getByRole('dialog')]) {
           await expect(method.locator('small')).toHaveText('SHA-256: ' + edition);

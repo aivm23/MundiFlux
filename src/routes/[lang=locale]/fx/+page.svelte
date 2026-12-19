@@ -12,6 +12,7 @@
   import original from '../../../lib/eurofxref-hist.zip?url';
   import Icon from '../../../lib/Icon.svelte';
   import Explorer from './Explorer.svelte';
+  import Investment from './Investment.svelte';
 
   let { data }: PageProps = $props();
   const { lang, t, date, index, price } = $derived(ui());
@@ -148,8 +149,11 @@
   <main class="wrap">
     <div class="heading">
       <h1>{t.heading}</h1>
-      <div class="asof">
-        <span>{t.asOf} <time datetime={data.end}>{date(data.end)}</time></span>
+      <div class="references">
+        <div class="asof">
+          <span>{t.asOf} <time datetime={data.end}>{date(data.end)}</time></span>
+        </div>
+        {#if selected}<Investment {sessions} {days} />{/if}
       </div>
     </div>
     {#if copied}<span class="sr" role="status">{t.confirmation}</span>{/if}
