@@ -11,6 +11,7 @@
     series: Point[]; from: Currency; to: Currency; days: string[]; base: number; at: number;
     highlight?: Currency; frame: number | null; inspect: (at: number | null) => void; commit: (at: number) => void;
   } = $props();
+  const id = $props.id();
   let width = $state(720);
   let height = $state(350);
   const right = $derived(width - 14);
@@ -51,7 +52,7 @@
   const a = $derived(paths(from));
   const b = $derived(paths(to));
   const cursor = $derived(x(at - base));
-  const clip = $derived(frame !== null ? 'url(#played)' : undefined);
+  const clip = $derived(frame !== null ? `url(#${id}-played)` : undefined);
   const tag = $derived(Math.min(width - 60, Math.max(60, cursor)));
   const nearest = (e: PointerEvent) => base + Math.round(x.copy().clamp(true).invert(e.offsetX));
 </script>
@@ -62,13 +63,13 @@
     onpointerup={e => commit(nearest(e))} onpointercancel={() => inspect(null)}>
     <defs>
       {#if frame !== null}
-        <clipPath id="played"><rect x={x(0)} width={x(steps) - x(0)} height={height} /></clipPath>
+        <clipPath id="{id}-played"><rect x={x(0)} width={x(steps) - x(0)} height={height} /></clipPath>
       {/if}
-      <linearGradient id="primary" x2="0" y2="1">
+      <linearGradient id="{id}-primary" x2="0" y2="1">
         <stop stop-color="var(--jade)" stop-opacity=".19"/>
         <stop offset="1" stop-color="var(--jade)" stop-opacity="0"/>
       </linearGradient>
-      <linearGradient id="secondary" x2="0" y2="1">
+      <linearGradient id="{id}-secondary" x2="0" y2="1">
         <stop stop-color="var(--violet)" stop-opacity=".13"/>
         <stop offset="1" stop-color="var(--violet)" stop-opacity="0"/>
       </linearGradient>
@@ -83,8 +84,8 @@
       <text x={label.x} y={height-8} text-anchor={i === 0 ? 'start' : i === labels.length-1 ? 'end' : 'middle'}>{label.text}</text>
     {/each}
     <g clip-path={clip}>
-      <path d={a.fill} fill="url(#primary)"/>
-      <path d={b.fill} fill="url(#secondary)"/>
+      <path d={a.fill} fill="url(#{id}-primary)"/>
+      <path d={b.fill} fill="url(#{id}-secondary)"/>
     </g>
     <line x1="40" x2={right} y1={y(100)} y2={y(100)} stroke="var(--axis)" stroke-dasharray="4 4"/>
     <text x="0" y={y(100)+4} font-weight="800">100</text>

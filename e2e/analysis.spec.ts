@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { compareFranc } from './franc';
 
 test('MF11 analysis spans the full explorer below the chart and either side view', async ({ page }) => {
   await page.setViewportSize({ width: 1170, height: 780 });
@@ -45,7 +46,7 @@ test('opening analysis by keyboard after jumping to Questions keeps the page in 
 
 test('MF11 dispersion follows the base and cursor, not the pair or the last plotted session', async ({ page }) => {
   await page.goto('/es/fx/');
-  await page.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await compareFranc(page);
   const link = page.url();
   const launch = page.getByRole('button', { name: /Análisis de MF11/ });
   await expect(launch).toContainText('14 ene 2015 – 15 ene 2015');
@@ -82,7 +83,7 @@ test('MF11 dispersion follows the base and cursor, not the pair or the last plot
 
 test('daily volatility uses the same dates, shows sample size and never treats one return as zero', async ({ page }) => {
   await page.goto('/es/fx/');
-  await page.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await compareFranc(page);
   const panel = page.getByRole('dialog');
   const launch = page.getByRole('button', { name: /Análisis de MF11/ });
   await launch.press('Enter');

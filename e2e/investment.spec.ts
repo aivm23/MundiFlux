@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { compareFranc } from './franc';
 
 test('the reference currency changes the valuation, never the USD inputs or the chart', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
@@ -58,7 +59,7 @@ test('the reference currency changes the valuation, never the USD inputs or the 
 test('a weekend purchase uses the dated previous reference, never the cursor or a remote calculator', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/es/fx/');
-  await page.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await compareFranc(page);
   await expect(page).toHaveURL(/at=2015-01-15/);
   const url = page.url();
   const cutoff = await page.locator('.asof time').innerText();

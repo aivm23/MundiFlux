@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { compareFranc } from './franc';
 
 async function open(page: Page, lang: 'es' | 'en') {
   await page.clock.install({ time: new Date('2026-05-04T10:00Z') });
@@ -259,7 +260,7 @@ test('play advances by observations, keeps rows still and commits only on pause 
 test('table, manual stepping and language restore the same confirmed session on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await open(page, 'en');
-  await page.getByRole('button', { name: 'Explore', exact: true }).click();
+  await compareFranc(page);
   const cursor = page.getByRole('slider');
   await cursor.press('Home');
   await expect(page).toHaveURL(/at=2015-01-14/);
@@ -271,7 +272,7 @@ test('table, manual stepping and language restore the same confirmed session on 
   await expect(page.getByTestId('change')).toHaveText('+16.83%');
   const table = page.getByRole('table', { name: /latest sessions/ });
   await expect(table.getByRole('rowheader')).toHaveText(['15 Jan 2015', '14 Jan 2015']);
-  await expect(page.getByRole('button', { name: /^Announcement/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(cursor).toHaveAttribute('aria-valuetext', '15 Jan 2015');
   await expect(page).toHaveURL(/at=2015-01-14/);
   await page.getByRole('button', { name: 'Previous session' }).press('Enter');
   await page.clock.runFor(3000);
@@ -291,7 +292,7 @@ test('table, manual stepping and language restore the same confirmed session on 
 test('the last frame preserves focus on Next without allowing another step', async ({ page }) => {
   await open(page, 'en');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  await button('Explore').click();
+  await compareFranc(page);
   await expect(page).toHaveURL(/at=2015-01-15/);
   await button('Play').press('Enter');
   const next = button('Next session');
@@ -354,7 +355,7 @@ test('Back discards a frame outside the restored interval; a manual pair change 
   await button('Aplicar fechas').click();
   await expect(page).toHaveURL(/at=2026-04-08/);
   const april = page.url();
-  await button('Explorar').click();
+  await compareFranc(page);
   await expect(page).toHaveURL(/at=2015-01-15/);
   await button('Reproducir').press('Enter');
   await expect(button('Velocidad 1×. Cambiar a 2×')).toBeFocused();
@@ -375,7 +376,7 @@ test('Back discards a frame outside the restored interval; a manual pair change 
 test('Back restores the full graph and pointer inspection even if the paused date matches', async ({ page }) => {
   await open(page, 'en');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  await button('Explore').click();
+  await compareFranc(page);
   await expect(page).toHaveURL(/at=2015-01-15/);
   const original = page.url();
   await button('Swap currencies').click();

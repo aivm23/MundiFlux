@@ -10,9 +10,6 @@
   import Plot from './Plot.svelte';
   import DateRange from './DateRange.svelte';
   import Crosses from './Crosses.svelte';
-  import { tick } from 'svelte';
-  import { activeEvent, featuredEvents } from '../../../lib/events.ts';
-  import Episode from './Episode.svelte';
   import Questions from './Questions.svelte';
   import Analysis from './Analysis.svelte';
 
@@ -38,12 +35,6 @@
   let playButton: HTMLButtonElement;
   let pauseButton = $state<HTMLButtonElement>();
   let table = $state(false);
-  let chartButton: HTMLButtonElement;
-  let tableButton: HTMLButtonElement;
-  let studio: HTMLElement;
-  const events = $derived(featuredEvents(days));
-  const active = $derived(activeEvent(events, { from, to, base, end }));
-  let previous = $state.raw<{ selection?: Selection; table: boolean; hash: string }>();
   let highlight = $state<Currency>();
   // Navigation can replace the interval before afterNavigate clears the old frame.
   const inRange = (i: number | null) => i !== null && i >= base && i <= end ? i : null;
@@ -98,39 +89,6 @@
     clearPreview();
     choose(normalizeEnd(next, days));
   }
-
-  async function explore(period: Selection) {
-    const selection = frame !== null ? { ...selected, at: frame } : location.hash ? selected : undefined;
-    const origin = active ? previous : { selection, table, hash: location.hash };
-    clearPreview();
-    table = false;
-    await choose(normalizeEnd({ ...period, crosses: selected.crosses }, days));
-    previous = origin;
-    // Measure after the return label wraps; keep the event and the whole plot together.
-    await tick();
-    studio.querySelector<HTMLButtonElement>('#return')?.focus({ preventScroll: true });
-    const plot = studio.querySelector('.plot');
-    const height = plot && plot.getBoundingClientRect().bottom - studio.getBoundingClientRect().top;
-    const target = height && height >= innerHeight ? studio.querySelector('#event-title') : studio;
-    target?.scrollIntoView();
-  }
-
-  async function returnToComparison() {
-    clearPreview();
-    table = previous?.table ?? false;
-    await choose(previous?.selection);
-    await tick();
-    (table ? tableButton : chartButton).focus({ preventScroll: true });
-    studio.scrollIntoView();
-  }
-
-  // Back or a manual change of period can also leave the guided view.
-  $effect(() => {
-    if (!active && previous) {
-      if (location.hash === previous.hash) table = previous.table;
-      previous = undefined;
-    }
-  });
 
   function finish(session: number) {
     if (session === selected.at) clearPreview();
@@ -194,7 +152,7 @@
 <svelte:document onvisibilitychange={() => { if (document.hidden) stopPlayback(); }} />
 
 <div class="board" class:crosses={selected.crosses}>
-  <section class="studio" bind:this={studio} aria-label={t.comparator}>
+  <section class="studio" aria-label={t.comparator}>
     <div class="pair">
       <div class="pickers">
         {@render picker('from', from)}
@@ -216,14 +174,10 @@
       <DateRange {days} {base} {end} custom={end !== last || !windows.some(w => w.base === base)}
         apply={range => select({ ...range, at: range.end })} />
       <div class="modes" role="group" aria-label={t.display}>
-        <button bind:this={chartButton} aria-label={t.chart} title={t.chart} aria-pressed={!table} onclick={() => table = false}><Icon name="chart" /></button>
-        <button bind:this={tableButton} aria-label={t.table} title={t.table} aria-pressed={table} onclick={() => table = true}><Icon name="table" /></button>
+        <button aria-label={t.chart} title={t.chart} aria-pressed={!table} onclick={() => table = false}><Icon name="chart" /></button>
+        <button aria-label={t.table} title={t.table} aria-pressed={table} onclick={() => table = true}><Icon name="table" /></button>
       </div>
     </div>
-    {#if active}
-      <Episode event={active} {days} {at} {select}
-        returning={!!previous} reset={returnToComparison} />
-    {/if}
     <div class="legend">
       <span><i class="stroke"></i>{from} <b>{index(current[from])}</b></span>
       <span><i class="stroke second"></i>{to} <b>{index(current[to])}</b></span>
@@ -331,4 +285,4 @@
 </div>
 
 <Analysis {series} {days} {base} {at} committed={selected.at} />
-<Questions {days} {events} {explore} {invest} />
+<Questions {days} {sessions} {invest} />

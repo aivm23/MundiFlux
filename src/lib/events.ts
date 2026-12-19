@@ -16,9 +16,3 @@ export function featuredEvents(days: readonly string[]) {
 }
 
 export type FeaturedEvent = ReturnType<typeof featuredEvents>[number];
-
-export function activeEvent(events: readonly FeaturedEvent[],
-  { from, to, base, end }: Required<Pick<Selection, 'from' | 'to' | 'base' | 'end'>>) {
-  return events.find(({ window: w }) =>
-    w.from === from && w.to === to && w.base === base && w.end === end);
-}

@@ -1,15 +1,17 @@
 <script lang="ts">
-  import type { FeaturedEvent } from '../../../lib/events.ts';
-  import type { Selection } from '../../../lib/view.ts';
+  import { featuredEvents, type FeaturedEvent } from '../../../lib/events.ts';
+  import type { Session } from '../../../lib/ecb.ts';
+  import Episode from './Episode.svelte';
   import { ui } from '../../../lib/i18n.ts';
   import Icon from '../../../lib/Icon.svelte';
   import PortfolioExample from './PortfolioExample.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
 
-  let { days, events, explore, invest }: {
-    days: string[]; events: FeaturedEvent[]; explore: (period: Selection) => void;
-    invest: () => void;
+  let { days, sessions, invest }: {
+    days: string[]; sessions: Session[]; invest: () => void;
   } = $props();
+  const events = $derived(featuredEvents(days));
+  let episode = $state.raw<FeaturedEvent>();
   const { t, date } = $derived(ui());
   let example = $state(false);
 </script>
@@ -25,7 +27,7 @@
           <section aria-labelledby="question-{i}">
             <h3 id="question-{i}">{t.stories[event.id].question}</h3>
             <span>{event.window.from}/{event.window.to} · {date(days[event.window.at])}</span>
-            <button aria-describedby="question-{i}" onclick={() => explore(event.window)}>
+            <button aria-haspopup="dialog" aria-describedby="question-{i}" onclick={() => episode = event}>
               {t.explore} <Icon name="next" size={15} />
             </button>
           </section>
@@ -45,6 +47,11 @@
       <span class="action">{t.showExample} <Icon name="next" size={15} /></span>
     </button>
   </div>
+  {#if episode}
+    <ReadingDialog title={t.stories[episode.id].title} onclose={() => episode = undefined}>
+      <Episode event={episode} {days} {sessions} />
+    </ReadingDialog>
+  {/if}
   {#if example}
     <ReadingDialog title={t.cashQuestion} onclose={() => example = false}>
       <PortfolioExample />

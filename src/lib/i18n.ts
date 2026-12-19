@@ -232,8 +232,6 @@ function language(lang: 'es' | 'en') {
       'Las aportaciones se expresan en puntos porcentuales (pp). Tipos ficticios, sin movimientos, cobertura, comisiones ni impuestos.',
       'Contributions are in percentage points (pp). Hypothetical rates, with no cash flows, hedging, fees or taxes.'),
     events: text('Eventos destacados', 'Featured events'),
-    backToComparison: text('Volver a mi comparación', 'Back to my comparison'),
-    reset: text('Restablecer', 'Reset'),
     explore: text('Explorar', 'Explore'),
     episodeSessions: text('Sesiones del episodio', 'Episode sessions'),
     stories: {

@@ -1,51 +1,73 @@
 <script lang="ts">
+  import type { Session } from '../../../lib/ecb.ts';
   import type { FeaturedEvent } from '../../../lib/events.ts';
-  import type { Selection } from '../../../lib/view.ts';
+  import { exchange, levels, ranking } from '../../../lib/fx.ts';
   import { ui } from '../../../lib/i18n.ts';
   import Icon from '../../../lib/Icon.svelte';
+  import Plot from './Plot.svelte';
 
-  let { event, days, at, select, reset, returning }: {
-    event: FeaturedEvent; days: string[]; at: number;
-    select: (patch: Partial<Selection>) => void; reset: () => void; returning: boolean;
-  } = $props();
-  const { date, t } = $derived(ui());
+  let { event, days, sessions }: { event: FeaturedEvent; days: string[]; sessions: Session[] } = $props();
+  const { date, t, price, index, change } = $derived(ui());
   const story = $derived(t.stories[event.id]);
+  const { from, to, base, end } = $derived(event.window);
+  const first = $derived(sessions[base].quotes);
+  const series = $derived(sessions.slice(base, end + 1).map(s => levels(first, s.quotes)));
+  let selected = $derived(event.window.at);
+  let preview = $state<number | null>(null);
+  const at = $derived(preview ?? selected);
+  const current = $derived(series[at - base]);
+  const factor = $derived(current[from] / current[to]);
+  const quotes = $derived(sessions[at].quotes);
+  const wins = $derived(ranking(first, quotes).find(row => row.code === from)!.wins);
+
+  function select(session: number) {
+    selected = session;
+    preview = null;
+  }
 </script>
 
-<section aria-labelledby="event-title">
-  <div class="intro">
-    <h2 id="event-title">{story.title}</h2>
-    <button id="return" onclick={reset}>
-      <Icon name="previous" size={15} /> {returning ? t.backToComparison : t.reset}
-    </button>
-  </div>
+<div class="episode">
   <p>{story.description}</p>
-  <p class="note">{story.caution} <a href={event.url}>{story.source} <Icon name="link" size={13} /></a></p>
   <div class="sessions" role="group" aria-label={t.episodeSessions}>
     {#each story.steps as label, i}
-      {@const session = event.window.base + i}
-      <button aria-pressed={session === at} onclick={() => select({ at: session })}>
+      {@const session = base + i}
+      <button aria-pressed={session === selected} onclick={() => select(session)}>
         {label}<span>{date(days[session])}</span>
       </button>
     {/each}
   </div>
-</section>
+  <div class="values" aria-live={preview === null ? 'polite' : 'off'}>
+    <div class="quote">
+      <strong>1 {from} = {price(exchange(quotes, from, to))} {to}</strong>
+      <b class="change" class:loss={factor < 1}>{change(factor)}</b>
+    </div>
+    <div class="legend">
+      <span><i class="stroke"></i>{from} <b>{index(current[from])}</b></span>
+      <span><i class="stroke second"></i>{to} <b>{index(current[to])}</b></span>
+      <small>MF11 · Base 100</small>
+    </div>
+  </div>
+  <Plot {series} {from} {to} {base} {days} {at} frame={null} inspect={i => preview = i} commit={select} />
+  <p>{at === base ? t.base : t.breadth(from, wins)}</p>
+  <p class="note">{story.caution} <a href={event.url}>{story.source} <Icon name="link" size={13} /></a></p>
+</div>
 
 <style>
-  section { margin-bottom: 18px; padding: 8px 18px 16px; background: var(--tint); border-left: 3px solid var(--jade); font-size: .87rem; }
-  .intro { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
-  h2 { scroll-margin-top: 24px; font-size: 1.06rem; letter-spacing: -.025em; margin-right: auto; }
-  .intro button { min-height: 44px; color: var(--violet); gap: 4px; }
-  p { max-width: 78ch; }
-  .note { color: var(--muted); margin: 6px 0 12px; font-size: .8rem; }
+  :global(dialog.consultation):has(.episode) { width: min(940px, 94vw); }
+  .episode { --chart-height: clamp(200px, 33dvh, 335px); font-size: .93rem; }
+  p { margin: 8px 0; }
+  .note { color: var(--muted); font-size: .84rem; margin-bottom: 0; }
   a { color: var(--violet); font-weight: 700; }
-  .sessions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .sessions button { display: grid; gap: 2px; padding: 7px 2px; background: var(--surface); border-radius: 8px; }
+  .sessions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 14px 0 18px; }
+  .sessions button { display: grid; gap: 2px; padding: 8px 2px; background: var(--tint); border-radius: 8px; }
   .sessions button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--violet); color: var(--violet); }
-  span { font-size: .78rem; color: var(--muted); font-weight: 600; }
+  .sessions span { font-size: .78rem; color: var(--muted); font-weight: 600; }
+  .values { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .quote { padding: 0; border: 0; }
+  .legend { gap: 14px; }
   @media (max-width: 520px) {
-    section { padding: 12px 9px; font-size: .82rem; }
-    .sessions button { font-size: .77rem; }
-    .sessions span { font-size: .7rem; }
+    .episode { font-size: .85rem; }
+    .sessions button { font-size: .77rem; overflow-wrap: anywhere; }
+    .sessions span, small { font-size: .7rem; }
   }
 </style>

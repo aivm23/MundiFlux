@@ -15,7 +15,7 @@ Una moneda puede apreciarse frente a otra y, al mismo tiempo, perder fuerza fren
 
 ## Una historia para empezar
 
-Abre **El franco suizo en enero de 2015** y pasa de **Antes** a **Anuncio**. Entre el 14 y el 15 de enero, el franco se apreció un **16,83 % frente al euro**. En la clasificación puedes ver que ese día también ganó terreno frente a las otras nueve monedas.
+En **Eventos destacados**, pulsa **Explorar**. En el gráfico del franco suizo, pasa de **Antes** a **Anuncio**. Entre el 14 y el 15 de enero de 2015, el franco se apreció un **16,83 % frente al euro** y ganó terreno frente a las otras nueve monedas. Cierra la ventana para seguir con tu comparación.
 
 Puedes compartir un enlace a la comparación con las fechas, la vista y la edición de datos que utilizaste.
 

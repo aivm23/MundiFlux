@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { compareFranc } from './franc';
 import manifest from '../package.json' with { type: 'json' };
 
 const { version } = manifest;
@@ -7,7 +8,7 @@ test('switching languages preserves the comparison, controls, theme and share li
   await page.goto('/es/fx/');
   const english = page.getByRole('link', { name: 'English' });
   await expect(english).toBeVisible();
-  await page.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await compareFranc(page);
   await page.getByRole('button', { name: 'Cruces', exact: true }).click();
   await page.getByRole('button', { name: 'Tabla', exact: true }).click();
   const versionButton = page.locator('footer button');
@@ -29,7 +30,7 @@ test('switching languages preserves the comparison, controls, theme and share li
   await expect(page.getByTestId('change')).toHaveText('+16.83%');
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', '15 Jan 2015');
   await expect(page.getByRole('button', { name: /CHF against EUR:/ })).toHaveText('+16.83');
-  await expect(page.getByRole('button', { name: /Announcement/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.getByRole('button', { name: 'Share' }).click();
   await expect(page.getByRole('status')).toHaveText('Comparison link copied');
@@ -138,7 +139,7 @@ for (const lang of ['es', 'en']) {
 
 test('a shared comparison cannot lose its fragment before hydration', async ({ page }) => {
   await page.goto('/es/fx/');
-  await page.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await compareFranc(page);
   await expect(page).toHaveURL(/at=2015-01-15/);
   const target = new URL(page.url());
   target.pathname = '/en/fx/';
