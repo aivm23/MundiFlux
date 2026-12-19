@@ -7,6 +7,7 @@
     swap: 'M3 8h17l-4-4m5 12H4l4 4',
     chart: 'M3 3v17h18M6 14l5-6 4 3 6-8',
     table: 'M3 4h18v16H3zM3 9h18M3 14.5h18M10 9v11',
+    mosaic: 'M3 4h18v16H3zM12 4v16M12 12h9M16 12v8',
     down: 'm6 9 6 6 6-6',
     play: 'M7 4v16l13-8Z',
     pause: 'M8 5v14M16 5v14',

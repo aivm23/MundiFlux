@@ -2,21 +2,21 @@
   import { cofer, mosaic, reserveTiles } from '../../../lib/reserves.ts';
   import { ui } from '../../../lib/i18n.ts';
 
+  let { selected = $bindable() }: { selected?: string } = $props();
   const { t, date, locale, names } = $derived(ui());
   const copy = $derived(t.reserves);
   const percent = $derived(new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: 2 }));
 </script>
 
-<section aria-labelledby="reserves-title">
-  <div class="period">{copy.period(cofer.year, cofer.quarter)}</div>
+<div class="reserves">
   <div class="title">
-    <h2 id="reserves-title">{copy.title}</h2>
+    <span class="period">{copy.period(cofer.year, cofer.quarter)}</span>
     <strong>{copy.total(cofer.totalUsd)}</strong>
   </div>
   <p>{copy.scope}</p>
 
   <!-- Each tile and its row are one native radio label, including before hydration. -->
-  <div class="composition" role="radiogroup" aria-labelledby="reserves-title">
+  <div class="composition" role="radiogroup" aria-label={copy.title}>
     <p class="guide">{copy.select}</p>
     {#each reserveTiles as { code, share, x, y, width, height }}
       {@const other = code === 'OTHC'}
@@ -26,7 +26,7 @@
       {@const showShare = width > 100 && height > 75}
       <label>
         <span class="row">
-          <input type="radio" name="reserve" value={code} />
+          <input type="radio" name="reserve" value={code} bind:group={selected} />
           {#if !other}<b>{code}</b>{/if}
           <span class:other>{name}</span>
           <strong>{value}</strong>
@@ -56,13 +56,13 @@
     {copy.published} <time datetime={cofer.publishedAt}>{date(cofer.publishedAt)}</time>.
     {copy.credit} <a href="https://www.imf.org/en/about/copyright-and-terms">{copy.terms}</a>.
   </p>
-</section>
+</div>
 
 <style>
-  section { margin-top: 30px; border-top: 1px solid var(--hair); padding-top: 32px; }
+  :global(dialog.consultation):has(.reserves) { width: min(1060px, 94vw); }
+  .reserves { container-type: inline-size; }
   .period { font-size: .82rem; letter-spacing: .08em; text-transform: uppercase; color: var(--violet); font-weight: 800; }
   .title { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; margin-block: 6px; }
-  h2 { font-size: clamp(1.5rem, 2.3vw, 2rem); line-height: 1.2; text-wrap: balance; }
   .title strong { font-size: 1.2rem; letter-spacing: -.03em; }
   p { color: var(--muted); font-size: .91rem; line-height: 1.6; }
   .composition { display: grid; grid-template-columns: 1.12fr 1fr; grid-template-rows: repeat(9, auto); column-gap: 4%; margin: 24px 0 16px; }
@@ -101,7 +101,7 @@
   details p { max-width: 85ch; margin-bottom: 8px; }
   .source { font-size: .81rem; }
   a { color: var(--ink); font-weight: 700; }
-  @media (max-width: 760px) {
+  @container (width < 680px) {
     .composition { grid-template-columns: 1fr; grid-template-rows: auto auto; }
     .row { grid-column: 1; gap: 8px; font-size: .9rem; padding-inline: 6px; }
     .row span { font-size: .82rem; }

@@ -38,7 +38,7 @@ Elige un par en los selectores o pulsa una fila de la clasificación para cambia
 
 **Preguntas** lleva a las consultas situadas después del análisis. Los eventos, el simulador y el ejemplo de cartera 60/40 se abren en diálogos sin cambiar la comparación. **Cerrar** o **Escape** devuelve el foco al botón de apertura. Para cambiar las fechas, cierra el diálogo y usa los controles del gráfico.
 
-En **Eventos destacados**, pulsa **Explorar** y elige un episodio. Se muestran de más reciente a más antiguo. El cursor empieza en el anuncio y la variación se calcula desde la sesión anterior. El gráfico tiene su propio cursor: no cambia el par, las fechas ni el enlace de la comparación principal.
+En **Eventos destacados**, pulsa **Explorar**. Cada episodio tiene una pestaña, del más reciente al más antiguo. Usa las flechas izquierda y derecha para cambiar de episodio o Inicio y Fin para saltar al primero y al último. El cursor empieza en el anuncio y la variación se calcula desde la sesión anterior. El gráfico tiene su propio cursor: no cambia el par, las fechas ni el enlace de la comparación principal.
 
 - **JPY/USD, 19–21 de diciembre de 2022.** El [Banco de Japón](https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2022/k221220a.pdf) amplió el margen de fluctuación del rendimiento del bono a diez años el día 20.
 - **GBP/EUR, 23, 24 y 27 de junio de 2016.** La [Comisión Electoral británica](https://www.electoralcommission.org.uk/sites/default/files/pdf_file/2016-EU-referendum-report.pdf) anunció el resultado del referéndum el día 24. La siguiente referencia fue la del lunes.
@@ -46,7 +46,7 @@ En **Eventos destacados**, pulsa **Explorar** y elige un episodio. Se muestran d
 
 Las fuentes documentan los hechos. Las referencias diarias del BCE no permiten atribuirles toda la variación ni identificar movimientos de capital.
 
-**Reservas mundiales de divisas.** En el mosaico al final de la página, pulsa un bloque o una fila. Con el teclado, entra con Tab y usa las flechas. La selección funciona sin JavaScript. El [corte de COFER](05-data-sources.md#reservas-mundiales-de-divisas-cofer) se incluye en la aplicación; ni el navegador ni el actualizador diario consultan al FMI. Para cambiar de trimestre, contrasta ambas consultas de la misma edición y revisa los datos, la fecha de publicación, los redondeos y las pruebas en un cambio de software independiente de los ZIP del BCE.
+**Reservas mundiales de divisas.** En **¿Qué quieres explorar?**, pulsa **Ver mosaico**. En el diálogo, elige un bloque o una fila. Con el teclado, entra con Tab y usa las flechas. Al cerrar y volver a abrir, se mantiene la moneda elegida. Sin JavaScript o si no se puede cargar la comparación, el mosaico se muestra directamente en la página. El [corte de COFER](05-data-sources.md#reservas-mundiales-de-divisas-cofer) se incluye en la aplicación; ni el navegador ni el actualizador diario consultan al FMI. Para cambiar de trimestre, contrasta ambas consultas de la misma edición y revisa los datos, la fecha de publicación, los redondeos y las pruebas en un cambio de software independiente de los ZIP del BCE.
 
 **Para reproducir la web con novedades**, usa `static/updates.zip` como entrada de `pnpm build`. El adaptador publica una sola copia, `/updates-<SHA-256>.zip`. Si utilizas `pnpm dev` sin compilación, guarda el archivo en `static/` con ese nombre completo en lugar del nombre corto. No mezcles ambos nombres ni bases distintas.
 

@@ -5,7 +5,19 @@ test('reserves use a separate quarter and support selection from the chart, list
   await page.getByRole('button', { name: '1A', exact: true }).click();
   await expect(page).toHaveURL(/base=/);
   const url = page.url();
-  const section = page.getByRole('region', { name: '¿Cómo se reparten las reservas mundiales de divisas?' });
+  const title = '¿Cómo se reparten las reservas mundiales de divisas?';
+  const questions = page.getByRole('region', { name: '¿Qué quieres explorar?' });
+  const launch = questions.getByRole('button').last();
+  await expect(questions.getByRole('button')).toHaveCount(4);
+  await expect(launch).toContainText(title);
+  await expect(launch).toHaveAttribute('aria-haspopup', 'dialog');
+  const columns = await questions.locator('.options > *').evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().top));
+  expect(columns).toHaveLength(4);
+  expect(new Set(columns).size).toBe(1);
+  await expect(page.getByRole('radiogroup', { name: title })).toHaveCount(0);
+  await launch.press('Enter');
+  const section = page.getByRole('dialog', { name: title });
+  await expect(section.getByRole('heading', { name: title })).toBeFocused();
   await expect(section).toContainText('3T 2026');
   await expect(section).toContainText('13,06 billones de USD');
   await expect(section.locator('time')).toHaveText('18 dic 2026');
@@ -19,11 +31,17 @@ test('reserves use a separate quarter and support selection from the chart, list
   await rows.last().check();
   await expect(section.getByRole('radio', { name: /CHF.*0,24 %/ })).toBeChecked();
   await expect(page).toHaveURL(url);
+  await page.keyboard.press('Escape');
+  await expect(launch).toBeFocused();
+  await expect(page).toHaveURL(url);
   await page.getByRole('button', { name: '1M', exact: true }).click();
+  await launch.click();
   await expect(rows.last()).toBeChecked();
   await expect(section).toContainText('3T 2026');
   await section.getByText('Cómo interpretar las cuotas').click();
   await expect(section.getByText(/10,89\s%.*99,99\s%/)).toBeVisible();
+  await section.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(launch).toBeFocused();
 });
 
 test('the static English page exposes all nine official shares and their terms on a phone without JS', async ({ browser, baseURL }) => {

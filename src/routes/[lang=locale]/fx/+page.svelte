@@ -201,7 +201,12 @@
       </div>
     {/if}
     <p class="help">{t.source}: <a href={source}>{t.bank} <Icon name="link" size={14} /></a>. {t.credit}</p>
-    <Reserves />
+    {#if !selected}
+      <section aria-labelledby="reserves-title">
+        <h2 id="reserves-title">{t.reserves.title}</h2>
+        <Reserves />
+      </section>
+    {/if}
   </main>
   <footer class="wrap">
     <button onclick={() => method.showModal()}>MundiFlux v{version} · MF11 <Icon name="info" size={15} /></button>

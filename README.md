@@ -15,13 +15,13 @@ Una moneda puede apreciarse frente a otra y, al mismo tiempo, perder fuerza fren
 
 ## Tres momentos para explorar
 
-En **Eventos destacados**, pulsa **Explorar** y elige un episodio: la decisión del Banco de Japón de 2022, el resultado del referéndum británico de 2016 o la decisión del Banco Nacional Suizo de 2015. Compara las tres sesiones de cada episodio y consulta la fuente original. Al cerrar, tu comparación sigue disponible.
+En **Eventos destacados**, pulsa **Explorar** y elige una pestaña: la decisión del Banco de Japón de 2022, el resultado del referéndum británico de 2016 o la decisión del Banco Nacional Suizo de 2015. Compara las tres sesiones de cada episodio y consulta la fuente original. Al cerrar, tu comparación sigue disponible.
 
 Puedes compartir un enlace a la comparación con las fechas, la vista y la edición de datos que utilizaste.
 
 ## Reservas mundiales de divisas
 
-Elige un bloque del mosaico o una fila de la lista para identificar la cuota de cada moneda en las reservas oficiales de divisas. Es una fotografía trimestral del [Fondo Monetario Internacional, COFER](https://data.imf.org/en/datasets/IMF.STA%3ACOFER), independiente de las fechas de tu comparación. Los datos conservan las [condiciones del FMI](https://www.imf.org/en/about/copyright-and-terms), no la licencia del código.
+En **¿Qué quieres explorar?**, abre **Ver mosaico**. Elige un bloque o una fila de la lista para identificar la cuota de cada moneda en las reservas oficiales de divisas. Es una fotografía trimestral del [Fondo Monetario Internacional, COFER](https://data.imf.org/en/datasets/IMF.STA%3ACOFER), independiente de las fechas de tu comparación. Los datos conservan las [condiciones del FMI](https://www.imf.org/en/about/copyright-and-terms), no la licencia del código.
 
 ## De dónde salen los tipos de cambio
 

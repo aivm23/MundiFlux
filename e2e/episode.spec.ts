@@ -17,12 +17,14 @@ test('featured events follow the analysis and group historical episodes in both 
     const url = page.url();
     await events.getByRole('button').click();
     const dialog = page.getByRole('dialog', { name: heading });
-    const chooser = dialog.getByRole('combobox', { name: lang === 'es' ? 'Episodio' : 'Episode' });
     const es = lang === 'es';
-    await expect(chooser.getByRole('option')).toHaveText([
+    const tabs = dialog.getByRole('tablist', { name: es ? 'Episodio' : 'Episode' }).getByRole('tab');
+    await expect(tabs).toHaveText([
       es ? 'Banco de Japón · 2022' : 'Bank of Japan · 2022', 'Brexit · 2016',
       es ? 'Banco Nacional Suizo · 2015' : 'Swiss National Bank · 2015'
     ]);
+    await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+    await expect(dialog.getByRole('tabpanel')).toHaveAccessibleName(es ? 'Banco de Japón · 2022' : 'Bank of Japan · 2022');
     const date = dialog.locator('.cursor-date');
     const after = dialog.getByRole('button', { name: /Después|After/ });
     const source = dialog.getByRole('link');
@@ -32,7 +34,10 @@ test('featured events follow the analysis and group historical episodes in both 
     await expect(source).toHaveAttribute('href', 'https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2022/k221220a.pdf');
     await after.click();
     await expect(dialog).toContainText(es ? '+3,48 %' : '+3.48%');
-    await chooser.selectOption({ label: 'Brexit · 2016' });
+    await tabs.first().press('ArrowRight');
+    await expect(tabs.nth(1)).toBeFocused();
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(dialog.getByRole('tabpanel')).toHaveAccessibleName('Brexit · 2016');
     await expect(date).toHaveText(es ? '24 jun 2016' : '24 Jun 2016');
     await expect(dialog).toContainText(es ? '1 GBP = 1,2384 EUR' : '1 GBP = 1.2384 EUR');
     await expect(dialog).toContainText(es ? '−5,15 %' : '−5.15%');
@@ -40,6 +45,16 @@ test('featured events follow the analysis and group historical episodes in both 
     await after.press('Enter');
     await expect(date).toHaveText(es ? '27 jun 2016' : '27 Jun 2016');
     await expect(dialog).toContainText(es ? '−8,16 %' : '−8.16%');
+    await tabs.nth(1).press('End');
+    await expect(tabs.last()).toBeFocused();
+    await expect(date).toHaveText(es ? '15 ene 2015' : '15 Jan 2015');
+    await page.keyboard.press('Home');
+    await expect(tabs.first()).toBeFocused();
+    await expect(date).toHaveText(es ? '20 dic 2022' : '20 Dec 2022');
+    await page.keyboard.press('ArrowLeft');
+    await expect(tabs.last()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: /Antes|Before/ })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(events.getByRole('button')).toBeFocused();
     await expect(page).toHaveURL(url);
@@ -58,7 +73,7 @@ test('questions keep the comparison and open the real investment form', async ({
   const questions = page.getByRole('region', { name: '¿Qué quieres explorar?' });
   await expect(questions.getByRole('heading', { name: '¿Qué quieres explorar?' })).toBeFocused();
   await expect(questions.getByRole('button', { name: /Análisis de MF11/ })).toHaveCount(0);
-  await expect(questions.getByRole('button')).toHaveCount(3);
+  await expect(questions.getByRole('button')).toHaveCount(4);
   const launch = questions.getByRole('button', { name: /¿Cuánto recibiría si vendiera mi inversión en dólares/ });
   await expect(launch).toBeInViewport();
   await launch.press('Enter');
@@ -75,6 +90,9 @@ test('questions keep the comparison and open the real investment form', async ({
   await explore.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading').first()).toBeFocused();
+  const tabs = dialog.getByRole('tab');
+  await expect(tabs).toHaveCount(3);
+  for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
   await expect(dialog.locator('.plot svg')).toBeVisible();
   await dialog.getByRole('button', { name: /Después/ }).press('Enter');
   await expect(dialog.locator('.cursor-date')).toHaveText('21 dic 2022');
@@ -105,7 +123,7 @@ test('an event draws its chart in view, then restores the previous table, pair, 
   await launch.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('.plot svg')).toBeInViewport({ ratio: 1 });
-  await dialog.getByLabel('Episodio', { exact: true }).selectOption({ label: 'Banco Nacional Suizo · 2015' });
+  await dialog.getByRole('tab', { name: 'Banco Nacional Suizo · 2015' }).click();
   await expect(dialog).toContainText('+16,83 %');
   await dialog.getByRole('button', { name: /Después/ }).click();
   await expect(dialog).toContainText('+18,58 %');
@@ -126,7 +144,7 @@ test('the Swiss franc episode opens the announcement between adjacent ECB sessio
   const original = await main.innerHTML();
   await page.getByRole('button', { name: 'Explorar', exact: true }).click();
   const episode = page.getByRole('dialog');
-  await episode.getByLabel('Episodio', { exact: true }).selectOption({ label: 'Banco Nacional Suizo · 2015' });
+  await episode.getByRole('tab', { name: 'Banco Nacional Suizo · 2015' }).click();
   await expect(episode).toContainText('1,20 CHF por euro');
   await expect(episode.getByRole('link', { name: /Comunicado/ })).toHaveAttribute('href', /^https:\/\/www\.snb\.ch\/.+pre_20150115\.en\.pdf$/);
   const plot = episode.locator('.plot svg');
