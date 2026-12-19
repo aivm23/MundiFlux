@@ -1,5 +1,24 @@
 import { expect, test } from '@playwright/test';
 
+test('MF11 analysis spans the full explorer below the chart and either side view', async ({ page }) => {
+  await page.setViewportSize({ width: 1170, height: 780 });
+  await page.goto('/es/fx/');
+  const panel = page.locator('main details');
+  await panel.locator('summary').press('Enter');
+  for (const view of ['Clasificación', 'Cruces']) {
+    await page.getByRole('button', { name: view, exact: true }).click();
+    const bounds = await panel.evaluate(el => {
+      const main = el.closest('main')!;
+      const { left, right, top } = el.getBoundingClientRect();
+      const content = main.getBoundingClientRect();
+      return { left: left - content.left, right: content.right - right,
+        below: top >= main.querySelector('aside')!.getBoundingClientRect().bottom };
+    });
+    expect(bounds).toEqual({ left: 0, right: 0, below: true });
+    await expect(panel.getByRole('table', { name: 'Correlaciones de MF11' })).toBeVisible();
+  }
+});
+
 test('MF11 dispersion follows the base and cursor, not the pair or the last plotted session', async ({ page }) => {
   await page.goto('/es/fx/');
   await page.getByRole('button', { name: 'Explorar', exact: true }).click();

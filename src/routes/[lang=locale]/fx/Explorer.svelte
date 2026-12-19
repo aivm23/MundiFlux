@@ -149,9 +149,6 @@
         {:else}{t.breadth(from, rows.find(r => r.code === from)!.wins)}{/if}
       {/if}
     </p>
-    <Analysis {series} {days} {base} {at} committed={selected.at} />
-    <FrancEpisode {days} {base} {end} {at} {select}
-      reset={() => { table = false; choose(); }} />
   </section>
   <aside>
     <h2 class="sr">{selected.crosses ? t.crosses : t.ranking}</h2>
@@ -197,3 +194,17 @@
     {/if}
   </aside>
 </div>
+
+<Analysis {series} {days} {base} {at} committed={selected.at} />
+
+<section class="events" aria-labelledby="events-title">
+  <h2 id="events-title">{t.events}</h2>
+  <FrancEpisode {days} {base} {end} {at} {select}
+    reset={() => { table = false; choose(); }} />
+</section>
+
+<style>
+  .events { margin-top: 16px; border-top: 1px solid var(--hair); padding-top: 28px; }
+  /* Editions without the relevant sessions have no episodes to explore. */
+  .events:has(> h2:only-child) { display: none; }
+</style>

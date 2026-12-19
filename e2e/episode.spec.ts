@@ -1,5 +1,23 @@
 import { expect, test } from '@playwright/test';
 
+test('featured events follow the analysis and group historical episodes in both languages', async ({ page }) => {
+  for (const [lang, heading, title] of [
+    ['es', 'Eventos destacados', 'El franco suizo en enero de 2015'],
+    ['en', 'Featured events', 'The Swiss franc in January 2015']
+  ]) {
+    await page.goto(`/${lang}/fx/`);
+    const events = page.getByRole('region', { name: heading });
+    await expect(events.getByRole('heading', { name: heading, level: 2 })).toBeVisible();
+    await expect(events.getByRole('heading', { name: title, level: 3 })).toBeVisible();
+    await expect(events.getByRole('region', { name: title })).toContainText('CHF/EUR');
+    const panel = page.locator('main details');
+    await panel.locator('summary').click();
+    await expect(panel.getByRole('table').first()).toBeVisible();
+    const bottom = await panel.evaluate(el => el.getBoundingClientRect().bottom);
+    expect((await events.boundingBox())!.y).toBeGreaterThanOrEqual(bottom);
+  }
+});
+
 test('the Swiss franc episode opens the announcement between adjacent ECB sessions', async ({ page }) => {
   await page.goto('/es/fx/');
   const episode = page.getByRole('region', { name: 'El franco suizo en enero de 2015' });

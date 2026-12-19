@@ -25,8 +25,8 @@
     <div class="intro">
       <Flag code="CHF" size={27} />
       <div>
-        <span>CHF/EUR · {date(days[announcement])}</span>
-        <h2 id="franc-title">{t.episode}</h2>
+        <span>CHF/EUR · <time datetime={days[announcement]}>{date(days[announcement])}</time></span>
+        <h3 id="franc-title">{t.episode}</h3>
       </div>
       <button class="action" onclick={active ? reset : open}>
         {active ? t.reset : t.explore} <Icon name={active ? 'previous' : 'next'} size={15}/>
@@ -51,17 +51,24 @@
 {/if}
 
 <style>
-  .episode { margin-top: 20px; padding: 14px 16px; background: var(--tint); border-radius: 12px; font-size: .86rem; }
+  .episode { margin-top: 14px; padding: clamp(16px, 1.6vw, 24px); background: var(--tint); border-radius: 12px; font-size: .9rem; }
   .intro { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
   .intro > div { flex: 1 0 145px; }
-  h2 { font-size: .97rem; letter-spacing: -.02em; }
+  h3 { margin: 3px 0 0; font-size: 1.06rem; letter-spacing: -.025em; }
   span { font-size: .78rem; color: var(--muted); font-weight: 600; }
-  .action { margin-left: auto; min-height: 38px; color: var(--violet); gap: 4px; }
-  p { margin: 12px 0; }
+  .action { margin-left: auto; min-height: 44px; color: var(--violet); gap: 4px; }
+  p { max-width: 75ch; margin: 12px 0; line-height: 1.55; }
   .sessions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .sessions button { display: grid; gap: 2px; padding: 9px 3px; background: var(--surface); border-radius: 8px; }
   .sessions button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--violet); color: var(--violet); }
   a { display: inline-flex; align-items: center; gap: 5px; color: var(--violet); font-weight: 700; }
+  @media (min-width: 1011px) {
+    .episode { display: grid; grid-template-columns: 1fr 40%; column-gap: 32px; }
+    .intro { grid-column: 1 / -1; }
+    .sessions { grid-column: 2; grid-row: 2 / 5; align-self: center; }
+    .sessions button { padding-block: 15px; }
+    a { justify-self: start; }
+  }
   @media (max-width: 410px) {
     .episode { padding: 12px; }
     .sessions button { font-size: .77rem; }

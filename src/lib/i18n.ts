@@ -153,6 +153,7 @@ function language(lang: 'es' | 'en') {
     matrixTitle: text('Matriz de cruces en porcentaje', 'Cross matrix in percent'),
     swipe: text('Desliza la matriz para ver todas las columnas.', 'Swipe the matrix to see all columns.'),
 
+    events: text('Eventos destacados', 'Featured events'),
     episode: text('El franco suizo en enero de 2015', 'The Swiss franc in January 2015'),
     reset: text('Restablecer', 'Reset'),
     explore: text('Explorar', 'Explore'),

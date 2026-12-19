@@ -101,6 +101,7 @@
   section { container-type: inline-size; border-top: 1px solid var(--hair); margin-top: 16px; padding-block: 22px 12px; }
   h2 { font-size: 1.1rem; }
   p, small, .window { color: var(--muted); font-size: .86rem; line-height: 1.6; margin-top: 8px; }
+  p { max-width: 80ch; }
   .window, .scale, .controls { display: flex; align-items: center; justify-content: space-between; }
   .window { flex-wrap: wrap; column-gap: 12px; font-weight: 650; }
   b { color: var(--ink); }

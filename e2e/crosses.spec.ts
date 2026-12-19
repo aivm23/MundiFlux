@@ -64,6 +64,10 @@ test('the current view has a heading and Tab exits after moving across the diago
   await expect(selected).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Tab');
+  await expect(page.locator('main details summary')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Explorar', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Banco Central Europeo' })).toBeFocused();
 });
 
