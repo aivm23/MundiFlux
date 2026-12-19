@@ -132,7 +132,17 @@ test('MF11 correlations only use the last 60 changes inside the selection up to 
   await panel.getByLabel('Correlation row').selectOption('USD');
   const row = panel.getByRole('table', { name: 'Correlations for USD' });
   await expect(row.getByRole('row').filter({ hasText: 'SEK' })).toContainText('−0.67');
-  await panel.getByRole('button', { name: 'Full matrix' }).press('Enter');
+  const expand = panel.getByRole('button', { name: 'Full matrix' });
+  // Tab may arrive before the browser delivers its next resize notification.
+  await expect(panel.locator('.scroll')).toHaveAttribute('tabindex', '-1');
+  const tabIndex = await expand.evaluate(async button => {
+    (button as HTMLButtonElement).click();
+    await Promise.resolve();
+    return button.closest('section')!.querySelector<HTMLElement>('[role="region"]')!.tabIndex;
+  });
+  expect(tabIndex).toBe(0);
+  await panel.getByRole('button', { name: 'View by row' }).press('Enter');
+  await expand.press('Enter');
   const matrix = page.getByRole('table', { name: 'MF11 correlations' });
   await expect(matrix.getByRole('cell')).toHaveCount(121);
   const scroll = panel.getByRole('region', { name: 'MF11 correlations' });

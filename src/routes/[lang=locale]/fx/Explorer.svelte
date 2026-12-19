@@ -9,7 +9,7 @@
   import Plot from './Plot.svelte';
   import DateRange from './DateRange.svelte';
   import Crosses from './Crosses.svelte';
-  import FrancEpisode from './FrancEpisode.svelte';
+  import FrancEpisode, { francAnnouncement } from './FrancEpisode.svelte';
   import Analysis from './Analysis.svelte';
 
   let { sessions, days, selected, choose, explain }: {
@@ -22,6 +22,7 @@
   const to = $derived(selected.to);
   const base = $derived(selected.base);
   const last = $derived(days.length - 1);
+  const announcement = $derived(francAnnouncement(days));
   const end = $derived(selected.end ?? last);
   const first = $derived(sessions[base].quotes);
   const series = $derived(sessions.slice(base, end + 1).map(s => levels(first, s.quotes)));
@@ -197,14 +198,14 @@
 
 <Analysis {series} {days} {base} {at} committed={selected.at} />
 
-<section class="events" aria-labelledby="events-title">
-  <h2 id="events-title">{t.events}</h2>
-  <FrancEpisode {days} {base} {end} {at} {select}
-    reset={() => { table = false; choose(); }} />
-</section>
+{#if announcement !== undefined}
+  <section class="events" aria-labelledby="events-title">
+    <h2 id="events-title">{t.events}</h2>
+    <FrancEpisode {days} {announcement} {base} {end} {at} {select}
+      reset={() => { table = false; choose(); }} />
+  </section>
+{/if}
 
 <style>
   .events { margin-top: 16px; border-top: 1px solid var(--hair); padding-top: 28px; }
-  /* Editions without the relevant sessions have no episodes to explore. */
-  .events:has(> h2:only-child) { display: none; }
 </style>

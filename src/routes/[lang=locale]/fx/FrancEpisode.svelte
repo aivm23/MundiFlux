@@ -1,3 +1,10 @@
+<script lang="ts" module>
+  export function francAnnouncement(days: string[]) {
+    const i = days.indexOf('2015-01-15');
+    if (days[i - 1] === '2015-01-14' && days[i + 1] === '2015-01-16') return i;
+  }
+</script>
+
 <script lang="ts">
   import Flag from '../../../lib/Flag.svelte';
   import Icon from '../../../lib/Icon.svelte';
@@ -6,13 +13,11 @@
 
   const { date, t } = $derived(ui());
 
-  let { days, base, end, at, select, reset }: {
-    days: string[]; base: number; end: number; at: number;
+  let { days, announcement, base, end, at, select, reset }: {
+    days: string[]; announcement: number; base: number; end: number; at: number;
     select: (patch: Partial<Selection>) => void; reset: () => void;
   } = $props();
 
-  const announcement = $derived(days.indexOf('2015-01-15'));
-  const available = $derived(days[announcement - 1] === '2015-01-14' && days[announcement + 1] === '2015-01-16');
   const active = $derived(base === announcement - 1 && end === announcement + 1);
 
   function open() {
@@ -20,35 +25,33 @@
   }
 </script>
 
-{#if available}
-  <section class="episode" aria-labelledby="franc-title">
-    <div class="intro">
-      <Flag code="CHF" size={27} />
-      <div>
-        <span>CHF/EUR · <time datetime={days[announcement]}>{date(days[announcement])}</time></span>
-        <h3 id="franc-title">{t.episode}</h3>
-      </div>
-      <button class="action" onclick={active ? reset : open}>
-        {active ? t.reset : t.explore} <Icon name={active ? 'previous' : 'next'} size={15}/>
-      </button>
+<section class="episode" aria-labelledby="franc-title">
+  <div class="intro">
+    <Flag code="CHF" size={27} />
+    <div>
+      <span>CHF/EUR · <time datetime={days[announcement]}>{date(days[announcement])}</time></span>
+      <h3 id="franc-title">{t.episode}</h3>
     </div>
-    {#if active}
-      <p>{t.announcement}</p>
-      <div class="sessions" role="group" aria-label={t.episodeSessions}>
-        {#each t.steps as label, i}
-          {@const session = base + i}
-          <button aria-pressed={session === at} onclick={() => select({ at: session })}>
-            {label}<span>{date(days[session])}</span>
-          </button>
-        {/each}
-      </div>
-      <p>{t.caution}</p>
-      <a href="https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2015/pre_20150115/publications0_en/pre_20150115.en.pdf">
-        {t.release} <Icon name="link" size={14}/>
-      </a>
-    {/if}
-  </section>
-{/if}
+    <button class="action" onclick={active ? reset : open}>
+      {active ? t.reset : t.explore} <Icon name={active ? 'previous' : 'next'} size={15}/>
+    </button>
+  </div>
+  {#if active}
+    <p>{t.announcement}</p>
+    <div class="sessions" role="group" aria-label={t.episodeSessions}>
+      {#each t.steps as label, i}
+        {@const session = base + i}
+        <button aria-pressed={session === at} onclick={() => select({ at: session })}>
+          {label}<span>{date(days[session])}</span>
+        </button>
+      {/each}
+    </div>
+    <p>{t.caution}</p>
+    <a href="https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2015/pre_20150115/publications0_en/pre_20150115.en.pdf">
+      {t.release} <Icon name="link" size={14}/>
+    </a>
+  {/if}
+</section>
 
 <style>
   .episode { margin-top: 14px; padding: clamp(16px, 1.6vw, 24px); background: var(--tint); border-radius: 12px; font-size: .9rem; }

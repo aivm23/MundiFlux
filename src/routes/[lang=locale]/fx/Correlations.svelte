@@ -15,9 +15,12 @@
 
   // Provide an explicit tab stop only when there are offscreen cells to reach.
   function focusWhenScrollable(region: HTMLElement) {
-    const resize = new ResizeObserver(() => {
+    function update() {
       region.tabIndex = region.scrollWidth > region.clientWidth || region.scrollHeight > region.clientHeight ? 0 : -1;
-    });
+    }
+    // Opening the matrix must not wait for the next resize notification.
+    if (full) update();
+    const resize = new ResizeObserver(update);
     resize.observe(region);
     return () => resize.disconnect();
   }

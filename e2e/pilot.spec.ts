@@ -71,6 +71,8 @@ async function verify(page: Page, edition: Edition, es: string, en: string) {
     await expect(page.locator('dialog small')).toHaveText('SHA-256: ' + edition.id);
     await expect(page.locator('dialog a[download]')).toHaveCount(1);
     await expect(page.getByTestId('change')).toHaveText(lang === 'es' ? es : en);
+    // These editions contain 2025 only. No empty event landmark, even without CSS.
+    await expect(page.locator('section[aria-labelledby="events-title"], #events-title')).toHaveCount(0);
   }
 }
 
