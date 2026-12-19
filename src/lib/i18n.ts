@@ -1,6 +1,7 @@
 import { page } from '$app/state';
 import { formats } from './format.ts';
 import type { Period } from './view.ts';
+import type { CorrelationWindow } from './analysis.ts';
 
 function language(lang: 'es' | 'en') {
   const english = lang === 'en';
@@ -147,12 +148,24 @@ function language(lang: 'es' | 'en') {
     analysis: text('Análisis de MF11: dispersión, volatilidad y correlación', 'MF11 analysis: dispersion, volatility and correlation'),
     selectionToCursor: text('Tu selección hasta el cursor', 'Your selection up to the cursor'),
     periodUsed: text('Tramo utilizado', 'Period used'),
-    correlationPeriod: (n: number) => text(
-      `Últimas ${n} variaciones diarias · ${n + 1} sesiones (unos tres meses)`,
-      `Last ${n} daily changes · ${n + 1} sessions (about three months)`),
+    dailyChanges: text('Variaciones diarias', 'Daily changes'),
+    correlationPeriod: (n: CorrelationWindow) => {
+      const duration = {
+        60: text('unos tres meses', 'about three months'),
+        120: text('unos seis meses', 'about six months'),
+        252: text('aproximadamente un año', 'about one year')
+      }[n];
+      return text(`Últimas ${n} variaciones diarias · ${n + 1} sesiones (${duration})`,
+        `Last ${n} daily changes · ${n + 1} sessions (${duration})`);
+    },
     correlationScope: text(
-      'Comparamos periodos con el mismo número de variaciones. El tramo se mueve con el cursor. Si eliges un año o más y dejas el cursor al final, solo abarca la parte más reciente del último año.',
-      'We compare periods with the same number of changes. The period moves with the cursor. If you select a year or more and leave the cursor at the end, only the last few months of the final year are included.'),
+      'Comparamos periodos con el mismo número de variaciones. El tramo se mueve con el cursor. Esta elección solo afecta a la correlación.',
+      'We compare periods with the same number of changes. The period moves with the cursor. This choice only affects correlation.'),
+    recentPeriod: text(
+      'Si eliges un año o más y dejas el cursor al final, la matriz solo abarca la parte más reciente del último año.',
+      'If you select a year or more and leave the cursor at the end, the matrix only covers the most recent part of the final year.'),
+    tradingYear: text('Un año natural puede tener más o menos de 252 variaciones.',
+      'A calendar year can have more or fewer than 252 changes.'),
     correlationQuestion: text('¿Qué divisas se movieron juntas?', 'Which currencies moved together?'),
     correlations: text('Correlaciones de MF11', 'MF11 correlations'),
     correlation: text('Correlación', 'Correlation'),

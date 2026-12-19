@@ -1,7 +1,7 @@
 <script lang="ts">
   import Correlations from './Correlations.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
-  import { correlations, dailyVolatility, dispersion } from '../../../lib/analysis.ts';
+  import { correlations, correlationWindow, dailyVolatility, dispersion, type CorrelationWindow } from '../../../lib/analysis.ts';
   import { currencies, type Currency } from '../../../lib/fx.ts';
   import { ui } from '../../../lib/i18n.ts';
   import Icon from '../../../lib/Icon.svelte';
@@ -12,6 +12,7 @@
   } = $props();
 
   let open = $state(false);
+  let size = $state<CorrelationWindow>(correlationWindow);
   const { t, date, locale, names } = $derived(ui());
   const percent = $derived(new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 }));
   const period = $derived(`${date(days[base])} – ${date(days[at])}`);
@@ -82,7 +83,7 @@
         {/if}
       </section>
     </div>
-    <Correlations sample={correlations(series, days, base, at)} />
+    <Correlations bind:size sample={correlations(series, days, base, at, size)} />
     <p class="note">{t.analysisNote}</p>
   </ReadingDialog>
 {/if}

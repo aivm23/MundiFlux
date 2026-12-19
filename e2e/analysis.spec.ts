@@ -134,7 +134,45 @@ test('daily volatility uses the same dates, shows sample size and never treats o
   await expect(ranking.getByRole('rowheader').first()).toHaveText('SEK');
 });
 
-test('MF11 correlations only use the last 60 changes inside the selection up to the cursor', async ({ page }) => {
+test('changing the correlation window moves its start but not the comparison or cursor', async ({ page }) => {
+  await page.goto('/es/fx/');
+  await page.getByRole('button', { name: 'Elegir fechas' }).click();
+  await page.getByLabel('Desde', { exact: true }).fill('2025-12-01');
+  await page.getByLabel('Hasta', { exact: true }).fill('2026-12-14');
+  await page.getByRole('button', { name: 'Aplicar fechas' }).click();
+  const launch = page.getByRole('button', { name: /Análisis de MF11/ });
+  await expect(launch).toContainText('14 dic 2026');
+  const url = page.url();
+  await launch.press('Enter');
+  const panel = page.getByRole('dialog');
+  const picker = panel.getByRole('group', { name: 'Variaciones diarias' });
+  const size = (n: string) => picker.getByRole('button', { name: n, exact: true });
+  const table = panel.getByRole('table', { name: 'Correlaciones de MF11' });
+  const usdCad = table.getByRole('row').filter({ hasText: 'USD' }).getByRole('cell').nth(6);
+  await expect(size('60')).toHaveAttribute('aria-pressed', 'true');
+  await expect(usdCad).toHaveText('+0,36');
+  for (const [n, start, count, value] of [
+    ['120', '29 jun 2026', '121 sesiones (unos seis meses)', '+0,30'],
+    ['252', '17 dic 2025', '253 sesiones (aproximadamente un año)', '+0,54']
+  ]) {
+    await size(n).press('Enter');
+    await expect(size(n)).toHaveAttribute('aria-pressed', 'true');
+    await expect(panel).toContainText('Tramo utilizado: ' + start + ' – 14 dic 2026');
+    await expect(panel).toContainText(count);
+    await expect(panel).toContainText('264 variaciones diarias');
+    await expect(table.getByRole('cell')).toHaveCount(121);
+    await expect(usdCad).toHaveText(value);
+    await expect(page).toHaveURL(url);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', '14 dic 2026');
+  await page.getByRole('slider').press('ArrowLeft');
+  await launch.press('Enter');
+  await expect(size('252')).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel).toContainText('Tramo utilizado: 16 dic 2025 – 11 dic 2026');
+});
+
+test('MF11 correlations default to the last 60 changes inside the selection up to the cursor', async ({ page }) => {
   await page.goto('/es/fx/');
   await page.getByRole('button', { name: 'Elegir fechas' }).click();
   await page.getByLabel('Desde', { exact: true }).fill('2026-09-18');
@@ -191,6 +229,17 @@ test('MF11 correlations only use the last 60 changes inside the selection up to 
   await expect(panel).toContainText('Last 60 daily changes · 61 sessions (about three months)');
   await expect(panel).toContainText('The period moves with the cursor.');
   const mobileLink = page.url();
+  const windows = panel.getByRole('group', { name: 'Daily changes' });
+  const tops = await windows.getByRole('button').evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+  await windows.getByRole('button', { name: '120' }).click();
+  await expect(panel).toContainText('59 more daily changes are needed to reach 120.');
+  await expect(panel.getByRole('table', { name: /Correlations for/ })).toHaveCount(0);
+  await windows.getByRole('button', { name: '252' }).click();
+  await expect(panel).toContainText('191 more daily changes are needed to reach 252.');
+  await expect(panel).not.toContainText('Period used:');
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await windows.getByRole('button', { name: '60' }).click();
   await panel.getByLabel('Correlation row').selectOption('USD');
   const row = panel.getByRole('table', { name: 'Correlations for USD' });
   await expect(row.getByRole('row').filter({ hasText: 'SEK' })).toContainText('−0.67');

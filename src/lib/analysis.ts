@@ -66,26 +66,30 @@ export function dailyVolatility(series: Point[], days: string[], base: number) {
 }
 
 export const correlationWindow = 60;
+export const correlationWindows = [correlationWindow, 120, 252] as const;
+export type CorrelationWindow = typeof correlationWindows[number];
+
 type CorrelationSample =
   | { missing: number }
   | { gap: string }
   | { start: string; end: string; matrix: (number | null)[][] };
 
 // base and at index the full calendar; series[0] is the level at base.
-export function correlations(series: Point[], days: string[], base: number, at: number): CorrelationSample {
-  const start = at - correlationWindow;
+export function correlations(series: Point[], days: string[], base: number, at: number,
+  size: CorrelationWindow = correlationWindow): CorrelationSample {
+  const start = at - size;
   if (start < base) return { missing: base - start };
   const gap = firstGap(days, start, at);
   if (gap) return { gap: gap.day };
 
   // Pearson is the dot product of centered, unit-length return vectors.
   const vectors = currencies.map(code => {
-    const changes = Float64Array.from({ length: correlationWindow },
+    const changes = Float64Array.from({ length: size },
       (_, i) => dailyChange(series, start - base + i + 1, code));
-    const mean = changes.reduce((sum, x) => sum + x, 0) / correlationWindow;
+    const mean = changes.reduce((sum, x) => sum + x, 0) / size;
     const centered = changes.map(x => x - mean);
     const norm = Math.hypot(...centered);
-    if (norm <= noise * Math.sqrt(correlationWindow - 1)) return null;
+    if (norm <= noise * Math.sqrt(size - 1)) return null;
     return centered.map(x => x / norm);
   });
 

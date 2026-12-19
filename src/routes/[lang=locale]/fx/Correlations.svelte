@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { correlationWindow, type correlations } from '../../../lib/analysis.ts';
+  import { correlationWindows, type correlations, type CorrelationWindow } from '../../../lib/analysis.ts';
   import { currencies, type Currency } from '../../../lib/fx.ts';
   import { ui } from '../../../lib/i18n.ts';
   import Flag from '../../../lib/Flag.svelte';
 
-  let { sample }: { sample: ReturnType<typeof correlations> } = $props();
+  let { sample, size = $bindable() }: {
+    sample: ReturnType<typeof correlations>; size: CorrelationWindow;
+  } = $props();
   const { t, date, locale, names } = $derived(ui());
   const coefficient = $derived(new Intl.NumberFormat(locale, {
     minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero'
@@ -41,18 +43,26 @@
 {/snippet}
 
 <section aria-labelledby="correlation-title">
-  <h2 id="correlation-title">{t.correlationQuestion}</h2>
+  <div class="heading-row">
+    <h2 id="correlation-title">{t.correlationQuestion}</h2>
+    <div class="windows" role="group" aria-labelledby="sample-size">
+      <span id="sample-size">{t.dailyChanges}</span>
+      {#each correlationWindows as n}
+        <button aria-pressed={size === n} onclick={() => size = n}>{n}</button>
+      {/each}
+    </div>
+  </div>
   {#if 'missing' in sample}
-    <p>{t.missingChanges(sample.missing, correlationWindow)}</p>
+    <p>{t.missingChanges(sample.missing, size)}</p>
   {:else if 'gap' in sample}
     <p>{t.correlationGap(date(sample.gap))}</p>
   {:else}
     {@const matrix = sample.matrix}
     <div class="window">
       <span>{t.periodUsed}: <b>{date(sample.start)} – {date(sample.end)}</b></span>
-      <span>{t.correlationPeriod(correlationWindow)}</span>
+      <span>{t.correlationPeriod(size)}</span>
     </div>
-    <p>{t.correlationScope}</p>
+    <p>{t.correlationScope} {size === 252 ? t.tradingYear : t.recentPeriod}</p>
     <p>{t.correlationMeaning}</p>
     <div class="scale" role="group" aria-label={t.scale}>
       −1 {#each [-5, -4, -3, -2, -1] as band}<i style:background={shade(band / 5)}></i>{/each}
@@ -104,6 +114,12 @@
 <style>
   section { container-type: inline-size; border-top: 1px solid var(--hair); margin-top: 16px; padding-block: 22px 12px; }
   h2 { font-size: 1.1rem; }
+  .heading-row, .windows { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
+  .heading-row { justify-content: space-between; }
+  .windows { column-gap: 4px; font-size: .84rem; font-weight: 700; }
+  .windows span { color: var(--muted); margin-right: 6px; }
+  .windows button { min-width: 46px; min-height: 44px; background: var(--tint); border-radius: 8px; }
+  .windows button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
   p, small, .window { color: var(--muted); font-size: .86rem; line-height: 1.6; margin-top: 8px; }
   p { max-width: 80ch; }
   .scale, .controls { display: flex; align-items: center; justify-content: space-between; }
@@ -124,6 +140,12 @@
   .grid thead th:first-child { z-index: 2; }
   .value, .undefined { display: grid; place-items: center; height: 36px; border-radius: 5px; }
   .undefined { background: repeating-linear-gradient(135deg, var(--tint) 0 3px, var(--surface) 3px 7px); }
+  @container (width < 22rem) {
+    .windows { width: 100%; }
+    .windows span { flex-basis: 100%; }
+    .windows button { flex: 1; }
+    .window b { display: block; }
+  }
   @container (width < 44rem) {
     .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-block: 10px; }
     .controls button { min-height: 44px; font-size: .87rem; color: var(--violet); }

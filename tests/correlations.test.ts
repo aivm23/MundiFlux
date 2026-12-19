@@ -1,5 +1,6 @@
 import { assert, expect, test } from 'vitest';
 import { correlations } from '../src/lib/analysis.ts';
+import { isTargetSession } from '../src/lib/target.ts';
 import { currencies, type Currency } from '../src/lib/fx.ts';
 
 // Weekdays from Monday 5 January through Thursday 2 April 2026, before Good Friday.
@@ -44,4 +45,19 @@ test('a missing common session blocks the entire matrix only while inside the wi
   const after = correlations([series[0], ...series], gap, 0, 61);
   assert('matrix' in after);
   expect([after.start, after.end]).toEqual([days[2], days[62]]);
+});
+
+test.each([120, 252] as const)('Pearson uses exactly %i changes and rejects shorter or broken windows', size => {
+  const dates = Array.from({ length: 370 }, (_, i) => new Date(Date.UTC(2025, 0, i + 1)))
+    .filter(isTargetSession).map(day => day.toISOString().slice(0, 10));
+  const points = Array.from({ length: size + 3 }, (_, i) => series[i % 4]);
+  expect(correlations(points, dates, 1, size, size)).toEqual({ missing: 1 });
+  const result = correlations(points, dates, 1, size + 1, size);
+  assert('matrix' in result);
+  expect([result.start, result.end]).toEqual([dates[1], dates[size + 1]]);
+  expect(result.matrix[0][5]).toBeCloseTo(Math.SQRT1_2, 12);
+  expect(result.matrix[4][4]).toBeNull();
+  const interrupted = dates.toSpliced(3, 1);
+  expect(correlations(points, interrupted, 1, size + 1, size)).toEqual({ gap: dates[3] });
+  expect(correlations(points, interrupted, 1, size + 1)).toEqual(correlations(points, interrupted, 1, size + 1, 60));
 });
