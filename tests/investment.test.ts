@@ -12,6 +12,15 @@ test('liquidation separates the asset at the entry rate and the full FX effect',
   expect(result.factor).toBeCloseTo(1.136842105263158, 12);
 });
 
+test('the total rounds half a cent away from zero without subtracting rounded euro amounts', () => {
+  const euro = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' });
+  const sale = liquidation(100, 100.05, 0.95, 0.90)!;
+  expect(euro.format(sale.gain)).toBe('-€4.96');
+  expect(euro.format(sale.proceeds)).toBe('€90.05');
+  expect(euro.format(sale.assetGain)).toBe('€0.05');
+  expect(euro.format(sale.currencyEffect)).toBe('-€5.00');
+});
+
 test('FX compensation uses the reciprocal; cash in euros has no FX effect', () => {
   const asset = liquidation(60, 66, 1, 0.8)!;
   const cash = liquidation(40, 40, 1, 1)!;

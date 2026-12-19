@@ -31,6 +31,11 @@ test('a weekend purchase uses the dated previous reference, never the cursor or 
   await expect(dialog).toContainText('No hay sesión el 8 ene 2023');
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await initial.fill(',50');
+  await current.fill('.50');
+  await current.press('Enter');
+  await expect(result).toBeFocused();
+  await expect(result).toContainText('0,48 €');
   await initial.fill('1.234,56');
   await expect(result).toHaveCount(0);
   await current.press('Enter');

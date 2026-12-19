@@ -153,7 +153,7 @@
         <div class="asof">
           <span>{t.asOf} <time datetime={data.end}>{date(data.end)}</time></span>
         </div>
-        {#if selected}<Investment {sessions} {days} />{/if}
+        {#if selected}<Investment {sessions} />{/if}
       </div>
     </div>
     {#if copied}<span class="sr" role="status">{t.confirmation}</span>{/if}

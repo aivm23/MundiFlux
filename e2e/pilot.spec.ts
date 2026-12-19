@@ -323,9 +323,23 @@ test('daily site serves and checks both original downloads and pins comparisons 
         await expect(result).toContainText(en ? '€110.00' : '110,00 €');
         await expect(result).toContainText(en ? '+€10.00' : '+10,00 €');
         await expect(result).toContainText(en ? '+10.00%' : '+10,00 %');
-        await expect(result.locator('dd')).toHaveText(en
-          ? ['1 USD = 0.90909 EUR', '1 USD = 0.83333 EUR', '€100.00', '€120.00', '+€20.00', '−€10.00', '+9.09%']
-          : ['1 USD = 0,90909 EUR', '1 USD = 0,83333 EUR', '100,00 €', '120,00 €', '+20,00 €', '−10,00 €', '+9,09 %']);
+        await expect(result.locator('dt, dd')).toHaveText(en ? [
+          'Purchase · 18 Dec 2026', '1 USD = 0.90909 EUR', 'Sale · 22 Dec 2026', '1 USD = 0.83333 EUR',
+          'Initial cost', '€100.00', 'Current value at the initial rate', '€120.00',
+          'Asset return at the initial rate', '+€20.00', 'Total currency effect', '−€10.00',
+          'USD return needed to break even', '+9.09%'
+        ] : [
+          'Compra · 18 dic 2026', '1 USD = 0,90909 EUR', 'Venta · 22 dic 2026', '1 USD = 0,83333 EUR',
+          'Coste inicial', '100,00 €', 'Valor actual al cambio inicial', '120,00 €',
+          'Resultado del activo a cambio fijo', '+20,00 €', 'Efecto total del dólar', '−10,00 €',
+          'Rendimiento en USD para recuperar el coste', '+9,09 %'
+        ]);
+        // 119.97 / 1.20 = 99.975 EUR. Round the proceeds and the loss independently.
+        const value = dialog.getByLabel(en ? 'Current value in USD' : 'Valor actual en USD');
+        await value.fill('119.97');
+        await value.press('Enter');
+        await expect(result.locator('strong')).toHaveText(en ? '€99.98' : '99,98 €');
+        await expect(result.locator('b')).toHaveText(en ? 'Total return: −€0.03 (−0.03%)' : 'Resultado: −0,03 € (−0,03 %)');
         await page.keyboard.press('Escape');
         await expect(launch).toBeFocused();
         await page.getByRole('button', { name: en ? 'Methodology' : 'Metodología' }).click();
