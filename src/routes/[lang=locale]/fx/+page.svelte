@@ -15,7 +15,9 @@
   import Explorer from './Explorer.svelte';
   import Investment from './Investment.svelte';
   import Reserves from './Reserves.svelte';
+  import ReadingDialog from './ReadingDialog.svelte';
 
+  let effectiveOpen = $state(false);
   let investment = $state<Investment>();
   let { data }: PageProps = $props();
   const { lang, t, date, index, price } = $derived(ui());
@@ -162,6 +164,11 @@
         <div class="asof">
           <span>{t.asOf} <time datetime={data.end}>{date(data.end)}</time></span>
         </div>
+        {#if fragment !== undefined}
+          <button class="jump" aria-haspopup="dialog" onclick={() => effectiveOpen = true}>
+            <Icon name="table" size={16} />{t.effective.open}
+          </button>
+        {/if}
         {#if selected}
           <button class="jump" onclick={showQuestions}>
             {t.questions} <Icon name="down" size={15} />
@@ -225,6 +232,17 @@
       <img src={dark ? '/aivm23-logo.svg' : '/aivm23-logo-fondo-claro.svg'} alt="aivm23" width="110" height="22" />
     </a>
   </footer>
+  {#if effectiveOpen}
+    <ReadingDialog title={t.effective.title} onclose={() => effectiveOpen = false}>
+      {#await import('./EffectiveRates.svelte')}
+        <p role="status">{t.effective.loading}</p>
+      {:then { default: EffectiveRates }}
+        <EffectiveRates />
+      {:catch}
+        <p role="alert">{t.effective.unavailable}</p>
+      {/await}
+    </ReadingDialog>
+  {/if}
   <dialog {@attach dismissOnBackdrop} bind:this={method} aria-labelledby="method-title">
     <div class="between">
       <h2 id="method-title">{t.methodTitle}</h2>

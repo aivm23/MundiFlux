@@ -24,6 +24,31 @@ function language(lang: 'es' | 'en') {
     questions: text('Preguntas', 'Questions'),
     exploreQuestions: text('¿Qué quieres explorar?', 'What would you like to explore?'),
     analysisQuestion: text('¿Cómo se movieron las once divisas?', 'How did the eleven currencies move?'),
+    effective: {
+      open: text('Tipos efectivos', 'Effective exchange rates'),
+      title: text('Tipos de cambio efectivos del BIS', 'BIS effective exchange rates'),
+      loading: text('Cargando índices mensuales…', 'Loading monthly indices…'),
+      unavailable: text('No se pudieron cargar los índices mensuales del BIS.', 'Could not load the monthly BIS indices.'),
+      scope: text(
+        'El índice nominal compara cada divisa con las de sus socios comerciales. El real tiene en cuenta las diferencias en los precios de consumo.',
+        'The nominal index compares each currency with those of its trading partners. The real index adjusts for relative consumer prices.'),
+      nominal: text('Nominal (NEER)', 'Nominal (NEER)'),
+      real: text('Real (REER)', 'Real (REER)'),
+      basis: text('Índices mensuales · 2020 = 100', 'Monthly indices · 2020 = 100'),
+      captured: text('Consulta del', 'Retrieved on'),
+      method: text('Cómo leer los tipos efectivos', 'How to read effective rates'),
+      change: text(
+        'Comparamos el nivel final con el inicial. Una subida indica apreciación, no sobrevaloración. Las barras parten de cero y comparten escala.',
+        'We compare the final level with the initial one. A rise means appreciation, not overvaluation. Bars start at zero and share a scale.'),
+      basket: text(
+        'La cesta amplia del BIS cubre 64 economías. Los pesos trienales reflejan el comercio de manufacturas y la competencia en terceros mercados. Para el euro se excluye el comercio interno de la zona euro.',
+        'The broad BIS basket covers 64 economies. Three-year weights reflect manufacturing trade and competition in third markets. The euro excludes trade within the euro area.'),
+      revisions: text(
+        'Es una consulta independiente de MF11. Los datos pueden incluir revisiones posteriores al mes seleccionado. La fecha de consulta no es la de primera publicación.',
+        'This comparison is independent of MF11. Data may include revisions made after the selected month. The retrieval date is not the original publication date.'),
+      credit: text('MundiFlux calcula las variaciones. La traducción no es oficial del BIS.', 'Changes calculated by MundiFlux.'),
+      terms: text('Condiciones del BIS', 'BIS terms of use')
+    },
     reserves: {
       title: text('¿Cómo se reparten las reservas mundiales de divisas?', 'How are global foreign exchange reserves distributed?'),
       category: text('Reservas oficiales', 'Official reserves'),
@@ -110,8 +135,8 @@ function language(lang: 'es' | 'en') {
     fixed: text('La fecha junto al título indica la última sesión incluida. El BCE no publica tipos los fines de semana ni los días de cierre de TARGET.',
       'The date next to the title is the last session included. The ECB does not publish rates on weekends or TARGET closing days.'),
     dataCredit: text(
-      'Los archivos originales contienen los tipos de referencia del euro publicados gratuitamente por el BCE, sin modificaciones. Los cruces, variaciones e índices son cálculos de MundiFlux; no son estadísticas oficiales del BCE ni precios de transacción.',
-      'The original files contain the unmodified euro reference rates published free of charge by the ECB. Cross rates, changes and indices are calculated by MundiFlux; they are not official ECB statistics or transaction prices.'),
+      'Los archivos originales contienen los tipos de referencia del euro publicados gratuitamente por el BCE, sin modificaciones. Los cruces, las variaciones y los índices diarios de MF11 son cálculos de MundiFlux; no son estadísticas oficiales del BCE ni precios de transacción.',
+      'The original files contain the unmodified euro reference rates published free of charge by the ECB. Cross rates, changes and daily MF11 indices are calculated by MundiFlux; they are not official ECB statistics or transaction prices.'),
     privacy: text(
       'Las comparaciones se calculan en tu navegador. El enlace compartido incluye el par y las fechas después de #. Esa parte no se envía al servidor. MundiFlux no añade analítica ni cookies de seguimiento.',
       'Comparisons run in your browser. Shared links include the pair and dates after #. That part is not sent to the server. MundiFlux adds no analytics or tracking cookies.'),
