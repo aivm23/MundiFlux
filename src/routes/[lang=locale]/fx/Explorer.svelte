@@ -330,6 +330,5 @@
   </aside>
 </div>
 
-<Questions {days} {events} {explore} {invest}>
-  <Analysis {series} {days} {base} {at} committed={selected.at} />
-</Questions>
+<Analysis {series} {days} {base} {at} committed={selected.at} />
+<Questions {days} {events} {explore} {invest} />

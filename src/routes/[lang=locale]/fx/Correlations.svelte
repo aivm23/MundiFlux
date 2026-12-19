@@ -49,9 +49,10 @@
   {:else}
     {@const matrix = sample.matrix}
     <div class="window">
-      <b>{date(sample.start)} – {date(sample.end)}</b>
-      <span>{t.dailyCount(correlationWindow)}</span>
+      <span>{t.periodUsed}: <b>{date(sample.start)} – {date(sample.end)}</b></span>
+      <span>{t.correlationPeriod(correlationWindow)}</span>
     </div>
+    <p>{t.correlationScope}</p>
     <p>{t.correlationMeaning}</p>
     <div class="scale" role="group" aria-label={t.scale}>
       −1 {#each [-5, -4, -3, -2, -1] as band}<i style:background={shade(band / 5)}></i>{/each}
@@ -105,8 +106,8 @@
   h2 { font-size: 1.1rem; }
   p, small, .window { color: var(--muted); font-size: .86rem; line-height: 1.6; margin-top: 8px; }
   p { max-width: 80ch; }
-  .window, .scale, .controls { display: flex; align-items: center; justify-content: space-between; }
-  .window { flex-wrap: wrap; column-gap: 12px; font-weight: 650; }
+  .scale, .controls { display: flex; align-items: center; justify-content: space-between; }
+  .window { display: flex; flex-wrap: wrap; gap: 4px 20px; font-weight: 650; }
   b { color: var(--ink); }
   .scale { margin: 16px 0 8px; gap: 3px; font-size: .8rem; font-weight: 800; }
   .scale i { flex: 1; height: 10px; border-radius: 2px; }

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import type { FeaturedEvent } from '../../../lib/events.ts';
   import type { Selection } from '../../../lib/view.ts';
   import { ui } from '../../../lib/i18n.ts';
@@ -7,9 +6,9 @@
   import PortfolioExample from './PortfolioExample.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
 
-  let { days, events, explore, invest, children }: {
+  let { days, events, explore, invest }: {
     days: string[]; events: FeaturedEvent[]; explore: (period: Selection) => void;
-    invest: () => void; children: Snippet;
+    invest: () => void;
   } = $props();
   const { t, date } = $derived(ui());
   let example = $state(false);
@@ -17,7 +16,6 @@
 
 <section class="questions" aria-labelledby="questions">
   <h2 id="questions" tabindex="-1">{t.exploreQuestions}</h2>
-  {@render children()}
 
   <div class="options">
     {#if events.length}

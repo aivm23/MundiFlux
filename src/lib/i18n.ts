@@ -145,6 +145,14 @@ function language(lang: 'es' | 'en') {
     bothDown: text('Ambas divisas bajan frente a la cesta.', 'Both currencies fall against the basket.'),
     breadth: (code: string, wins: number) => text(`El ${code} supera a ${wins} de las otras 10 divisas.`, `${code} outperforms ${wins} of the other 10 currencies.`),
     analysis: text('Análisis de MF11: dispersión, volatilidad y correlación', 'MF11 analysis: dispersion, volatility and correlation'),
+    selectionToCursor: text('Tu selección hasta el cursor', 'Your selection up to the cursor'),
+    periodUsed: text('Tramo utilizado', 'Period used'),
+    correlationPeriod: (n: number) => text(
+      `Últimas ${n} variaciones diarias · ${n + 1} sesiones (unos tres meses)`,
+      `Last ${n} daily changes · ${n + 1} sessions (about three months)`),
+    correlationScope: text(
+      'Comparamos periodos con el mismo número de variaciones. El tramo se mueve con el cursor. Si eliges un año o más y dejas el cursor al final, solo abarca la parte más reciente del último año.',
+      'We compare periods with the same number of changes. The period moves with the cursor. If you select a year or more and leave the cursor at the end, only the last few months of the final year are included.'),
     correlationQuestion: text('¿Qué divisas se movieron juntas?', 'Which currencies moved together?'),
     correlations: text('Correlaciones de MF11', 'MF11 correlations'),
     correlation: text('Correlación', 'Correlation'),

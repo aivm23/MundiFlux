@@ -10,12 +10,13 @@ test('MF11 analysis spans the full explorer below the chart and either side view
     await page.getByRole('button', { name: view, exact: true }).click();
     const bounds = await launch.evaluate(el => {
       const main = el.closest('main')!;
-      const { left, right, top } = el.getBoundingClientRect();
+      const { left, right, top, bottom } = el.getBoundingClientRect();
       const content = main.getBoundingClientRect();
       return { left: left - content.left, right: content.right - right,
-        below: top >= main.querySelector('aside')!.getBoundingClientRect().bottom };
+        below: top >= main.querySelector('aside')!.getBoundingClientRect().bottom,
+        beforeQuestions: bottom <= main.querySelector('#questions')!.getBoundingClientRect().top };
     });
-    expect(bounds).toEqual({ left: 0, right: 0, below: true });
+    expect(bounds).toEqual({ left: 0, right: 0, below: true, beforeQuestions: true });
     const url = page.url();
     await launch.press('Enter');
     await expect(panel.getByRole('heading', { name: '¿Cómo se movieron las once divisas?' })).toBeFocused();
@@ -144,8 +145,13 @@ test('MF11 correlations only use the last 60 changes inside the selection up to 
   const link = page.url();
   await launch.press('Enter');
   const table = page.getByRole('table', { name: 'Correlaciones de MF11' });
-  await expect(panel).toContainText('21 sept 2026 – 14 dic 2026');
-  await expect(panel).toContainText('60 variaciones diarias');
+  const correlations = panel.getByRole('region', { name: '¿Qué divisas se movieron juntas?' });
+  await expect(panel).toContainText('Tu selección hasta el cursor: 18 sept 2026 – 14 dic 2026');
+  await expect(correlations).toContainText('Tramo utilizado: 21 sept 2026 – 14 dic 2026');
+  await expect(correlations).toContainText('Últimas 60 variaciones diarias · 61 sesiones (unos tres meses)');
+  await expect(correlations).toContainText('Comparamos periodos con el mismo número de variaciones.');
+  await expect(correlations).toContainText('El tramo se mueve con el cursor.');
+  await expect(correlations).toContainText('solo abarca la parte más reciente del último año');
   await expect(table.getByRole('cell')).toHaveCount(121);
   await expect(table.getByRole('columnheader')).toHaveText(['ρ', 'EUR', 'USD', 'CHF', 'GBP', 'JPY', 'CNY', 'CAD', 'AUD', 'NZD', 'SEK', 'NOK']);
   const usd = table.getByRole('row').filter({ hasText: 'USD' }).getByRole('cell');
@@ -159,13 +165,14 @@ test('MF11 correlations only use the last 60 changes inside the selection up to 
   await page.keyboard.press('Escape');
   await cursor.press('ArrowLeft');
   await launch.press('Enter');
-  await expect(panel).toContainText('18 sept 2026 – 11 dic 2026');
+  await expect(correlations).toContainText('Tramo utilizado: 18 sept 2026 – 11 dic 2026');
   await expect(usd.nth(6)).toHaveText('+0,38');
   await page.keyboard.press('Escape');
   await cursor.press('ArrowLeft');
   await launch.press('Enter');
   await expect(table).toHaveCount(0);
-  await expect(panel).toContainText('Falta 1 variación diaria');
+  await expect(correlations).toContainText('Falta 1 variación diaria');
+  await expect(correlations).not.toContainText('Tramo utilizado:');
   await page.keyboard.press('Escape');
   await cursor.press('Home');
   await launch.press('Enter');
@@ -178,7 +185,10 @@ test('MF11 correlations only use the last 60 changes inside the selection up to 
   await page.getByRole('button', { name: /MF11 analysis/ }).click();
   await expect(panel.getByRole('heading', { name: 'Which currencies moved together?' })).toBeVisible();
   expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await expect(panel).toContainText('21 Sept 2026 – 14 Dec 2026');
+  await expect(panel).toContainText('Your selection up to the cursor: 18 Sept 2026 – 14 Dec 2026');
+  await expect(panel).toContainText('Period used: 21 Sept 2026 – 14 Dec 2026');
+  await expect(panel).toContainText('Last 60 daily changes · 61 sessions (about three months)');
+  await expect(panel).toContainText('The period moves with the cursor.');
   const mobileLink = page.url();
   await panel.getByLabel('Correlation row').selectOption('USD');
   const row = panel.getByRole('table', { name: 'Correlations for USD' });

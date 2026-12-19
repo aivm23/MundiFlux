@@ -39,7 +39,7 @@
 </button>
 {#if open}
   <ReadingDialog title={t.analysisQuestion} onclose={() => open = false}>
-    <p class="interval">{period}</p>
+    <p class="interval">{t.selectionToCursor}: {period}</p>
     <div class="measures">
       <section aria-labelledby="spread-title">
         <h2 id="spread-title">{t.spreadQuestion}</h2>
@@ -88,7 +88,7 @@
 {/if}
 
 <style>
-  button { width: 100%; border-block: 1px solid var(--hair); padding: 19px 20px; gap: 6px 16px; text-align: left; }
+  button { width: 100%; margin-top: 24px; border-block: 1px solid var(--hair); padding: 19px 20px; gap: 6px 16px; text-align: left; }
   button:hover { background: var(--tint); }
   .interval { margin: 0; color: var(--rise); font-weight: 750; }
   .period, .measure, .dates { color: var(--muted); font-size: .84rem; }
