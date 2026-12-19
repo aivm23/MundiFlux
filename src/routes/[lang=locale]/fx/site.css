@@ -88,6 +88,7 @@ h2 { font-size: 1.4rem; font-weight: 780; letter-spacing: -.04em; }
 .slider input { display: block; margin: 0; min-width: 0; width: 100%; height: 36px; accent-color: var(--violet); cursor: pointer; }
 .steppers { border-radius: 8px; border: 1px solid var(--hair); }
 .steppers button { width: 30px; height: 36px; }
+.steppers button[aria-disabled=true] { opacity: .4; pointer-events: none; }
 .steppers strong { text-align: center; min-width: 96px; }
 .reading { color: var(--muted); margin-top: 22px; font-size: .94rem; line-height: 1.7; }
 .reading strong { color: var(--ink); font-weight: 800; }

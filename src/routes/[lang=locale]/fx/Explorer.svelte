@@ -186,7 +186,9 @@
       <div class="steppers">
         <button aria-label={t.previous} disabled={at === base} onclick={() => select({ at: at - 1 })}><Icon name="previous" size={16}/></button>
         <strong>{date(days[at])}</strong>
-        <button aria-label={t.next} disabled={at === end} onclick={() => select({ at: at + 1 })}><Icon name="next" size={16}/></button>
+        <!-- Native disabled would blur this button when playback reaches the end. -->
+        <button aria-label={t.next} aria-disabled={at === end} tabindex={at === end ? -1 : 0}
+          onclick={() => { if (at < end) select({ at: at + 1 }); }}><Icon name="next" size={16}/></button>
       </div>
     </div>
     <p class="reading" aria-live={preview === null && frame === null ? 'polite' : 'off'}>

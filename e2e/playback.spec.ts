@@ -94,6 +94,26 @@ test('table, manual stepping and language restore the same confirmed session on 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
+test('the last frame preserves focus on Next without allowing another step', async ({ page }) => {
+  await open(page, 'en');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Explore').click();
+  await expect(page).toHaveURL(/at=2015-01-15/);
+  await button('Play').press('Enter');
+  const next = button('Next session');
+  await next.focus();
+  await expect(next).toBeFocused();
+  await page.clock.runFor(1000);
+  await expect(page).toHaveURL(/at=2015-01-16/);
+  await expect(next).toBeDisabled();
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', '16 Jan 2015');
+  await expect(page).toHaveURL(/at=2015-01-16/);
+  await page.keyboard.press('Shift+Tab');
+  await expect(button('Previous session')).toBeFocused();
+});
+
 test('hiding the page pauses without navigation; Back cancels playback', async ({ page }) => {
   await open(page, 'en');
   const cursor = page.getByRole('slider');
