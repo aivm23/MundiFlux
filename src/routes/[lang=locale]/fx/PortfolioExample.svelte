@@ -13,16 +13,24 @@
   }));
   const euros = $derived(new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }));
 
-  // Fixed examples in EUR per unit of foreign currency, independent of the selected ECB session.
-  const asset = liquidation(60, 66, 1, 0.80)!;
+  // The fixed scenario uses EUR per foreign unit, not the selected ECB session.
+  const initialUSD = 60, currentUSD = 66, entry = 1, exit = 0.80;
+  const cashEUR = 40, cashCHF = 44, finalCHFValueEUR = 50;
+  const asset = liquidation(initialUSD, currentUSD, entry, exit)!;
+  const capital = asset.cost + cashEUR;
+  const assetWeight = asset.cost / capital, cashWeight = cashEUR / capital;
   const scenarios = ([
-    { code: 'EUR', cash: liquidation(40, 40, 1, 1)! },
-    { code: 'CHF', cash: liquidation(44, 44, 40 / 44, 50 / 44)! }
+    { code: 'EUR', cash: liquidation(cashEUR, cashEUR, 1, 1)! },
+    { code: 'CHF', cash: liquidation(cashCHF, cashCHF, cashEUR / cashCHF, finalCHFValueEUR / cashCHF)! }
   ] as const).map(({ code, cash }) => ({
     code,
     balance: asset.proceeds + cash.proceeds,
-    impact: portfolioImpact([{ weight: 0.6, sale: asset }, { weight: 0.4, sale: cash }])!
+    impact: portfolioImpact([{ weight: assetWeight, sale: asset }, { weight: cashWeight, sale: cash }])!
   }));
+
+  const title = $derived(t.portfolioExample(`${assetWeight * 100}/${cashWeight * 100}`));
+  const money = $derived(new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 0 }));
+  const rate = $derived(new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }));
 </script>
 
 {#snippet contribution(value: number)}
@@ -38,14 +46,19 @@
 
 <section aria-labelledby="cash-title">
   <div>
-    <p class="eyebrow">{t.portfolioExample}</p>
+    <p class="eyebrow">{title}</p>
     <h2 id="cash-title">{t.cashQuestion}</h2>
-    <p>{t.portfolioSetup}</p>
-    <p>{t.assetOutcome(change(asset.factor), change(asset.breakEvenFactor))}</p>
-    <p>{t.cashOutcome}</p>
+    <p>
+      {t.portfolioSetup(money.format(capital), money.format(asset.cost), money.format(cashEUR))}
+      {t.assetMove(rate.format(currentUSD / initialUSD - 1), rate.format(1 - exit / entry))}
+    </p>
+    <p>{t.assetOutcome(change(asset.factor), initialUSD * asset.breakEvenFactor,
+      change(asset.breakEvenFactor), initialUSD, currentUSD)}</p>
+    <p>{t.cashOutcome(cashCHF, money.format(cashEUR), money.format(finalCHFValueEUR),
+      money.format(finalCHFValueEUR - cashEUR))}</p>
   </div>
   <div>
-    <table aria-label={t.portfolioExample}>
+    <table aria-label={title}>
       <thead><tr>
         <th scope="col">{t.cash}</th>
         {#each scenarios as { code }}

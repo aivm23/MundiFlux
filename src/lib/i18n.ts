@@ -191,17 +191,20 @@ function language(lang: 'es' | 'en') {
     matrixTitle: text('Matriz de cruces en porcentaje', 'Cross matrix in percent'),
     swipe: text('Desliza la matriz para ver todas las columnas.', 'Swipe the matrix to see all columns.'),
 
-    portfolioExample: text('Ejemplo ilustrativo · Cartera 60/40', 'Illustrative example · 60/40 portfolio'),
+    portfolioExample: (split: string) => text(`Ejemplo ilustrativo · Cartera ${split}`, `Illustrative example · ${split} portfolio`),
     cashQuestion: text('¿Qué cambia si guardas el efectivo en francos?', 'What if you hold your cash in Swiss francs?'),
-    portfolioSetup: text(
-      'De 100 €, inviertes 60 € en un activo en dólares y guardas 40 € en efectivo. El activo sube un 10 % en dólares, pero el dólar cae un 20 % frente al euro.',
-      'Of €100, you invest €60 in a dollar asset and keep €40 in cash. The asset gains 10% in dollars, but the dollar falls 20% against the euro.'),
-    assetOutcome: (result: string, needed: string) => text(
-      `Rentabilidad del activo en euros: ${result}. Subida necesaria para recuperar los 60 € iniciales: ${needed} en dólares.`,
-      `The asset returns ${result} in euros. The dollar return needed to recover the initial €60 is ${needed}.`),
-    cashOutcome: text(
-      'En euros, el efectivo sigue valiendo 40 €. En el segundo escenario, 44 CHF pasan de valer 40 € a 50 €. Esos 10 € adicionales compensan la pérdida del activo.',
-      'The euro cash is still worth €40. In the second scenario, the value of 44 CHF rises from €40 to €50. The extra €10 offsets the loss on the asset.'),
+    portfolioSetup: (total: string, asset: string, cash: string) => text(
+      `De ${total}, inviertes ${asset} en un activo en dólares y guardas ${cash} en efectivo.`,
+      `Of ${total}, you invest ${asset} in a dollar asset and keep ${cash} in cash.`),
+    assetMove: (rise: string, fall: string) => text(
+      `El activo sube un ${rise} en dólares, pero el dólar cae un ${fall} frente al euro.`,
+      `The asset gains ${rise} in dollars, but the dollar falls ${fall} against the euro.`),
+    assetOutcome: (result: string, target: number, needed: string, initial: number, current: number) => text(
+      `El activo rinde ${result} en euros. A ese cambio, para no perder necesitas ${target} USD: ${needed} desde los ${initial} USD iniciales, no desde los ${current} USD actuales.`,
+      `The asset returns ${result} in euros. At that exchange rate, you break even at ${target} USD: ${needed} from the initial ${initial} USD, not from the current ${current} USD.`),
+    cashOutcome: (francs: number, start: string, end: string, extra: string) => text(
+      `En euros, el efectivo sigue valiendo ${start}. En el segundo escenario, ${francs} CHF pasan de valer ${start} a ${end}. Esos ${extra} adicionales compensan la pérdida del activo.`,
+      `The euro cash is still worth ${start}. In the second scenario, the value of ${francs} CHF rises from ${start} to ${end}. The extra ${extra} offsets the loss on the asset.`),
     cash: text('Efectivo', 'Cash'),
     asset: text('Activo', 'Asset'),
     portfolioReturn: text('Rentabilidad', 'Return'),

@@ -5,10 +5,12 @@ test('the illustrative 60/40 comparison isolates the effect of holding cash in E
   await page.goto('/es/fx/');
   await expect(page.getByRole('slider')).toBeVisible();
   const example = page.getByRole('region', { name: '¿Qué cambia si guardas el efectivo en francos?' });
-  await expect(example).toContainText('Ejemplo ilustrativo');
+  await expect(example).toContainText('Ejemplo ilustrativo · Cartera 60/40');
+  await expect(example).toContainText('De 100 €, inviertes 60 € en un activo en dólares y guardas 40 € en efectivo.');
+  await expect(example).toContainText('El activo sube un 10 % en dólares, pero el dólar cae un 20 % frente al euro.');
   await expect(example).toContainText('−12,00 %');
-  await expect(example).toContainText('+25,00 %');
-  await expect(example).toContainText('44 CHF');
+  await expect(example).toContainText('75 USD: +25,00 % desde los 60 USD iniciales, no desde los 66 USD actuales.');
+  await expect(example).toContainText('44 CHF pasan de valer 40 € a 50 €');
   const table = example.getByRole('table');
   await expect(table.getByRole('row')).toHaveCount(5);
   await expect(table.getByRole('columnheader')).toHaveText(['Efectivo', 'EUR', 'CHF']);
@@ -21,10 +23,12 @@ test('the illustrative 60/40 comparison isolates the effect of holding cash in E
 
   await page.getByRole('link', { name: 'English' }).click();
   const english = page.getByRole('region', { name: 'What if you hold your cash in Swiss francs?' });
-  await expect(english).toContainText('Illustrative example');
+  await expect(english).toContainText('Illustrative example · 60/40 portfolio');
+  await expect(english).toContainText('Of €100, you invest €60 in a dollar asset and keep €40 in cash.');
+  await expect(english).toContainText('The asset gains 10% in dollars, but the dollar falls 20% against the euro.');
   await expect(english).toContainText('−12.00%');
-  await expect(english).toContainText('+25.00%');
-  await expect(english).toContainText('44 CHF');
+  await expect(english).toContainText('75 USD: +25.00% from the initial 60 USD, not from the current 66 USD.');
+  await expect(english).toContainText('the value of 44 CHF rises from €40 to €50');
   await expect(english.getByRole('columnheader')).toHaveText(['Cash', 'EUR', 'CHF']);
   await expect(english.getByRole('rowheader')).toHaveText(['Asset', 'Currencies', 'Return', 'Final value']);
   await expect(english.getByRole('cell')).toHaveText([
