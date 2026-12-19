@@ -13,6 +13,15 @@
   const row = $derived(currencies.indexOf(currency));
   let full = $state(false);
 
+  // Provide an explicit tab stop only when there are offscreen cells to reach.
+  function focusWhenScrollable(region: HTMLElement) {
+    const resize = new ResizeObserver(() => {
+      region.tabIndex = region.scrollWidth > region.clientWidth || region.scrollHeight > region.clientHeight ? 0 : -1;
+    });
+    resize.observe(region);
+    return () => resize.disconnect();
+  }
+
   function shade(rho: number) {
     const band = Math.round(Math.abs(rho) * 5);
     if (!band) return 'var(--tint)';
@@ -66,7 +75,7 @@
       </table>
     {/if}
     <div class="grid" class:full>
-      <div class="scroll" role="region" aria-label={t.correlations}>
+      <div class="scroll" role="region" aria-label={t.correlations} {@attach focusWhenScrollable}>
         <table>
           <caption class="sr">{t.correlations}</caption>
           <thead><tr><th scope="col">ρ</th>

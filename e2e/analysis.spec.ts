@@ -86,6 +86,7 @@ test('MF11 correlations only use the last 60 changes inside the selection up to 
   await expect(panel).toContainText('21 sept 2026 – 14 dic 2026');
   await expect(panel).toContainText('60 variaciones diarias');
   await expect(table.getByRole('cell')).toHaveCount(121);
+  await expect(table.getByRole('columnheader')).toHaveText(['ρ', 'EUR', 'USD', 'CHF', 'GBP', 'JPY', 'CNY', 'CAD', 'AUD', 'NZD', 'SEK', 'NOK']);
   const usd = table.getByRole('row').filter({ hasText: 'USD' }).getByRole('cell');
   await expect(usd).toHaveText(['−0,18', '+1,00', '+0,08', '−0,28', '+0,34', '+0,93', '+0,36', '−0,44', '−0,51', '−0,67', '−0,40']);
   await expect(page).toHaveURL(link);
@@ -116,6 +117,8 @@ test('MF11 correlations only use the last 60 changes inside the selection up to 
   const matrix = page.getByRole('table', { name: 'MF11 correlations' });
   await expect(matrix.getByRole('cell')).toHaveCount(121);
   const scroll = panel.getByRole('region', { name: 'MF11 correlations' });
+  // Some browsers skip scroll containers unless the tab stop is explicit.
+  await expect(scroll).toHaveAttribute('tabindex', '0');
   await page.keyboard.press('Tab');
   await expect(scroll).toBeFocused();
   await page.keyboard.press('ArrowRight');
