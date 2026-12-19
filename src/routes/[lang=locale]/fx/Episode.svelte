@@ -1,43 +1,28 @@
-<script lang="ts" module>
-  import { ui } from '../../../lib/i18n.ts';
-  import type { Selection } from '../../../lib/view.ts';
-
-  export function featuredEvents(days: string[], t: ReturnType<typeof ui>['t']) {
-    const events = [{
-      from: 'CHF', to: 'EUR', sessions: ['2015-01-14', '2015-01-15', '2015-01-16'],
-      question: t.francQuestion, title: t.episode, description: t.announcement, caution: t.caution,
-      source: t.release,
-      url: 'https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2015/pre_20150115/publications0_en/pre_20150115.en.pdf'
-    }] as const;
-    return events.flatMap(({ from, to, sessions, ...story }) => {
-      const at = days.indexOf(sessions[1]);
-      if (days[at - 1] !== sessions[0] || days[at + 1] !== sessions[2]) return [];
-      return [{ ...story, window: { from, to, base: at - 1, at, end: at + 1 } }];
-    });
-  }
-</script>
-
 <script lang="ts">
+  import type { FeaturedEvent } from '../../../lib/events.ts';
+  import type { Selection } from '../../../lib/view.ts';
+  import { ui } from '../../../lib/i18n.ts';
   import Icon from '../../../lib/Icon.svelte';
 
   let { event, days, at, select, reset, returning }: {
-    event: ReturnType<typeof featuredEvents>[number]; days: string[]; at: number;
+    event: FeaturedEvent; days: string[]; at: number;
     select: (patch: Partial<Selection>) => void; reset: () => void; returning: boolean;
   } = $props();
   const { date, t } = $derived(ui());
+  const story = $derived(t.stories[event.id]);
 </script>
 
 <section aria-labelledby="event-title">
   <div class="intro">
-    <h2 id="event-title">{event.title}</h2>
+    <h2 id="event-title">{story.title}</h2>
     <button id="return" onclick={reset}>
       <Icon name="previous" size={15} /> {returning ? t.backToComparison : t.reset}
     </button>
   </div>
-  <p>{event.description}</p>
-  <p class="note">{event.caution} <a href={event.url}>{event.source} <Icon name="link" size={13} /></a></p>
+  <p>{story.description}</p>
+  <p class="note">{story.caution} <a href={event.url}>{story.source} <Icon name="link" size={13} /></a></p>
   <div class="sessions" role="group" aria-label={t.episodeSessions}>
-    {#each t.steps as label, i}
+    {#each story.steps as label, i}
       {@const session = event.window.base + i}
       <button aria-pressed={session === at} onclick={() => select({ at: session })}>
         {label}<span>{date(days[session])}</span>

@@ -11,9 +11,9 @@
   import DateRange from './DateRange.svelte';
   import Crosses from './Crosses.svelte';
   import { tick } from 'svelte';
-  import Episode, { featuredEvents } from './Episode.svelte';
-  import PortfolioExample from './PortfolioExample.svelte';
-  import ReadingDialog from './ReadingDialog.svelte';
+  import { activeEvent, featuredEvents } from '../../../lib/events.ts';
+  import Episode from './Episode.svelte';
+  import Questions from './Questions.svelte';
   import Analysis from './Analysis.svelte';
 
   let { sessions, days, selected, choose, explain, invest }: {
@@ -38,13 +38,11 @@
   let playButton: HTMLButtonElement;
   let pauseButton = $state<HTMLButtonElement>();
   let table = $state(false);
-  let example = $state(false);
   let chartButton: HTMLButtonElement;
   let tableButton: HTMLButtonElement;
   let studio: HTMLElement;
-  const events = $derived(featuredEvents(days, t));
-  const active = $derived(events.find(({ window: w }) =>
-    w.from === from && w.to === to && w.base === base && w.end === end));
+  const events = $derived(featuredEvents(days));
+  const active = $derived(activeEvent(events, { from, to, base, end }));
   let previous = $state.raw<{ selection?: Selection; table: boolean; hash: string }>();
   let highlight = $state<Currency>();
   // Navigation can replace the interval before afterNavigate clears the old frame.
@@ -332,67 +330,6 @@
   </aside>
 </div>
 
-<section class="questions" aria-labelledby="questions">
-  <h2 id="questions" tabindex="-1">{t.exploreQuestions}</h2>
+<Questions {days} {events} {explore} {invest}>
   <Analysis {series} {days} {base} {at} committed={selected.at} />
-
-  <div class="options">
-    {#if events.length}
-      <section class="events" aria-labelledby="events-title">
-        <h2 id="events-title" class="category"><Icon name="calendar" />{t.events}</h2>
-        {#each events as event, i}
-          <section aria-labelledby="question-{i}">
-            <h3 id="question-{i}">{event.question}</h3>
-            <span>{event.window.from}/{event.window.to} · {date(days[event.window.at])}</span>
-            <button aria-describedby="question-{i}" onclick={() => explore(event.window)}>
-              {t.explore} <Icon name="next" size={15} />
-            </button>
-          </section>
-        {/each}
-      </section>
-    {/if}
-    <button aria-haspopup="dialog" onclick={invest}>
-      <span class="category"><Icon name="chart" />{t.calculator}</span>
-      <b>{t.investmentQuestion}</b>
-      <span>{t.purchased} · USD</span>
-      <span class="action">{t.estimateSale} <Icon name="next" size={15} /></span>
-    </button>
-    <button aria-haspopup="dialog" onclick={() => example = true}>
-      <span class="category"><Icon name="table" />{t.cashExample}</span>
-      <b>{t.cashQuestion}</b>
-      <span>60/40 · {t.cashDetail}</span>
-      <span class="action">{t.showExample} <Icon name="next" size={15} /></span>
-    </button>
-  </div>
-  {#if example}
-    <ReadingDialog title={t.cashQuestion} onclose={() => example = false}>
-      <PortfolioExample />
-    </ReadingDialog>
-  {/if}
-</section>
-
-<style>
-  .questions { margin-top: 32px; }
-  #questions { scroll-margin-top: 16px; font-size: clamp(1.5rem, 2.3vw, 2rem); margin-bottom: 16px; }
-  .options { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-  .options > * { padding: 22px; }
-  .options > * + * { border-left: 1px solid var(--hair); }
-  .options > button, .events section { display: flex; flex-direction: column; align-items: flex-start; justify-content: start; text-align: left; gap: 6px; }
-  .events { display: flex; flex-direction: column; }
-  .events section { position: relative; flex: 1; }
-  .events section + section { border-top: 1px solid var(--hair); padding-top: 12px; margin-top: 12px; }
-  .options span, .category { font-size: .83rem; color: var(--muted); font-weight: 600; }
-  .options .category { display: flex; gap: 8px; align-items: center; font-weight: 800; color: var(--rise); letter-spacing: 0; }
-  .options > button:first-of-type .category { color: var(--violet); }
-  .options b, h3 { font-size: 1.1rem; font-weight: 780; line-height: 1.35; letter-spacing: -.025em; max-width: 32ch; text-wrap: balance; margin: 8px 0 0; }
-  .events h3 { margin-top: 14px; }
-  .events button, .options .action { display: flex; align-items: center; gap: 4px; color: var(--violet); font-size: .87rem; font-weight: 750; min-height: 44px; margin-top: auto; }
-  .events button::after { content: ''; position: absolute; inset: 0; }
-  .options > button:hover, .events:has(button:hover) { background: var(--tint); }
-  @media (max-width: 760px) {
-    .options { grid-auto-flow: row; }
-    .options > * { padding: 16px 0 8px; }
-    .options > * + * { border-left: 0; border-top: 1px solid var(--hair); }
-    .options b, h3 { max-width: none; font-size: 1.03rem; }
-  }
-</style>
+</Questions>

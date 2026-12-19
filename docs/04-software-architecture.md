@@ -86,6 +86,8 @@ sequenceDiagram
 
 Dependencias unidireccionales: vista → consulta → dominio; carga → contrato; lote → contrato y dominio si comprueba identidades. Solo el punto de composición web conecta carga y consulta. El dominio no importa el contrato de transporte. Mantener una sola implementación productiva de cada fórmula; el oráculo de pruebas debe ser independiente. [ADR 3](adr/0003-herramientas.md).
 
+Los [eventos del explorador](../src/lib/events.ts) describen el par, las tres sesiones y la fuente. La consulta solo ofrece el episodio si las tres referencias aparecen seguidas y en orden. Reconoce el episodio por el par y el intervalo, de modo que mover el cursor no lo desactiva. Para incorporar otro episodio de tres sesiones, añade su ficha al catálogo y sus textos y rótulos en [ambos idiomas](../src/lib/i18n.ts). No hay que modificar el gráfico.
+
 ### Estado, configuración y fallos
 
 - **Estado durable:** ruta de idioma y fragmento de URL con consulta normalizada. Parsear una sola vez, tipos y listas permitidas, serialización canónica. El historial guarda cambios confirmados; el desplazamiento del cursor es efímero. «Compartir» fija sesión y edición. Al cambiar la edición se prepara un panel nuevo y se intercambia en bloque; descartar respuestas tardías de otra selección. [Contrato visual](08-data-visualization.md).
