@@ -10,10 +10,8 @@ test('featured events follow the analysis and group historical episodes in both 
     await expect(events.getByRole('heading', { name: heading, level: 2 })).toBeVisible();
     await expect(events.getByRole('heading', { name: title, level: 3 })).toBeVisible();
     await expect(events.getByRole('region', { name: title })).toContainText('CHF/EUR');
-    const panel = page.locator('main details');
-    await panel.locator('summary').click();
-    await expect(panel.getByRole('table').first()).toBeVisible();
-    const bottom = await panel.evaluate(el => el.getBoundingClientRect().bottom);
+    const analysis = page.getByRole('button', { name: /Análisis de MF11|MF11 analysis/ });
+    const bottom = await analysis.evaluate(el => el.getBoundingClientRect().bottom);
     expect((await events.boundingBox())!.y).toBeGreaterThanOrEqual(bottom);
   }
 });
@@ -29,7 +27,7 @@ test('questions keep the comparison and open the real investment form', async ({
   await page.getByRole('button', { name: 'Preguntas', exact: true }).press('Enter');
   const questions = page.getByRole('region', { name: '¿Qué quieres explorar?' });
   await expect(questions.getByRole('heading', { name: '¿Qué quieres explorar?' })).toBeFocused();
-  await expect(questions.locator('summary')).toContainText('¿Cómo se movieron las once divisas?');
+  await expect(questions.getByRole('button', { name: /Análisis de MF11/ })).toContainText('¿Cómo se movieron las once divisas?');
   const launch = questions.getByRole('button', { name: /¿Cuánto recibiría si vendiera mi inversión en dólares/ });
   await expect(launch).toBeInViewport();
   await launch.press('Enter');
@@ -42,6 +40,7 @@ test('questions keep the comparison and open the real investment form', async ({
   await expect(page).toHaveURL(url);
   await expect(matrix).toBeVisible();
   await questions.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Volver a mi comparación' })).toBeFocused();
   await expect(page.locator('.plot svg')).toBeInViewport({ ratio: 1 });
   await page.goBack();

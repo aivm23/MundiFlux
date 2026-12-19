@@ -29,7 +29,7 @@ function language(lang: 'es' | 'en') {
     cashDetail: text('Efectivo en EUR o CHF', 'Cash in EUR or CHF'),
     estimateSale: text('Simular venta', 'Estimate proceeds'),
     showExample: text('Ver ejemplo', 'Show example'),
-    hideExample: text('Ocultar ejemplo', 'Hide example'),
+    showAnalysis: text('Ver análisis', 'View analysis'),
     investment: text('Inversión en USD', 'USD investment'),
     saleQuestion: text('Si vendo, ¿cuánto recibo?', 'How much would I receive if I sold?'),
     referenceCurrency: text('Moneda de referencia', 'Reference currency'),

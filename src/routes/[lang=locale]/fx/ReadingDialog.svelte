@@ -1,0 +1,28 @@
+<script lang="ts">
+  import { onMount, type Snippet } from 'svelte';
+  import Icon from '../../../lib/Icon.svelte';
+  import { ui } from '../../../lib/i18n.ts';
+
+  let { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } = $props();
+  const id = $props.id();
+  const { t } = $derived(ui());
+  let dialog: HTMLDialogElement;
+  let heading: HTMLHeadingElement;
+
+  onMount(() => {
+    dialog.showModal();
+    heading.focus();
+  });
+</script>
+
+<dialog class="consultation" bind:this={dialog} aria-labelledby={id} {onclose}>
+  <div class="between">
+    <h2 {id} tabindex="-1" bind:this={heading}>{title}</h2>
+    <button aria-label={t.close} onclick={() => dialog.close()}><Icon name="close" /></button>
+  </div>
+  {@render children()}
+</dialog>
+
+<style>
+  dialog { width: min(1380px, 94vw); }
+</style>

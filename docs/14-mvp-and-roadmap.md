@@ -37,7 +37,7 @@ Comparar el valor actual convertido al tipo de venta con ese mismo valor al tipo
 
 **Ejemplo ilustrativo, no cotizaciones de 2023.** Una compra de 10 000 USD a 0,95 EUR por dólar equivale a 9 500 EUR. Si hoy vale 12 000 USD, serían 11 400 EUR al cambio inicial, pero solo 10 800 EUR a 0,90. El activo aporta 1 900 EUR y el cambio resta 600 EUR. Resultado: **+1 300 EUR (+13,68 %)**. Supuesto sin movimientos intermedios, cobertura, comisiones ni impuestos. Los importes se calculan en el navegador, no se envían al servidor ni se incluyen en enlaces y se borran al cerrar la ventana.
 
-**Cartera 60/40.** Pulsa **Ver ejemplo** en la sección de preguntas para comparar [dos escenarios ilustrativos](07-financial-methodology.md#8-impacto-sobre-inversiones-especificación-independiente) con la misma inversión en dólares. Solo cambia la moneda del efectivo: euros o francos suizos. Las aportaciones del activo y de las divisas se suman en puntos porcentuales; la rentabilidad total se muestra en porcentaje.
+**Cartera 60/40.** Pulsa **Ver ejemplo** en la sección de preguntas para abrir un diálogo y comparar [dos escenarios ilustrativos](07-financial-methodology.md#8-impacto-sobre-inversiones-especificación-independiente) con la misma inversión en dólares. Solo cambia la moneda del efectivo: euros o francos suizos. Las aportaciones del activo y de las divisas se suman en puntos porcentuales; la rentabilidad total se muestra en porcentaje.
 
 ## ¿Qué peso tiene cada divisa en el mundo?
 

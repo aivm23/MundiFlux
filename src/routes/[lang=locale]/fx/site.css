@@ -147,6 +147,11 @@ footer details p { max-width: 75ch; line-height: 1.65; margin: 9px 0; }
 footer details a { display: inline; text-decoration: underline; text-underline-offset: 3px; }
 dialog { max-width: min(520px, 93vw); background: var(--raised); color: var(--ink); border-radius: 16px; padding: 28px; border: 0; }
 dialog::backdrop { background: #0718308a; }
+html:has(dialog.consultation:modal) { overflow: hidden; overflow-anchor: none; }
+dialog.consultation { max-width: 94vw; max-height: 90dvh; padding: 0 clamp(12px, 4vw, 28px) 20px; overscroll-behavior: contain; }
+.consultation > .between { position: sticky; top: 0; z-index: 3; background: var(--raised); gap: 8px; padding: 16px 0 8px; }
+.consultation > .between button { flex: none; }
+.consultation > .between h2 { font-size: clamp(1.12rem, 3vw, 1.4rem); line-height: 1.2; }
 dialog p { margin: 17px 0; line-height: 1.65; }
 dialog small, .snapshot small, .archive-hash { overflow-wrap: anywhere; color: var(--muted); }
 .snapshot, .notice { max-width: 680px; padding-block: 20px; }

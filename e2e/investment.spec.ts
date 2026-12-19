@@ -4,6 +4,9 @@ test('the reference currency changes the valuation, never the USD inputs or the 
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/es/fx/');
   const launch = page.getByRole('button', { name: /¿Cuánto recibiría si vendiera mi inversión en dólares/ });
+  const chart = page.locator('.plot svg');
+  await expect(chart).toBeVisible();
+  const reading = await chart.textContent();
   await launch.click();
   const dialog = page.getByRole('dialog');
   const currency = dialog.getByRole('combobox', { name: 'Moneda de referencia' });
@@ -41,6 +44,7 @@ test('the reference currency changes the valuation, never the USD inputs or the 
   await expect(current).toHaveValue('12000');
   await page.keyboard.press('Escape');
   await expect(launch).toBeFocused();
+  await expect(chart).toHaveText(reading!);
   await launch.press('Enter');
   for (const input of [date, initial, current]) await expect(input).toHaveValue('');
   await expect(currency).toHaveValue('EUR');

@@ -13,6 +13,7 @@
   import { tick } from 'svelte';
   import Episode, { featuredEvents } from './Episode.svelte';
   import PortfolioExample from './PortfolioExample.svelte';
+  import ReadingDialog from './ReadingDialog.svelte';
   import Analysis from './Analysis.svelte';
 
   let { sessions, days, selected, choose, explain, invest }: {
@@ -356,14 +357,18 @@
       <span>{t.purchased} · USD</span>
       <span class="action">{t.estimateSale} <Icon name="next" size={15} /></span>
     </button>
-    <button aria-expanded={example} onclick={() => example = !example}>
+    <button aria-haspopup="dialog" onclick={() => example = true}>
       <span class="category"><Icon name="table" />{t.cashExample}</span>
       <b>{t.cashQuestion}</b>
       <span>60/40 · {t.cashDetail}</span>
-      <span class="action">{example ? t.hideExample : t.showExample} <Icon name="down" size={15} /></span>
+      <span class="action">{t.showExample} <Icon name="next" size={15} /></span>
     </button>
   </div>
-  {#if example}<PortfolioExample />{/if}
+  {#if example}
+    <ReadingDialog title={t.cashQuestion} onclose={() => example = false}>
+      <PortfolioExample />
+    </ReadingDialog>
+  {/if}
 </section>
 
 <style>
@@ -383,8 +388,7 @@
   .events h3 { margin-top: 14px; }
   .events button, .options .action { display: flex; align-items: center; gap: 4px; color: var(--violet); font-size: .87rem; font-weight: 750; min-height: 44px; margin-top: auto; }
   .events button::after { content: ''; position: absolute; inset: 0; }
-  .options > button:hover, .events:has(button:hover), .options > button[aria-expanded=true] { background: var(--tint); }
-  .options > button[aria-expanded=true] :global(.action svg) { transform: rotate(180deg); }
+  .options > button:hover, .events:has(button:hover) { background: var(--tint); }
   @media (max-width: 760px) {
     .options { grid-auto-flow: row; }
     .options > * { padding: 16px 0 8px; }

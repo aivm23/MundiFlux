@@ -44,10 +44,9 @@
   </td>
 {/snippet}
 
-<section aria-labelledby="cash-title">
+<div class="comparison">
   <div>
     <p class="eyebrow">{title}</p>
-    <h2 id="cash-title">{t.cashQuestion}</h2>
     <p>
       {t.portfolioSetup(money.format(capital), money.format(asset.cost), money.format(cashEUR))}
       {t.assetMove(rate.format(currentUSD / initialUSD - 1), rate.format(1 - exit / entry))}
@@ -88,13 +87,12 @@
     </table>
     <p class="note">{t.portfolioNote}</p>
   </div>
-</section>
+</div>
 
 <style>
-  section { display: grid; gap: 22px; border-top: 1px solid var(--hair); padding-top: 30px; margin-top: 32px; }
+  .comparison { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .eyebrow { color: var(--violet); font-weight: 800; font-size: .83rem; }
-  h2 { margin-top: 6px; line-height: 1.25; }
-  h2 ~ p, .note { margin-top: 12px; line-height: 1.6; font-size: .94rem; }
+  p { margin: 12px 0 0; line-height: 1.6; font-size: .94rem; }
   .note { color: var(--muted); font-size: .82rem; }
   table { table-layout: fixed; font-variant-numeric: tabular-nums; }
   th, td { padding: 10px 3px; font-weight: 700; text-align: center; }
@@ -103,6 +101,6 @@
   td svg { display: block; width: 90%; height: 10px; margin: 5px auto 0; }
   .total td { font-size: clamp(1.08rem, 2vw, 1.46rem); letter-spacing: -.04em; font-weight: 800; }
   @media (min-width: 940px) {
-    section { grid-template-columns: 1fr 1fr; gap: 6%; align-items: center; }
+    .comparison { grid-template-columns: 1fr 1fr; gap: 6%; align-items: center; }
   }
 </style>

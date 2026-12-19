@@ -63,7 +63,7 @@
   <Icon name="chart" />{t.investment}
 </button>
 
-<dialog bind:this={dialog} aria-labelledby="investment-title" onclose={clear}>
+<dialog class="consultation" bind:this={dialog} aria-labelledby="investment-title" onclose={clear}>
   <div class="between">
     <h2 id="investment-title">{t.saleQuestion}</h2>
     <button aria-label={t.close} onclick={() => dialog.close()}><Icon name="close" /></button>
@@ -119,10 +119,7 @@
     .launch { padding-inline: 10px; font-size: .8rem; }
   }
   .launch:hover { text-decoration: underline; text-underline-offset: 3px; }
-  dialog { width: 560px; max-width: 94vw; max-height: 90dvh; padding: 0 clamp(16px, 4vw, 28px) 20px; }
-  .between { position: sticky; top: 0; background: var(--raised); gap: 8px; padding: 16px 0 8px; }
-  .between button { flex: none; }
-  h2 { font-size: clamp(1.12rem, 3vw, 1.4rem); line-height: 1.2; }
+  dialog { width: 560px; }
   p { color: var(--muted); font-size: .88rem; line-height: 1.55; margin: 8px 0 16px; }
   form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   form > :is(button, p) { grid-column: 1 / -1; }

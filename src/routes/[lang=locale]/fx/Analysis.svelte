@@ -1,5 +1,6 @@
 <script lang="ts">
   import Correlations from './Correlations.svelte';
+  import ReadingDialog from './ReadingDialog.svelte';
   import { correlations, dailyVolatility, dispersion } from '../../../lib/analysis.ts';
   import { currencies, type Currency } from '../../../lib/fx.ts';
   import { ui } from '../../../lib/i18n.ts';
@@ -13,6 +14,7 @@
   let open = $state(false);
   const { t, date, locale, names } = $derived(ui());
   const percent = $derived(new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const period = $derived(`${date(days[base])} – ${date(days[at])}`);
   const count = $derived(at - base);
   const spread = $derived(dispersion(series[count]));
   const history = $derived(open ? dailyVolatility(series, days, base) : []);
@@ -28,15 +30,16 @@
   });
 </script>
 
-<details bind:open>
-  <summary>
-    <span class="toggle"><Icon name="chart" size={22} /></span>
-    <span class="period"><b>{t.analysisQuestion}</b> <span>{t.analysis}</span></span>
-    <span class="dates">{date(days[base])} – {date(days[at])}</span>
-    <span class="measure">{t.dispersion} <strong>{percent.format(spread.rms)}</strong></span>
-    <span class="toggle"><Icon name="down" /></span>
-  </summary>
-  {#if open}
+<button aria-haspopup="dialog" onclick={() => open = true}>
+  <span class="symbol"><Icon name="chart" size={22} /></span>
+  <span class="period"><b>{t.analysisQuestion}</b> <span>{t.analysis}</span></span>
+  <span class="dates">{period}</span>
+  <span class="measure">{t.dispersion} <strong>{percent.format(spread.rms)}</strong></span>
+  <span class="action">{t.showAnalysis} <Icon name="next" size={15} /></span>
+</button>
+{#if open}
+  <ReadingDialog title={t.analysisQuestion} onclose={() => open = false}>
+    <p class="interval">{period}</p>
     <div class="measures">
       <section aria-labelledby="spread-title">
         <h2 id="spread-title">{t.spreadQuestion}</h2>
@@ -81,23 +84,19 @@
     </div>
     <Correlations sample={correlations(series, days, base, at)} />
     <p class="note">{t.analysisNote}</p>
-  {/if}
-</details>
+  </ReadingDialog>
+{/if}
 
 <style>
-  details { border-block: 1px solid var(--hair); }
-  summary, .measure { display: flex; align-items: center; gap: 6px 16px; }
-  summary { cursor: pointer; padding: 19px 20px; }
-  summary:hover { background: var(--tint); }
-  summary::-webkit-details-marker { display: none; }
+  button { width: 100%; border-block: 1px solid var(--hair); padding: 19px 20px; gap: 6px 16px; text-align: left; }
+  button:hover { background: var(--tint); }
+  .interval { margin: 0; color: var(--rise); font-weight: 750; }
   .period, .measure, .dates { color: var(--muted); font-size: .84rem; }
   .period { display: grid; gap: 3px; margin-right: auto; }
-  .measure { gap: 6px; }
-  .dates { margin-right: 2vw; }
+  .measure { display: flex; align-items: center; gap: 6px; }
   b, strong { color: var(--ink); font-size: 1.06rem; font-weight: 800; }
-  .toggle { display: flex; color: var(--violet); }
-  .toggle:first-child { color: var(--rise); }
-  details[open] .toggle:last-child { transform: rotate(180deg); }
+  .symbol { display: flex; color: var(--rise); }
+  .action { display: flex; gap: 4px; align-items: center; color: var(--violet); font-size: .87rem; font-weight: 750; }
   .measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 20px 32px; padding-top: 12px; }
   .note { max-width: 75ch; margin-bottom: 18px; }
   h2 { font-size: 1.1rem; }
@@ -113,16 +112,16 @@
   .volatility :global(th svg) { vertical-align: middle; margin-right: 7px; }
   .bar { width: 50%; padding-inline: 12px; }
   .bar svg { display: block; width: 100%; height: 6px; fill: var(--violet); background: var(--tint); }
-  @media (max-width: 960px) {
-    summary { display: grid; grid-template-columns: auto 1fr auto auto; }
+  @media (max-width: 1010px) {
+    button { display: grid; grid-template-columns: auto 1fr auto; }
+    .period { grid-column: 2 / 4; }
     .dates { grid-column: 2; }
-    .measure { grid-area: 1 / 3 / 3; }
-    .toggle:last-child { grid-area: 1 / 4 / 3; }
+    .measure { grid-column: 2; }
+    .action { grid-area: 2 / 3 / 4; }
   }
-  @media (max-width: 680px) {
-    summary { grid-template-columns: 1fr auto; padding: 16px 0; gap: 5px; }
-    .toggle:first-child { display: none; }
-    .toggle:last-child { grid-area: 1 / 2 / 4; }
-    .dates, .measure { grid-area: auto / 1; }
+  @media (max-width: 540px) {
+    button { grid-template-columns: 1fr; padding: 16px 0; }
+    .symbol { display: none; }
+    .period, .dates, .measure, .action { grid-area: auto; }
   }
 </style>
