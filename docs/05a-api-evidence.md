@@ -1,6 +1,6 @@
 # 05a · Bitácora reproducible de lectura
 
-**17-12-2026 UTC.** GET de lectura sin claves, cookies de cuenta ni registros. Los ejemplos son **extractos** de respuestas recibidas, no ficheros íntegros ni resultados garantizados. Una ruta HTTP 200 no acredita datos: se comprobaron también estructura y muestra. Las URL son literales; repetir individualmente en una terminal con `curl -g -sS -i 'URL'` (comillas simples para proteger `&` y `$`; solicitar el ZIP como binario, no imprimirlo). La negociación HTTP puede variar entre clientes. [Evaluación y derechos](05-data-sources.md).
+**17-12-2026 UTC, salvo donde se indica otra fecha.** GET de lectura sin claves, cookies de cuenta ni registros. Los ejemplos son **extractos** de respuestas recibidas, no ficheros íntegros ni resultados garantizados. Una ruta HTTP 200 no acredita datos: se comprobaron también estructura y muestra. Las URL son literales; repetir individualmente en una terminal con `curl -g -sS -i 'URL'` (comillas simples para proteger `&` y `$`; solicitar el ZIP como binario, no imprimirlo). La negociación HTTP puede variar entre clientes. [Evaluación y derechos](05-data-sources.md).
 
 ## BCE: fuente candidata
 
@@ -32,6 +32,58 @@ https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.STA/ER/4.0.1/CHE.*.*.M?c
 
 - BIS, **200** CSV: `M,R,B,CH,882,,A,Switzerland - Real - Broad (64 economies),2024-01,103.73,A,F,` y febrero `102.39`. `FREQ=M`, `EER_TYPE=R`, `EER_BASKET=B`, `REF_AREA=CH`, `OBS_STATUS=A`. Conservar código de unidad `882` y verificar su lista; índice, no CHF/EUR. Cambio en febrero `102.39/103.73−1 ≈ −1,29 %`. En consultas de profundidad se observó una diferencia entre el número de economías de la etiqueta estrecha y el resumen del portal; no fijarlo en la interfaz por intuición.
 - FMI, **200** en estructura y datos. El flujo ER 4.0.1 apunta a DSD 4.0.0; no tienen que coincidir. XML de datos: `COUNTRY="CHE" INDICATOR="EUR_XDC" TYPE_OF_TRANSFORMATION="EOP_RT" FREQUENCY="M"` y `OBS_VALUE="1.069376060667329" TIME_PERIOD="2024-M01"`. Para `PA_RT`, `1.067606299503771`. Normalizar a periodo `2024-01`, **dos** series de fin y media, no duplicados. Con `CH.*.*.M` o `CHE...M` hubo `DataSet` vacío aunque HTTP 200. Validar número de series y lista de países. Una muestra puntual no autoriza ingestión masiva.
+
+## BIS: tipos efectivos y precios de las once economías
+
+**Lectura del 19-12-2026 UTC.** El último mes común con los 33 niveles es **septiembre de 2026**. Los tipos efectivos llegan a noviembre, pero no todos los IPC. Esta consulta permite comparar la historia tal como se veía al descargarla, no reconstruir lo que se sabía en cada fecha.
+
+### Consultas y cobertura
+
+Dos GET al BIS, HTTP 200 CSV. Se pidió desde abril de 2005, primer mes de la serie diaria MF11, hasta diciembre de 2026 inclusive. `c[TIME_PERIOD]` filtra el mes de referencia, no la fecha de publicación.
+
+```text
+https://stats.bis.org/api/v2/data/dataflow/BIS/WS_EER/~/M.N+R.B.AU+CA+CH+CN+GB+JP+NO+NZ+SE+US+XM?c%5BTIME_PERIOD%5D=ge:2005-04%2Ble:2026-12&format=csv
+https://stats.bis.org/api/v2/data/dataflow/BIS/WS_LONG_CPI/~/M.AU+CA+CH+CN+GB+JP+NO+NZ+SE+US+XM.628?c%5BTIME_PERIOD%5D=ge:2005-04%2Ble:2026-12&format=csv
+```
+
+Correspondencia `REF_AREA` → divisa: `AU→AUD`, `CA→CAD`, `CH→CHF`, `CN→CNY`, `GB→GBP`, `JP→JPY`, `NO→NOK`, `NZ→NZD`, `SE→SEK`, `US→USD`, `XM→EUR`. `XM` representa la zona euro agregada; su tipo efectivo excluye el comercio interno de la zona.
+
+| Serie mensual del BIS | Áreas | Desde | Hasta | Filas | Niveles positivos y finitos |
+|---|---|---|---|---:|---:|
+| Nominal `M.N.B.<área>` y real `M.R.B.<área>` | Las 11 | 2005-04 | 2026-11 | 5.720 | 5.720 |
+| IPC `M.<área>.628` | CA, CH, CN, GB, NO, SE, XM | 2005-04 | 2026-10 | 1.813 | 1.813 |
+| IPC `M.US.628` | US | 2005-04 | 2026-10 | 259 | 258 |
+| IPC `M.<área>.628` | AU, JP, NZ | 2005-04 | 2026-09 | 774 | 774 |
+
+Para repetir el recuento, agrupar por clave de serie y comprobar que cada `TIME_PERIOD` aparece una sola vez entre los extremos indicados. En ese intervalo no faltaron filas ni hubo duplicados. Al contar **solo los meses con valor en las 33 series** quedan **257 de 258** entre abril de 2005 y septiembre de 2026.
+
+- **Estados Unidos:** `M,US,628,0,,,,,,2025-10,NaN,F,,M`. El [BLS](https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm) no pudo recoger los datos de encuesta ni publicó el boletín de octubre de 2025 (pregunta 2, consultada en la web; el cliente Python recibió HTTP 403). Conservar la ausencia en la serie del BIS sin sustituirla por cero, arrastre ni interpolación propia. El [estado del BIS](https://stats.bis.org/api/v2/structure/codelist/BIS/CL_OBS_STATUS/1.0?format=sdmx-2.1) es `M` en esa fila y `A` (valor normal) en las demás. `A` no certifica que sea una primera publicación.
+- **Australia y Nueva Zelanda:** la [documentación del BIS del 24-09-2026](https://www.bis.org/pages/statistics/cp-long-series-documentation.pdf) indica interpolación de datos trimestrales. En las dos series los tres meses de cada uno de los 86 trimestres dieron el mismo nivel. La frecuencia `M` no implica doce mediciones independientes. Esto describe las series del BIS, no toda la oferta nacional: el [ABS](https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/consumer-price-index-australia/oct-2025) ya publicó un IPC mensual completo para octubre de 2025.
+
+Los [tipos efectivos del BIS](https://data.bis.org/topics/EER) seleccionados usan la cesta amplia (64 economías), con pesos trienales del comercio manufacturero que consideran la competencia en terceros mercados. Una subida indica apreciación, no sobrevaloración. El nominal (NEER) y el real ajustado por precios relativos (REER) son índices `882` (2020=100), no cruces bilaterales ni MF11. Para [precios](https://data.bis.org/topics/CPI) se pidió el nivel `628` (2010=100), no la tasa interanual `771` ([unidades](https://stats.bis.org/api/v2/structure/codelist/BIS/CL_BIS_UNIT/1.0)). La existencia de un REER no revela qué precios se estimaron ni permite completar un IPC ausente.
+
+### Qué se podía conocer en cada fecha
+
+El [calendario del BIS](https://data.bis.org/release-calendar) indica fechas límite por categoría, no el instante de difusión de cada valor. Para **septiembre, octubre y noviembre de 2026**, respectivamente, figuraban el **22/10, 19/11 y 17/12** para tipos efectivos mensuales y el **29/10, 26/11 y 23/12** para precios. La última fecha era futura al consultar. Aunque octubre de precios figuraba en el calendario, tres áreas aún terminaban en septiembre.
+
+La [especificación de la API v2](https://stats.bis.org/api-doc/v2/bis-stats-api-latest.yaml) documenta `updatedAfter` para cambios desde una consulta anterior, no para recuperar el estado anterior. No declara `asOf` ni `includeHistory` en la consulta de datos. Prueba con el IPC de la zona euro:
+
+```text
+https://stats.bis.org/api/v2/data/dataflow/BIS/WS_LONG_CPI/~/M.XM.628?c%5BTIME_PERIOD%5D=ge:2024-02%2Ble:2024-02&format=csv
+```
+
+La consulta devolvió una sola fila de febrero de 2024 con `133.54`. Añadir por separado `&asOf=2020-01-01T00%3A00%3A00Z` o `&includeHistory=true` produjo la misma respuesta, aunque el corte de 2020 era anterior al propio mes. **No se acreditó un archivo de revisiones por observación.**
+
+En el [piloto local](../scripts/prices.ts) se usó la recepción del CSV de precios como primera captura del ensayo, sin asignar una fecha de publicación. Para los 2.845 niveles válidos, `knownLevel` devolvió ausencia un milisegundo antes y el nivel en la captura. Sin edición publicada por MundiFlux, la perspectiva de la aplicación siguió sin valor. Véanse los [criterios de disponibilidad](06-data-engineering.md#dos-relojes-más-el-momento-de-disponibilidad).
+
+Huellas SHA-256 de los cuerpos recibidos el 19-12-2026, antes de interpretar el CSV. Sustituir el filtro `c[...]` por `startPeriod=2005-04&endPeriod=2026-12` dio las mismas huellas en esta lectura. Una consulta posterior puede cambiar.
+
+| Flujo | Recepción UTC | Bytes | SHA-256 |
+|---|---|---:|---|
+| `WS_EER` | 22:47:57.466 | 438.353 | `6d27ecfa60c527c2037ebe35fe9097678662cabed22e23c6bfbacc6b75a70842` |
+| `WS_LONG_CPI` | 22:47:56.782 | 111.815 | `8b2bf491ddef69f58a21e6a9c2a631ab076624d6f91a360d2fda748b39947264` |
+
+Fuente: [BIS](https://data.bis.org/help/legal). Recuentos y comprobaciones propios; las traducciones no son oficiales del BIS.
 
 ## Otros bancos centrales y agregadores
 
@@ -66,6 +118,25 @@ https://api.worldbank.org/v2/country/CHE/indicator/FP.CPI.TOTL?format=json&per_p
 
 - Eurostat, **200** en ambas. Antigua: `value:{"0":3.1}`, unidad `RCH_A`, variación interanual en %. Nueva: `id:["freq","unit","coicop18","geo","time"]`, `size:[1,1,1,1,1]`, `value:{"0":100.56}`; nivel 2025=100. Leer `dimension.*.category.index` y el orden de `id` antes de descomponer el índice lineal. La combinación nueva con `coicop18=CP00` dio **200 pero 0 categorías**, no inflación nula.
 - OCDE: **403** de verificación; no consta que la clave de dimensiones sea correcta. WDI: expiraron las lecturas con límites de 18 y 36 segundos; otra consulta web acotada se abortó. Ni datos ni disponibilidad comprobados; no deducir indisponibilidad global. Revalidar desde la futura red de ejecución respetando las normas del organismo.
+
+### Eurostat: tres valores del mismo mes
+
+**Lectura del 19-12-2026 UTC.** Contraste independiente del BIS. IPCA de septiembre de 2026 para la zona euro (`EA`), conjunto de bienes y servicios (`TOTAL`), nivel 2025=100 (`I25`).
+
+```text
+https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_fpd?geo=EA&coicop18=TOTAL&unit=I25&time=2026-09
+https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr?geo=EA&coicop18=TOTAL&unit=I25&time=2026-09
+```
+
+| Consulta | Nivel | Evidencia temporal |
+|---|---:|---|
+| Primera publicación `prc_hicp_fpd`, avance `FLS` (estimación `e`) | 104,30 | [Comunicado del 02/10](https://ec.europa.eu/eurostat/web/products-euro-indicators/w/2-02102026-ap) |
+| Primera publicación completa `prc_hicp_fpd`, `FIN` | 104,31 | [Comunicado del 16/10](https://ec.europa.eu/eurostat/web/products-euro-indicators/w/2-16102026-ap) |
+| Serie vigente `prc_hicp_minr` | 104,32 | Comprobada el 19/12 a las 23:09:48.437 UTC |
+
+Leer `dimension.release.category.index`: `FIN` ocupa la posición 0 y `FLS` la 1, no el orden cronológico. Ambos conjuntos marcaban la misma actualización general del 17/12. La [nota de revisión del 18/11](https://ec.europa.eu/eurostat/web/hicp/information-data) describe cambios en Alemania y en agregados energéticos, pero no fecha explícitamente el cambio del índice total de la zona euro a 104,32.
+
+Para ensayar los cortes de `knownLevel` se usaron **límites de prueba**, no horas oficiales del índice: las 00:00 UTC del día siguiente a cada comunicado y la captura de la serie vigente. Un milisegundo antes y justo en cada límite se obtuvo, respectivamente, `sin dato → 104,30`, `104,30 → 104,31` y `104,31 → 104,32`, incluso al invertir el orden de entrada. Estas fechas no acreditan cuándo el BIS difundió su propio índice.
 
 ## Posiciones y títulos
 
