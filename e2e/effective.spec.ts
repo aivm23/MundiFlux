@@ -74,6 +74,35 @@ test('BIS months and both indices are independent of the daily comparison', asyn
   await expect(cursor).toHaveValue(date);
 });
 
+test('Tab reaches the shared calendar for each end of the monthly interval', async ({ page }) => {
+  await page.goto('/es/fx/');
+  await page.getByRole('button', { name: 'Tipos efectivos', exact: true }).click();
+  await page.getByRole('button', { name: /Elegir meses/ }).press('Enter');
+  const picker = page.getByRole('dialog', { name: 'Elegir meses', exact: true });
+  const start = picker.getByLabel('Desde', { exact: true });
+  const end = picker.getByLabel('Hasta', { exact: true });
+  const years = picker.getByRole('group', { name: 'Año', exact: true });
+  await start.focus();
+
+  for (const year of ['2025', '2026']) {
+    // Native month fields can have more than one segment in the Tab order.
+    for (let step = 0; step < 8 && !await years.locator(':focus').count(); step++) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(years.getByRole('button', { name: year })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Enter');
+    await expect(start).toHaveValue('2024-11');
+    await expect(end).toHaveValue(year === '2025' ? '2026-11' : '2025-11');
+    if (year === '2025') {
+      await page.keyboard.press('Tab');
+      await expect(picker.getByRole('button', { name: 'Noviembre' })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(end).toBeFocused();
+    }
+  }
+});
+
 test('the full month and year fit the editor on a phone with 200% text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 840 });
   await page.goto('/es/fx/');
