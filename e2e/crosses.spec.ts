@@ -68,7 +68,7 @@ test('the current view has a heading and Tab exits after moving across the diago
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Explorar', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: /¿Cuánto recibiría si vendiera mi inversión en dólares/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: /¿Cuánto recibiría en otra moneda al vender mi inversión/ })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: /¿Qué cambia si guardas el efectivo en francos/ })).toBeFocused();
   await page.keyboard.press('Tab');

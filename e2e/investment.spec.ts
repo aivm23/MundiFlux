@@ -1,18 +1,21 @@
 import { expect, test } from '@playwright/test';
 import { compareFranc } from './franc';
 
-test('the reference currency changes the valuation, never the USD inputs or the chart', async ({ page }) => {
+test('settlement recalculates the valuation but changing the asset clears only the amounts', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/es/fx/');
-  const launch = page.getByRole('button', { name: /¿Cuánto recibiría si vendiera mi inversión en dólares/ });
+  const launch = page.getByRole('button', { name: /¿Cuánto recibiría en otra moneda al vender mi inversión/ });
   const chart = page.locator('.plot svg');
   await expect(chart).toBeVisible();
   const reading = await chart.textContent();
   await launch.click();
   const dialog = page.getByRole('dialog');
-  const currency = dialog.getByRole('combobox', { name: 'Moneda de referencia' });
+  const asset = dialog.getByRole('combobox', { name: 'Moneda de la inversión' });
+  const currency = dialog.getByRole('combobox', { name: 'Moneda de liquidación' });
+  await expect(asset).toHaveValue('USD');
   await expect(currency).toHaveValue('EUR');
-  await expect(currency.getByRole('option')).toHaveCount(11);
+  await expect(currency.getByRole('option')).toHaveCount(10);
+  await expect(currency.locator('option[value=USD]')).toHaveCount(0);
   const url = page.url();
   const requests: string[] = [];
   page.on('request', req => requests.push(req.url()));
@@ -40,20 +43,37 @@ test('the reference currency changes the valuation, never the USD inputs or the 
   await expect(result).toContainText('1.345.714 JPY');
   await expect(result.locator('strong')).toHaveText(/^[\d.]+\sJPY$/);
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await currency.selectOption('USD');
-  await expect(result.locator('strong')).toHaveText('12.000,00 USD');
-  await expect(result.locator('b')).toHaveText('Resultado: +2.000,00 USD (+20,00 %)');
-  await expect(result.locator('dd')).toHaveText([
-    '1 USD = 1,0000 USD', '1 USD = 1,0000 USD', '10.000,00 USD', '12.000,00 USD',
-    '+2.000,00 USD', '0,00 USD', '0,00 %'
-  ]);
   await expect(date).toHaveText('8 ene 2023');
   await expect(initial).toHaveValue('10000,00');
   await expect(current).toHaveValue('12000');
+  await expect(asset).toHaveAccessibleDescription('Cambiar la moneda de la inversión borra los dos importes.');
+  await asset.selectOption('GBP');
+  await expect(result).toHaveCount(0);
+  await expect(date).toHaveText('8 ene 2023');
+  await expect(currency).toHaveValue('JPY');
+  const paid = dialog.getByLabel('Inversión inicial en GBP');
+  const held = dialog.getByLabel('Valor actual en GBP');
+  await expect(paid).toHaveValue('');
+  await expect(held).toHaveValue('');
+  await currency.selectOption('SEK');
+  await paid.fill('10000');
+  await held.fill('12000');
+  await held.press('Enter');
+  await expect(result).toContainText('1 GBP = 12,724 SEK');
+  await expect(result).toContainText('127.244,98 SEK');
+  await expect(result).toContainText('Rendimiento en GBP para recuperar el coste');
+  await expect(result).toContainText('Efecto total de la divisa');
+  await expect(result).toContainText('No hay sesión el 8 ene 2023');
+  await currency.selectOption('EUR');
+  await expect(result).toContainText('11.302,63 €');
+  await expect(paid).toHaveValue('10000');
+  await expect(held).toHaveValue('12000');
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
   await page.keyboard.press('Escape');
   await expect(launch).toBeFocused();
   await expect(chart).toHaveText(reading!);
   await launch.press('Enter');
+  await expect(asset).toHaveValue('USD');
   await expect(date).toHaveText('Elegir fecha');
   for (const input of [initial, current]) await expect(input).toHaveValue('');
   await expect(currency).toHaveValue('EUR');
@@ -62,6 +82,57 @@ test('the reference currency changes the valuation, never the USD inputs or the 
   await expect(page).toHaveURL(url);
   expect(requests).toEqual([]);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+});
+
+test('all 110 investment pairs are available without offering self-settlement', async ({ page }) => {
+  await page.goto('/en/fx/');
+  await page.getByRole('button', { name: 'Investment calculator', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const asset = dialog.getByRole('combobox', { name: 'Investment currency' });
+  const settlement = dialog.getByRole('combobox', { name: 'Settlement currency' });
+  const codes = ['EUR', 'USD', 'CHF', 'GBP', 'JPY', 'CNY', 'CAD', 'AUD', 'NZD', 'SEK', 'NOK'];
+  await expect(asset.getByRole('option')).toHaveCount(codes.length);
+  await expect(asset).toHaveAccessibleDescription('Changing the investment currency clears both amounts.');
+  for (const code of codes) {
+    const previous = await asset.inputValue();
+    const target = await settlement.inputValue();
+    await asset.selectOption(code);
+    await expect(asset).toHaveValue(code);
+    await expect(settlement).toHaveValue(code === target ? previous : target);
+    const options = await settlement.locator('option').evaluateAll(rows =>
+      rows.map(row => row.getAttribute('value')));
+    expect(options).toEqual(codes.filter(other => other !== code));
+    await expect(dialog.getByLabel('Initial investment in ' + code)).toBeEditable();
+    await expect(dialog.getByLabel('Current value in ' + code)).toBeEditable();
+  }
+});
+
+test('an immediate reopen starts a fresh investment before the queued close event', async ({ page }) => {
+  await page.goto('/en/fx/');
+  const launch = page.getByRole('button', { name: 'Investment calculator', exact: true });
+  await launch.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Investment currency').selectOption('NOK');
+  await dialog.getByLabel('Settlement currency').selectOption('SEK');
+  await dialog.getByLabel('Initial investment in NOK').fill('300');
+  await dialog.getByLabel('Current value in NOK').fill('355');
+  const values = await launch.evaluate(button => {
+    const previous = document.querySelector<HTMLDialogElement>('dialog[open]')!;
+    previous.close();
+    return new Promise<string[]>(resolve => {
+      document.addEventListener('focusin', () => {
+        const fields = document.querySelectorAll<HTMLInputElement>('dialog[open] input');
+        resolve(Array.from(fields, input => input.value));
+      }, { once: true });
+      button.closest('button')!.click();
+    });
+  });
+  expect(values).toEqual(['', '']);
+  await expect(dialog.getByLabel('Investment currency')).toHaveValue('USD');
+  await expect(dialog.getByLabel('Settlement currency')).toHaveValue('EUR');
+  await expect(dialog.getByRole('button', { name: /Purchase date/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(launch).toBeFocused();
 });
 
 test('a weekend purchase uses the dated previous reference, never the cursor or a remote calculator', async ({ page }) => {
@@ -73,7 +144,7 @@ test('a weekend purchase uses the dated previous reference, never the cursor or 
   const cutoff = await page.locator('.asof time').innerText();
   const requests: string[] = [];
   page.on('request', req => requests.push(req.url()));
-  const launch = page.getByRole('button', { name: 'Inversión en USD' });
+  const launch = page.getByRole('button', { name: 'Simulador de inversión', exact: true });
   await expect(launch).toBeVisible();
   await launch.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Si vendo, ¿cuánto recibo?' });

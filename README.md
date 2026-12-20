@@ -15,6 +15,10 @@ MundiFlux es un observatorio de divisas de código abierto. Permite comparar onc
 
 Una moneda puede apreciarse frente a otra y, al mismo tiempo, perder fuerza frente al conjunto. La clasificación muestra también frente a cuántas de las otras diez monedas se apreció.
 
+## ¿Cuánto recibiría al vender una inversión?
+
+Abre **Simulador de inversión**. Elige la fecha de compra, la moneda en la que valoras la inversión y la moneda en la que quieres cobrar. Puedes usar cualquiera de los 110 pares, por ejemplo NOK → EUR o GBP → SEK. La simulación separa el resultado de la inversión del efecto del cambio. Los importes no salen del navegador y se borran al cerrar.
+
 ## Tres momentos para explorar
 
 En **Eventos destacados**, pulsa **Explorar** y elige una pestaña: la decisión del Banco de Japón de 2022, el resultado del referéndum británico de 2016 o la decisión del Banco Nacional Suizo de 2015. Compara las tres sesiones de cada episodio y consulta la fuente original. Al cerrar, tu comparación sigue disponible.

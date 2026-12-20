@@ -4,8 +4,9 @@
   import Flag from '../../../lib/Flag.svelte';
   import Icon from '../../../lib/Icon.svelte';
 
-  let { value, label, compact = false, onchange }: {
-    value: Currency; label: string; compact?: boolean; onchange: (code: Currency) => void;
+  let { value, label, compact = false, exclude, describedBy, onchange }: {
+    value: Currency; label: string; compact?: boolean; exclude?: Currency;
+    describedBy?: string; onchange: (code: Currency) => void;
   } = $props();
   const { names } = $derived(ui());
 </script>
@@ -17,8 +18,9 @@
     {#if !compact}<span>{names.of(value)}</span>{/if}
   </span>
   <Icon name="down" />
-  <select aria-label={label} {value} onchange={event => onchange(event.currentTarget.value as Currency)}>
-    {#each currencies as code}
+  <select aria-label={label} aria-describedby={describedBy} {value}
+    onchange={event => onchange(event.currentTarget.value as Currency)}>
+    {#each currencies.filter(code => code !== exclude) as code (code)}
       <option value={code}>
         <Flag {code} size={20} />
         <span class="selected-label"><b>{code}</b> <span>{names.of(code)}</span></span>

@@ -13,22 +13,32 @@ test('liquidation separates the asset at the entry rate and the full FX effect',
 });
 
 test('USD sales use both original quotation ratios, including cross-currency costs and returns', () => {
-  const buy = { usdPerEuro: '1.10', referencePerEuro: '0.9900' };
-  const sell = { usdPerEuro: '1.20', referencePerEuro: '0.8000' };
+  const buy = { assetPerEuro: '1.10', settlementPerEuro: '0.9900' };
+  const sell = { assetPerEuro: '1.20', settlementPerEuro: '0.8000' };
   const sale = liquidation('110', '132', buy, sell)!;
   expect(sale).toMatchObject({
     cost: 99, constant: 118.8, proceeds: 88, assetGain: 19.8, currencyEffect: -30.8, gain: -11
   });
   expect(Number(sale.returnRate)).toBe(-0.1111);
   expect(Number(sale.breakEvenRate)).toBe(0.35);
-  expect(liquidation('110', '132', buy, { ...sell, referencePerEuro: '0' })).toBeNull();
-  expect(liquidation('110', '132', { usdPerEuro: '1.10' }, { usdPerEuro: '1.20' }))
+  expect(liquidation('110', '132', buy, { ...sell, settlementPerEuro: '0' })).toBeNull();
+  expect(liquidation('110', '132', { assetPerEuro: '1.10', settlementPerEuro: '1' }, { assetPerEuro: '1.20', settlementPerEuro: '1' }))
     .toMatchObject({ cost: 100, proceeds: 110, currencyEffect: -10, gain: 10 });
 });
 
+test('the asset can be quoted in any currency, including EUR, without rounding the cross', () => {
+  const entry = { assetPerEuro: '1', settlementPerEuro: '10.0000' };
+  const exit = { assetPerEuro: '1', settlementPerEuro: '12.5000' };
+  const sale = liquidation('100', '120', entry, exit)!;
+  expect(sale).toMatchObject({ cost: 1000, constant: 1200, proceeds: 1500, assetGain: 200, currencyEffect: 300, gain: 500 });
+  expect(Number(sale.returnRate)).toBe(0.5);
+  expect(Number(sale.breakEvenRate)).toBe(-0.2);
+  expect(liquidation('100', '120', { ...entry, assetPerEuro: '0' }, exit)).toBeNull();
+});
+
 test('yen proceeds round directly to whole units, not first to cents', () => {
-  const sale = liquidation('1', '1', { usdPerEuro: '2', referencePerEuro: '201.99' },
-    { usdPerEuro: '2', referencePerEuro: '200.99' })!;
+  const sale = liquidation('1', '1', { assetPerEuro: '2', settlementPerEuro: '201.99' },
+    { assetPerEuro: '2', settlementPerEuro: '200.99' })!;
   // Exact cost 100.995, proceeds 100.495 and loss 0.5.
   expect(Number(sale.amount('cost', 0))).toBe(101);
   expect(Number(sale.amount('proceeds', 0))).toBe(100);

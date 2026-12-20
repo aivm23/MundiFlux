@@ -188,7 +188,7 @@ test.describe('dialog backdrop', () => {
     const url = page.url();
     const dialog = page.getByRole('dialog');
     const dates = page.getByRole('button', { name: 'Elegir fechas' });
-    const investment = page.getByRole('button', { name: /¿Cuánto recibiría si vendiera mi inversión en dólares/ });
+    const investment = page.getByRole('button', { name: /¿Cuánto recibiría en otra moneda al vender mi inversión/ });
     const reserves = page.getByRole('button', { name: /¿Cómo se reparten las reservas mundiales de divisas/ });
     for (const launch of [
       page.getByRole('button', { name: 'Metodología', exact: true }), dates,

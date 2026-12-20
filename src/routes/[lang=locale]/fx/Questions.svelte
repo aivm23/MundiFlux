@@ -16,6 +16,7 @@
   } = $props();
   const events = $derived(featuredEvents(days));
   const { t, date } = $derived(ui());
+  const latest = $derived(date(sessions.at(-1)!.date));
   let conversion = $state.raw<Pair>();
   let episode = $state<number>();
   const tabs: HTMLButtonElement[] = [];
@@ -62,7 +63,7 @@
     <button aria-haspopup="dialog" onclick={invest}>
       <span class="category"><Icon name="chart" />{t.calculator}</span>
       <b>{t.investmentQuestion}</b>
-      <span>{t.purchased} · USD</span>
+      <span>{t.exit} · {latest}</span>
       <span class="action">{t.estimateSale} <Icon name="next" size={15} /></span>
     </button>
     <button aria-haspopup="dialog" onclick={() => example = true}>
@@ -86,7 +87,7 @@
     <button aria-haspopup="dialog" onclick={openConverter}>
       <span class="category"><Icon name="swap" />{t.converter.title}</span>
       <b>{t.converter.question}</b>
-      <span>{t.converter.reference} · {date(sessions.at(-1)!.date)}</span>
+      <span>{t.converter.reference} · {latest}</span>
       <span class="action">{t.converter.open} <Icon name="next" size={15} /></span>
     </button>
   </div>

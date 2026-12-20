@@ -15,13 +15,13 @@ export function purchaseSession(days: string[], requested: string) {
 }
 
 // Keep both ECB quotes: their ratio may have no finite decimal expansion.
-type Rate = number | { usdPerEuro: string; referencePerEuro?: string };
+type Rate = number | { assetPerEuro: string; settlementPerEuro: string };
 
 function rate(value: Rate) {
   if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? fraction(value) : null;
-  const reference = units(value.referencePerEuro ?? '1');
-  const usd = units(value.usdPerEuro);
-  return reference > 0n && usd > 0n ? [reference, usd] : null;
+  const asset = units(value.assetPerEuro);
+  const settlement = units(value.settlementPerEuro);
+  return asset > 0n && settlement > 0n ? [settlement, asset] : null;
 }
 
 export function liquidation(initial: string | number, current: string | number, entry: Rate, exit: Rate) {

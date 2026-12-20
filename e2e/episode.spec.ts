@@ -97,7 +97,7 @@ test('questions keep the comparison and open the real investment form', async ({
   await expect(questions.getByRole('heading', { name: '¿Qué quieres explorar?' })).toBeFocused();
   await expect(questions.getByRole('button', { name: /Análisis de MF11/ })).toHaveCount(0);
   await expect(questions.getByRole('button')).toHaveCount(6);
-  const launch = questions.getByRole('button', { name: /¿Cuánto recibiría si vendiera mi inversión en dólares/ });
+  const launch = questions.getByRole('button', { name: /¿Cuánto recibiría en otra moneda al vender mi inversión/ });
   await expect(launch).toBeInViewport();
   await launch.press('Enter');
   const form = page.getByRole('dialog');

@@ -29,9 +29,9 @@ Los hitos 6–10 no son compromisos de alcance. Priorizar el siguiente según pr
 
 ## Si vendo hoy, ¿cuánto recibo en euros?
 
-**Simulador del hito 8.** «Invertí en dólares en 2023 y aún mantengo la inversión. ¿Cuánto ganaría o perdería por el cambio si vendiera en euros?» Abre **Inversión en USD** junto a la fecha de los datos o **Simular venta** en las preguntas. Indica el día de compra y los importes inicial y actual en USD, sin separadores de miles. Elige tu **Moneda de referencia** (EUR por defecto) y pulsa **Calcular**. Puedes cambiar entre las once monedas de MF11 sin volver a escribir los importes. En USD no hay efecto cambiario.
+**Simulador del hito 8.** «Invertí en coronas noruegas y aún mantengo la inversión. ¿Cuánto ganaría o perdería por el cambio si vendiera en euros?» Abre **Simulador de inversión** junto a la fecha de los datos o **Simular venta** en las preguntas. El par inicial es USD → EUR. Para este ejemplo elige NOK como moneda de la inversión y EUR como moneda de liquidación. Indica el día de compra y los importes inicial y actual en NOK, sin separadores de miles. Pulsa **Calcular**. Puedes comparar las otras monedas de liquidación sin volver a escribir los importes. Si cambias la moneda de la inversión, tendrás que introducirlos de nuevo.
 
-Si el día elegido fue de cierre, verás la fecha de la sesión anterior. La venta usa la última referencia disponible de la edición, aunque el gráfico muestre otro intervalo. Ambas referencias se expresan en unidades de la moneda elegida por dólar. No son precios de ejecución.
+Si el día elegido fue de cierre, verás la fecha de la sesión anterior. La venta usa la última referencia disponible de la edición, aunque el gráfico muestre otro intervalo. Ambas referencias se expresan en unidades de la moneda de liquidación por unidad de la moneda de la inversión. No son precios de ejecución.
 
 Comparar el valor actual convertido al tipo de venta con ese mismo valor al tipo de compra. La diferencia aísla el [efecto total de la divisa](07-financial-methodology.md#8-impacto-sobre-inversiones-especificación-independiente), incluida la interacción con el activo. Separarlo del resultado del activo a cambio constante y mostrar el resultado conjunto en la moneda elegida y en porcentaje.
 

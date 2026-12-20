@@ -9,7 +9,7 @@
   import { afterNavigate, goto } from '$app/navigation';
   import { ui } from '../../../lib/i18n.ts';
   import { dismissOnBackdrop } from './dismissOnBackdrop.ts';
-  import { decode, encode, type Selection } from '../../../lib/view.ts';
+  import { decode, encode, type Pair, type Selection } from '../../../lib/view.ts';
   import original from '../../../lib/eurofxref-hist.zip?url';
   import Icon from '../../../lib/Icon.svelte';
   import Explorer from './Explorer.svelte';
@@ -20,7 +20,7 @@
 
   let effectiveOpen = $state(false);
   let pricesOpen = $state(false);
-  let investment = $state<Investment>();
+  let investment = $state.raw<Pair>();
   let { data }: PageProps = $props();
   const { lang, t, date, index, price } = $derived(ui());
   const other = $derived(lang === 'es' ? 'en' : 'es');
@@ -38,6 +38,10 @@
   let copied = $state(false);
   let manualLink = $state('');
   let method: HTMLDialogElement;
+
+  function invest() {
+    investment = { from: 'USD', to: 'EUR' };
+  }
 
   function showQuestions() {
     const heading = document.getElementById('questions');
@@ -183,7 +187,9 @@
           <button class="jump" onclick={showQuestions}>
             {t.questions} <Icon name="down" size={15} />
           </button>
-          <Investment {sessions} {days} bind:this={investment} />
+          <button class="jump launch" aria-haspopup="dialog" onclick={invest}>
+            <Icon name="chart" />{t.calculator}
+          </button>
         {/if}
       </div>
     </div>
@@ -219,7 +225,12 @@
       </div>
     {/if}
     {#if ready}
-      <Questions {days} {sessions} invest={() => investment?.open()} prices={() => pricesOpen = true} />
+      <Questions {days} {sessions} {invest} prices={() => pricesOpen = true} />
+      {#key investment}
+        {#if investment}
+          <Investment {sessions} {days} pair={investment} onclose={() => investment = undefined} />
+        {/if}
+      {/key}
     {/if}
     <p class="help">{t.source}: <a href={source}>{t.bank} <Icon name="link" size={14} /></a>. {t.credit}</p>
     {#if !ready}
