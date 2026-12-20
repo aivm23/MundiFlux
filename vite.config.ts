@@ -4,12 +4,12 @@ import { globSync, readFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
-import { version } from './package.json';
+import pkg from './package.json' with { type: 'json' };
 
 const site = adapter();
 // Kit defaults to the build time. Keep identical builds stable and daily updates distinguishable.
 const archives = globSync(['src/lib/eurofxref-hist.zip', 'static/updates.zip', 'static/updates-*.zip']).sort();
-const kitVersion = [version, ...archives.map(path => hash('sha256', readFileSync(path)))].join('-');
+const kitVersion = [pkg.version, ...archives.map(path => hash('sha256', readFileSync(path)))].join('-');
 
 export default defineConfig({
   plugins: [sveltekit({
