@@ -64,6 +64,8 @@ Para reproducir el cálculo usa los [seis niveles mensuales publicados](05a-api-
 
 Con el sitio compilado y Chromium instalado en `/usr/bin/chromium` o en la ruta indicada por `MUNDIFLUX_CHROMIUM`, ejecuta `pnpm exec playwright test --project=chromium`. Las pruebas sirven temporalmente la compilación en el puerto 4173.
 
+**Reproducibilidad.** Desde 1.0.0, el identificador de SvelteKit en `/_app/version.json` combina la versión de `package.json` y las huellas de los ZIP de entrada, no la hora de compilación. Así cambia también con una nueva edición diaria. No es la huella de la edición ni el sello de la entrega: dos cambios de código con la misma versión y los mismos datos comparten ese identificador. Incrementa la versión antes de publicar cambios de software. Para comprobar una reconstrucción, compara el inventario completo, incluidos los HTML y `_headers`.
+
 La compilación incluye las licencias de las bibliotecas en `build/avisos-terceros.txt`. Sirve `build/` completo en la raíz del servidor. Si tienes el [paquete privado de prueba](16-decision-de-lanzamiento.md), verifica su inventario antes de abrirlo. El paquete y su `SHA256SUMS` se preparan aparte, no los genera `pnpm build` ni se distribuyen con el repositorio.
 
 ## Piloto local sin conexión al BCE

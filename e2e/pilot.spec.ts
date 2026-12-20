@@ -192,6 +192,27 @@ const baseDays = ['2026-12-16', '2026-12-17'];
 const additions = ['2026-12-18', '2026-12-21', '2026-12-22'];
 const cutoff = additions[2];
 
+test('rebuilding the same inputs preserves every file but a daily update changes the Kit version', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mundiflux-rebuild-'));
+  try {
+    const app = await workspace(root);
+    const base = await reconcile(undefined, baseDays, async () => syntheticZip(baseDays));
+    const first = await build(app, join(root, 'first'), base);
+    const second = await build(app, join(root, 'second'), base);
+    expect(second.checksum).toBe(first.checksum);
+
+    const version = join(app, 'build/_app/version.json');
+    const before = await readFile(version, 'utf8');
+    const daily = dailyZip(additions[0]);
+    const pack = zipSync({ [`${additions[0]}-${await digest(daily)}.zip`]: daily });
+    await writeFile(join(app, 'static/updates.zip'), pack);
+    await promisify(execFile)('pnpm', ['build'], { cwd: app });
+    expect(await readFile(version, 'utf8')).not.toBe(before);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 async function dailyWorkspace(app: string) {
   const base = await identifyHistory(syntheticZip(baseDays));
   const endpoints = { id: base.id, first: base.sessions[0], last: base.sessions.at(-1)! };
