@@ -78,6 +78,8 @@ Este ensayo usa un único proceso, respuestas locales interceptadas y copias en 
 
 ## Versiones
 
+[Auditoría local de Divisas 1.0.0](auditoria-divisas-1.0.0.md): originales, sello reproducible, pruebas y límites de las mediciones.
+
 El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzamiento tiene una etiqueta Git `v<versión>`. Desde `v0.1.0` se utiliza `vMAYOR.MENOR.PARCHE` para el programa. Una nueva sesión del BCE no incrementa la versión. La versión de la aplicación no sustituye a la del método MF-FX ni a la huella de la edición. En la metodología (botón de versión o desplegable sin JavaScript) están las descargas y sus SHA-256. Sin novedades, la huella de edición sigue siendo la del histórico. Con novedades, se calcula el SHA-256 del texto UTF-8 formado por las dos huellas hexadecimales en minúsculas, primero la base y después el paquete, separadas por un salto de línea `LF` sin salto final. Los enlaces compartidos identifican esa edición, no solo la fecha.
 
 ## Publicar una versión
