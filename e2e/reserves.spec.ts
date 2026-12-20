@@ -7,11 +7,10 @@ test('reserves use a separate quarter and support selection from the chart, list
   const url = page.url();
   const title = '¿Cómo se reparten las reservas mundiales de divisas?';
   const questions = page.getByRole('region', { name: '¿Qué quieres explorar?' });
-  const launch = questions.getByRole('button').last();
-  await expect(questions.getByRole('button')).toHaveCount(4);
+  const launch = questions.getByRole('button').nth(3);
   await expect(launch).toContainText(title);
   await expect(launch).toHaveAttribute('aria-haspopup', 'dialog');
-  const columns = await questions.locator('.options > *').evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().top));
+  const columns = await questions.locator('.options > :nth-child(-n+4)').evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().top));
   expect(columns).toHaveLength(4);
   expect(new Set(columns).size).toBe(1);
   await expect(page.getByRole('radiogroup', { name: title })).toHaveCount(0);

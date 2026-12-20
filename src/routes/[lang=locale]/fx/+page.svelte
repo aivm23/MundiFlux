@@ -13,6 +13,7 @@
   import original from '../../../lib/eurofxref-hist.zip?url';
   import Icon from '../../../lib/Icon.svelte';
   import Explorer from './Explorer.svelte';
+  import Questions from './Questions.svelte';
   import Investment from './Investment.svelte';
   import Reserves from './Reserves.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
@@ -170,9 +171,11 @@
             <button class="jump" aria-haspopup="dialog" onclick={() => effectiveOpen = true}>
               <Icon name="table" size={16} />{t.effective.open}
             </button>
-            <button class="jump" aria-haspopup="dialog" onclick={() => pricesOpen = true}>
-              <Icon name="book" size={16} />{t.prices.open}
-            </button>
+            {#if !selected && (failed || sessions.length)}
+              <button class="jump" aria-haspopup="dialog" onclick={() => pricesOpen = true}>
+                <Icon name="book" size={16} />{t.prices.open}
+              </button>
+            {/if}
           </div>
         {/if}
         {#if selected}
@@ -186,7 +189,8 @@
     {#if copied}<span class="sr" role="status">{t.confirmation}</span>{/if}
     {#if manualLink}<label>{t.manual} <input readonly value={manualLink} onfocus={e => e.currentTarget.select()} /></label>{/if}
     {#if selected}
-      <Explorer {sessions} {days} {selected} {choose} explain={() => method.showModal()} invest={() => investment?.open()} />
+      <Explorer {sessions} {days} {selected} {choose} explain={() => method.showModal()} />
+      <Questions {days} {sessions} invest={() => investment?.open()} prices={() => pricesOpen = true} />
     {:else if failed || sessions.length}
       <div class="notice">
         <p role="alert">{failed ? t.failed : t.invalid}</p>

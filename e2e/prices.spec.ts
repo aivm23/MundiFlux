@@ -1,5 +1,27 @@
 import { expect, test } from '@playwright/test';
 
+test('EUR/SEK starts the next row of questions without an extra shortcut above the chart', async ({ page }) => {
+  await page.goto('/en/fx/');
+  const questions = page.getByRole('region', { name: 'What would you like to explore?' });
+  const example = questions.getByRole('button', { name: /EUR\/SEK and prices/ });
+  await expect(example).toBeVisible();
+  await expect(page.getByRole('button', { name: /EUR\/SEK and prices/ })).toHaveCount(1);
+  await expect(example).toContainText('How much did the euro gain in real terms?');
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, columns] of [[1440, 4], [820, 2], [320, 1]]) {
+    await page.setViewportSize({ width, height: 820 });
+    const slots = await questions.locator('.options > *').evaluateAll(elements =>
+      elements.map(el => el.getBoundingClientRect().toJSON()));
+    expect(slots).toHaveLength(5);
+    expect(new Set(slots.map(slot => slot.left)).size).toBe(columns);
+    expect(slots[4].top).toBeGreaterThan(slots[3].top);
+    expect(slots[4].left).toBe(slots[0].left);
+    expect(slots[4].width).toBe(slots[0].width);
+    await expect(questions.getByRole('button').nth(4)).toHaveAccessibleName(/EUR\/SEK and prices/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 test('EUR/SEK shows how relative prices change the result without changing the daily view', async ({ page }) => {
   await page.goto('/es/fx/');
   await page.getByRole('button', { name: '1M', exact: true }).click();
@@ -7,7 +29,8 @@ test('EUR/SEK shows how relative prices change the result without changing the d
   const url = page.url();
   const cursor = page.getByRole('slider');
   const day = await cursor.inputValue();
-  const launch = page.getByRole('button', { name: 'EUR/SEK y precios' });
+  await page.getByRole('button', { name: 'Preguntas', exact: true }).click();
+  const launch = page.getByRole('region', { name: '¿Qué quieres explorar?' }).getByRole('button', { name: 'EUR/SEK y precios' });
   await expect(launch).toHaveAttribute('aria-haspopup', 'dialog');
   await launch.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'EUR/SEK: cambio nominal y real' });

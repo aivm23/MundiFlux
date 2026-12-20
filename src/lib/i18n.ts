@@ -26,6 +26,7 @@ function language(lang: 'es' | 'en') {
     analysisQuestion: text('¿Cómo se movieron las once divisas?', 'How did the eleven currencies move?'),
     prices: {
       open: text('EUR/SEK y precios', 'EUR/SEK and prices'),
+      question: text('¿Cuánto se apreció el euro en términos reales?', 'How much did the euro gain in real terms?'),
       title: text('EUR/SEK: cambio nominal y real', 'EUR/SEK: nominal and real changes'),
       loading: text('Cargando el cambio y los precios…', 'Loading exchange rates and prices…'),
       unavailable: text('No se pudo cargar la comparación EUR/SEK.', 'Could not load the EUR/SEK comparison.'),

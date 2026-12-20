@@ -9,7 +9,7 @@ MundiFlux es un observatorio de divisas de código abierto. Permite comparar onc
 ## Cuatro formas de leer el mercado
 
 - **De una moneda a otra.** Elige un par y dos fechas para ver cuánto cambió su tipo de cambio. En la matriz de cruces puedes comparar los 110 pares posibles sin perder el período elegido.
-- **Con y sin ajuste por precios.** Abre **EUR/SEK y precios**. De agosto a septiembre de 2026, el euro se apreció un 1,90 % frente a la corona sueca. Al tener en cuenta la evolución de los precios en las dos economías, la apreciación fue del 1,56 %.
+- **Con y sin ajuste por precios.** En **¿Qué quieres explorar?**, abre **EUR/SEK y precios**. De agosto a septiembre de 2026, el euro se apreció un 1,90 % frente a la corona sueca. Al tener en cuenta la evolución de los precios en las dos economías, la apreciación fue del 1,56 %.
 - **Frente al conjunto.** El índice MF11 compara cada moneda con la misma cesta de once divisas. Todas las curvas parten de 100, de modo que puedes ver cuáles ganaron o perdieron terreno durante el período.
 - **Frente a los socios comerciales.** Abre **Tipos efectivos** y elige dos meses. Compara el cambio nominal de cada divisa con su cambio real, ajustado por los precios relativos de consumo. Los [índices mensuales del BIS](https://data.bis.org/topics/EER) usan pesos comerciales propios de cada economía, no la cesta de MF11.
 

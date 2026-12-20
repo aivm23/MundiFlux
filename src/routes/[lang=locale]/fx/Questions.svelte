@@ -9,8 +9,8 @@
   import PortfolioExample from './PortfolioExample.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
 
-  let { days, sessions, invest }: {
-    days: string[]; sessions: Session[]; invest: () => void;
+  let { days, sessions, invest, prices }: {
+    days: string[]; sessions: Session[]; invest: () => void; prices: () => void;
   } = $props();
   const events = $derived(featuredEvents(days));
   const { t } = $derived(ui());
@@ -70,6 +70,12 @@
       <span>{t.reserves.period(cofer.year, cofer.quarter)}</span>
       <span class="action">{t.reserves.open} <Icon name="next" size={15} /></span>
     </button>
+    <button aria-haspopup="dialog" onclick={prices}>
+      <span class="category"><Icon name="book" />{t.prices.open}</span>
+      <b>{t.prices.question}</b>
+      <span>{t.prices.index} · Eurostat</span>
+      <span class="action">{t.showExample} <Icon name="next" size={15} /></span>
+    </button>
   </div>
   {#if episode !== undefined}
     <ReadingDialog title={t.events} onclose={() => episode = undefined}>
@@ -106,9 +112,12 @@
 <style>
   .questions { margin-top: 32px; }
   #questions { scroll-margin-top: 16px; font-size: clamp(1.5rem, 2.3vw, 2rem); margin-bottom: 16px; }
-  .options { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .options > * { padding: 22px clamp(14px, 1.5vw, 22px); }
-  .options > * + * { border-left: 1px solid var(--hair); }
+  @media (min-width: 1011px) {
+    .options > :not(:nth-child(4n+1)) { border-left: 1px solid var(--hair); }
+    .options > :nth-child(n+5) { border-top: 1px solid var(--hair); }
+  }
   .options > button, .events section { display: flex; flex-direction: column; align-items: flex-start; justify-content: start; text-align: left; gap: 6px; }
   .events { display: flex; flex-direction: column; }
   .events section { position: relative; flex: 1; }
@@ -125,16 +134,16 @@
   .events button::after { content: ''; position: absolute; inset: 0; }
   .options > button:hover, .events:has(button:hover) { background: var(--tint); }
   @media (min-width: 641px) and (max-width: 1010px) {
-    .options:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); }
-    .options:has(> :nth-child(4)) > :nth-child(3) { border-left: 0; }
-    .options:has(> :nth-child(4)) > :nth-child(n+3) { border-top: 1px solid var(--hair); }
+    .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .options > :nth-child(even) { border-left: 1px solid var(--hair); }
+    .options > :nth-child(n+3) { border-top: 1px solid var(--hair); }
   }
   @media (max-width: 640px) {
     [role=tablist] { gap: 2px; }
     [role=tab] { padding: 8px 3px; font-size: .8rem; line-height: 1.3; }
-    .options { grid-auto-flow: row; }
+    .options { grid-template-columns: minmax(0, 1fr); }
     .options > * { padding: 16px 0 8px; }
-    .options > * + * { border-left: 0; border-top: 1px solid var(--hair); }
+    .options > * + * { border-top: 1px solid var(--hair); }
     .options b, h3 { max-width: none; font-size: 1.03rem; }
   }
 </style>

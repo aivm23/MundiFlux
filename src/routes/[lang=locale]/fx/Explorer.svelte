@@ -10,12 +10,11 @@
   import Plot from './Plot.svelte';
   import DateRange from './DateRange.svelte';
   import Crosses from './Crosses.svelte';
-  import Questions from './Questions.svelte';
   import Analysis from './Analysis.svelte';
 
-  let { sessions, days, selected, choose, explain, invest }: {
+  let { sessions, days, selected, choose, explain }: {
     sessions: Session[]; days: string[]; selected: Selection;
-    choose: (s?: Selection) => void | Promise<void>; explain: () => void; invest: () => void;
+    choose: (s?: Selection) => void | Promise<void>; explain: () => void;
   } = $props();
 
   const { t, change, date, index, price, names } = $derived(ui());
@@ -285,4 +284,3 @@
 </div>
 
 <Analysis {series} {days} {base} {at} committed={selected.at} />
-<Questions {days} {sessions} {invest} />
