@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readHistory } from '../src/lib/ecb.ts';
+import { euroBaskets } from '../src/lib/euro-baskets.ts';
 import { eurSek, eurSekChange } from '../src/lib/eurostat.ts';
 import { currencies, exchange, levels } from '../src/lib/fx.ts';
 import { dueDates } from '../src/lib/updates.ts';
@@ -48,12 +49,25 @@ test('EUR/SEK shows how relative prices change the result without changing the d
   await expect(dialog.getByRole('row', { name: /^Zona euro/ }).getByRole('cell')).toHaveText(['103,69', '104,32', '+0,61 %']);
   await expect(dialog.getByRole('row', { name: /^Suecia/ }).getByRole('cell')).toHaveText(['100,52', '101,47', '+0,95 %']);
   await expect(dialog.getByText(/precios subieron más en Suecia/)).toBeVisible();
+  const comparison = dialog.getByRole('table', { name: 'El euro frente a tres referencias' });
+  await expect(comparison.getByRole('columnheader')).toHaveText(['Referencia', 'Nominal', 'Real']);
+  await expect(comparison.getByRole('rowheader')).toHaveText(['EUR/SEK', 'MF11', 'BIS']);
+  await expect(comparison.getByRole('cell')).toHaveText([
+    '+1,90 %', '+1,56 %', '−0,18 %', 'No calculada', '−0,26 %', '−0,07 %'
+  ]);
+  await expect(dialog.getByText(/cuatro divisas.*seis/)).toBeVisible();
   await expect(dialog.getByText(/20 dic 2026/)).toBeVisible();
   await expect(dialog.getByRole('link', { name: 'Tipos de cambio' })).toHaveAttribute('href', /eurostat\/databrowser\/view\/ert_bil_eur_m\//);
   await expect(dialog.getByRole('link', { name: 'IPCA' })).toHaveAttribute('href', /eurostat\/databrowser\/view\/prc_hicp_minr\//);
   await dialog.locator('summary').press('Enter');
   await expect(dialog.getByText(/medias mensuales.*cierres/)).toBeVisible();
-  await expect(dialog.getByText(/MF11.*BIS/)).toBeVisible();
+  await expect(dialog.getByText(/21 sesiones.*22.*pesos iguales/)).toBeVisible();
+  await expect(dialog.getByText(/17 dic 2026/)).toBeVisible();
+  await expect(dialog.getByText(/19 dic 2026/)).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'BCE' })).toHaveAttribute('href', /^https:\/\/www\.ecb\.europa\.eu\//);
+  await expect(dialog.getByRole('link', { name: 'BIS', exact: true })).toHaveAttribute('href', 'https://data.bis.org/topics/EER');
+  await expect(dialog.getByRole('link', { name: 'Condiciones del BIS' })).toHaveAttribute('href', 'https://data.bis.org/help/legal');
+  await expect(dialog.locator('details').getByText(/MF11.*BIS/)).toBeVisible();
   await expect(dialog.getByText(/revisiones/)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(launch).toBeFocused();
@@ -88,6 +102,7 @@ test('the euro rose against SEK but fell in MF11 and the BIS basket in the same 
   });
   const euro = changes.find(row => row.code === 'EUR')!.change;
   expect(euro).toBeCloseTo(-0.0017521442313719115, 12);
+  expect(euroBaskets.mf11.factor).toBeCloseTo(1 + euro, 12);
   expect(changes.filter(row => row.change < euro)).toHaveLength(4);
   expect(changes.filter(row => row.change > euro)).toHaveLength(6);
 
@@ -117,7 +132,15 @@ test('the price comparison fits a phone and needs neither the ECB archive nor an
   await expect(dialog.getByText(/August.*September 2026/)).toBeVisible();
   await expect(dialog.getByText(/11\.0232.*11\.2329 SEK/)).toBeVisible();
   await expect(dialog.getByRole('definition')).toHaveText(['+1.90%', '+1.56%']);
-  await expect(dialog.getByRole('cell')).toHaveText(['103.69', '104.32', '+0.61%', '100.52', '101.47', '+0.95%']);
+  const prices = dialog.getByRole('table', { name: /Harmonised index/ });
+  await expect(prices.getByRole('cell')).toHaveText(['103.69', '104.32', '+0.61%', '100.52', '101.47', '+0.95%']);
+  const comparison = dialog.getByRole('table', { name: 'The euro against three benchmarks' });
+  await expect(comparison.getByRole('columnheader')).toHaveText(['Benchmark', 'Nominal', 'Real']);
+  await expect(comparison.getByRole('rowheader')).toHaveText(['EUR/SEK', 'MF11', 'BIS']);
+  await expect(comparison.getByRole('cell')).toHaveText([
+    '+1.90%', '+1.56%', '−0.18%', 'Not calculated', '−0.26%', '−0.07%'
+  ]);
+  await expect(dialog.getByText(/four currencies.*six/)).toBeVisible();
   await expect(dialog.getByText(/20 Dec 2026/)).toBeVisible();
   await dialog.locator('summary').click();
   await expect(dialog.getByText(/monthly averages.*closing rates/)).toBeVisible();

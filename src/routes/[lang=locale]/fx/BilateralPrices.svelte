@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { source as ecb } from '../../../lib/ecb.ts';
+  import { euroBaskets } from '../../../lib/euro-baskets.ts';
   import { eurSek, eurSekChange as result } from '../../../lib/eurostat.ts';
   import Flag from '../../../lib/Flag.svelte';
   import { ui } from '../../../lib/i18n.ts';
 
   const { t, locale, date, change, index } = $derived(ui());
   const copy = $derived(t.prices);
+  const { mf11, bis } = euroBaskets;
   const months = eurSek.fx.map(row => new Date(row.month));
   const period = $derived(new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }));
   const month = $derived(new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }));
@@ -55,12 +58,35 @@
         {/each}
       </tbody>
     </table>
+    <table class="benchmarks">
+      <caption>{copy.comparison}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{copy.benchmark}</th>
+          <th scope="col">{copy.nominal}</th>
+          <th scope="col">{copy.real}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">EUR/SEK</th><td>{change(1 + result.nominal)}</td><td>{change(1 + result.real)}</td></tr>
+        <tr><th scope="row">MF11</th><td>{change(mf11.factor)}</td><td class="absent">{copy.notCalculated}</td></tr>
+        <tr><th scope="row">BIS</th><td>{change(bis.nominal)}</td><td>{change(bis.real)}</td></tr>
+      </tbody>
+    </table>
+    <p>{copy.contrast}</p>
     <details>
       <summary>{copy.method}</summary>
       <p>{copy.inputs}</p>
       <p>{copy.adjustment}</p>
       <p>{copy.scope}</p>
       <p>{copy.revisions} <a href="https://ec.europa.eu/eurostat/help/copyright-notice">{copy.terms}</a></p>
+      <p>{copy.mf11}<br />
+        <a href={ecb}>{copy.ecb}</a> · {copy.cutoff} <time datetime={mf11.cutoff}>{date(mf11.cutoff)}</time>
+      </p>
+      <p>{t.effective.scope} {t.effective.basket} {t.effective.credit}<br />
+        <a href={bis.source}>BIS</a> · {copy.captured} <time datetime={bis.capturedAt}>{date(bis.capturedAt)}</time> ·
+        <a href="https://data.bis.org/help/legal">{t.effective.terms}</a>
+      </p>
     </details>
     <div class="credit">
       Eurostat · <a href="https://ec.europa.eu/eurostat/databrowser/view/ert_bil_eur_m/default/table?lang=en">{copy.rates}</a> ·
@@ -86,7 +112,9 @@
   dd:last-child svg { fill: var(--violet); }
   caption { text-align: left; white-space: normal; font-size: .86rem; font-weight: 750; }
   th, td { padding-inline: 2px; }
-  td:last-child { font-weight: 750; }
+  td:last-child, .benchmarks td { font-weight: 750; }
+  .benchmarks { margin-top: 22px; }
+  .benchmarks .absent { color: var(--muted); font-size: .9em; font-weight: 500; white-space: normal; }
   summary { padding-block: 12px; color: var(--violet); cursor: pointer; font-weight: 700; }
   details p { margin: 0 0 12px; }
   .credit { line-height: 1.8; }

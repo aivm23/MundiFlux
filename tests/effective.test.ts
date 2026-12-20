@@ -2,6 +2,8 @@ import { hash } from 'node:crypto';
 import { expect, test } from 'vitest';
 import { bis } from '../src/lib/bis-eer.ts';
 import { effectiveRates } from '../src/lib/effective.ts';
+import { euroBaskets } from '../src/lib/euro-baskets.ts';
+import { eurSek } from '../src/lib/eurostat.ts';
 
 test('the BIS snapshot preserves all 22 monthly broad indices in currency order', () => {
   expect(bis.capturedAt).toBe('2026-12-19T22:47:57.466Z');
@@ -29,6 +31,15 @@ test('nominal and real changes use their own monthly levels, even with opposite 
     real: { start: 66.97, end: 67.18, factor: 67.18 / 66.97 }
   });
   expect(rows.find(row => row.code === 'EUR')?.nominal.factor).toBeCloseTo(106.73 / 107.37, 12);
+});
+
+test('the fixed euro example matches both BIS indices for the Eurostat months', () => {
+  const [from, to] = eurSek.fx;
+  const euro = effectiveRates(from.month, to.month).find(row => row.code === 'EUR')!;
+  expect(euroBaskets.bis).toEqual({
+    source: bis.source, capturedAt: bis.capturedAt,
+    nominal: euro.nominal.factor, real: euro.real.factor
+  });
 });
 
 test('only two available months in chronological order can be compared', () => {

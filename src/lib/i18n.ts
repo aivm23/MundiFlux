@@ -41,7 +41,18 @@ function language(lang: 'es' | 'en') {
       euroArea: text('Zona euro', 'Euro area'),
       sweden: text('Suecia', 'Sweden'),
       variation: text('Variación', 'Change'),
-      method: text('Cómo se calcula el cambio real', 'How the real change is calculated'),
+      comparison: text('El euro frente a tres referencias', 'The euro against three benchmarks'),
+      benchmark: text('Referencia', 'Benchmark'),
+      notCalculated: text('No calculada', 'Not calculated'),
+      contrast: text(
+        'El euro subió frente a cuatro divisas de MF11 y bajó frente a seis. Las caídas pesaron más. El BIS usa otra cesta, ponderada por comercio.',
+        'The euro rose against four currencies in MF11 and fell against six. The declines outweighed the gains. The BIS uses a different, trade-weighted basket.'),
+      method: text('Cómo se calculan las variaciones', 'How the changes are calculated'),
+      mf11: text(
+        'MF11 compara las medias geométricas de los índices diarios de agosto (21 sesiones) y septiembre (22), con base común el 3 de agosto y pesos iguales para las once divisas. Es un cálculo de MundiFlux, no del BCE.',
+        'MF11 compares geometric means of daily indices for August (21 sessions) and September (22), with a common base on 3 August and equal weights for all eleven currencies. MundiFlux, not the ECB, calculates this index.'),
+      ecb: text('BCE', 'ECB'),
+      cutoff: text('Datos hasta el', 'Data through'),
       inputs: text(
         'El cambio nominal compara las medias mensuales de coronas por euro, no los cierres. Usamos el IPCA general sin ajuste estacional.',
         'The nominal change compares monthly averages of kronor per euro, not closing rates. We use the all-items HICP without seasonal adjustment.'),
