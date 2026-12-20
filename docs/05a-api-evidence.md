@@ -74,7 +74,7 @@ https://stats.bis.org/api/v2/data/dataflow/BIS/WS_LONG_CPI/~/M.XM.628?c%5BTIME_P
 
 La consulta devolvió una sola fila de febrero de 2024 con `133.54`. Añadir por separado `&asOf=2020-01-01T00%3A00%3A00Z` o `&includeHistory=true` produjo la misma respuesta, aunque el corte de 2020 era anterior al propio mes. **No se acreditó un archivo de revisiones por observación.**
 
-En el [piloto local](../scripts/prices.ts) se usó la recepción del CSV de precios como primera captura del ensayo, sin asignar una fecha de publicación. Para los 2.845 niveles válidos, `knownLevel` devolvió ausencia un milisegundo antes y el nivel en la captura. Sin edición publicada por MundiFlux, la perspectiva de la aplicación siguió sin valor. Véanse los [criterios de disponibilidad](06-data-engineering.md#dos-relojes-más-el-momento-de-disponibilidad).
+En el [piloto local](../src/lib/prices.ts) se usó la recepción del CSV de precios como primera captura del ensayo, sin asignar una fecha de publicación. Para los 2.845 niveles válidos, `knownLevel` devolvió ausencia un milisegundo antes y el nivel en la captura. Sin edición publicada por MundiFlux, la perspectiva de la aplicación siguió sin valor. Véanse los [criterios de disponibilidad](06-data-engineering.md#dos-relojes-más-el-momento-de-disponibilidad).
 
 Huellas SHA-256 de los cuerpos recibidos el 19-12-2026, antes de interpretar el CSV. Sustituir el filtro `c[...]` por `startPeriod=2005-04&endPeriod=2026-12` dio las mismas huellas en esta lectura. Una consulta posterior puede cambiar.
 
@@ -138,7 +138,7 @@ Leer `dimension.release.category.index`: `FIN` ocupa la posición 0 y `FLS` la 1
 
 Para ensayar los cortes de `knownLevel` se usaron **límites de prueba**, no horas oficiales del índice: las 00:00 UTC del día siguiente a cada comunicado y la captura de la serie vigente. Un milisegundo antes y justo en cada límite se obtuvo, respectivamente, `sin dato → 104,30`, `104,30 → 104,31` y `104,31 → 104,32`, incluso al invertir el orden de entrada. Estas fechas no acreditan cuándo el BIS difundió su propio índice.
 
-La [prueba sin conexión](../tests/prices.test.ts) conserva las tres cifras. Usa la captura del 19/12 a las 23:09:47.565 UTC para `FLS` y `FIN`, y simula su difusión en los dos límites de octubre. Para 104,32 no supone ninguna fecha de publicación. En los seis cortes la perspectiva de MundiFlux no devuelve un valor: la aplicación no ha publicado estos IPCA.
+La [prueba sin conexión](../tests/prices.test.ts) conserva las tres cifras. Usa la captura del 19/12 a las 23:09:47.565 UTC para `FLS` y `FIN`, y simula su difusión en los dos límites de octubre. Para 104,32 no supone ninguna fecha de publicación. En los seis cortes la perspectiva de MundiFlux no devuelve un valor: el ensayo no asigna una fecha de publicación propia a estos IPCA.
 
 ### Eurostat: del tipo nominal al real bilateral
 

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { knownLevel, realChange, type MonthlyLevel } from '../scripts/prices.ts';
+import { knownLevel, realChange, type MonthlyLevel } from '../src/lib/prices.ts';
+import { eurSek, eurSekChange } from '../src/lib/eurostat.ts';
 
 const march = '2025-03';
 const publication = new Date('2025-04-10T09:00:00Z');
@@ -85,7 +86,7 @@ test('a revised base changes the calculation only at its own cutoff, never retro
 
 // Eurostat extracts, sources and capture times: docs/05a-api-evidence.md, “Precios”.
 const september = '2026-09';
-const revisedEuroArea = { month: september, level: 104.32, firstSeenAt: new Date('2026-12-19T23:09:48.437Z') };
+const revisedEuroArea = eurSek.domesticCpi[1];
 
 test('the September euro area HICP changes only at the flash, full and revised cutoffs', () => {
   // In this prc_hicp_fpd response FIN precedes FLS, unlike the publication order.
@@ -103,7 +104,7 @@ test('the September euro area HICP changes only at the flash, full and revised c
   const expected = [
     { level: 104.30, availableAt: flash },
     { level: 104.31, availableAt: full },
-    { level: 104.32, availableAt: revisedEuroArea.firstSeenAt }
+    { level: 104.32, availableAt: new Date('2026-12-19T23:09:48.437Z') }
   ];
   for (const rows of [history, history.toReversed()]) {
     for (const [i, next] of expected.entries()) {
@@ -118,23 +119,14 @@ test('the September euro area HICP changes only at the flash, full and revised c
 
 test('the EUR/SEK change adjusted for both HICPs becomes available at the last Eurostat capture', () => {
   const august = '2026-08';
-  const ratesSeen = new Date('2026-12-20T07:48:05.615Z');
   const pricesSeen = new Date('2026-12-20T07:48:06.347Z');
-  const data = {
-    fx: [
-      { month: august, level: 11.0232, firstSeenAt: ratesSeen },
-      { month: september, level: 11.2329, firstSeenAt: ratesSeen }
-    ],
-    domesticCpi: [{ month: august, level: 103.69, firstSeenAt: pricesSeen }, revisedEuroArea],
-    partnerCpi: [
-      { month: august, level: 100.52, firstSeenAt: pricesSeen },
-      { month: september, level: 101.47, firstSeenAt: pricesSeen }
-    ]
-  };
-  expect(realChange(data, august, september, before(pricesSeen), 'producer')).toBeNull();
-  expect(realChange(data, august, september, pricesSeen, 'mundiflux')).toBeNull();
-  const result = realChange(data, august, september, pricesSeen, 'producer')!;
+  expect(realChange(eurSek, august, september, before(pricesSeen), 'producer')).toBeNull();
+  expect(realChange(eurSek, august, september, pricesSeen, 'mundiflux')).toBeNull();
+  const result = realChange(eurSek, august, september, pricesSeen, 'producer')!;
+  expect(eurSekChange).toEqual(result);
   expect(result.availableAt).toEqual(pricesSeen);
   expect(result.nominal).toBeCloseTo(0.019023514043109079, 12);
+  expect(result.domesticInflation).toBeCloseTo(0.006075802873951201, 12);
+  expect(result.partnerInflation).toBeCloseTo(0.009450855551134103, 12);
   expect(result.real).toBeCloseTo(0.015616455620927865, 12);
 });

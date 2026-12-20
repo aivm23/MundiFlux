@@ -1,4 +1,4 @@
-// Offline pilot. Each history contains comparable monthly levels of ONE series.
+// Each history contains comparable monthly levels of ONE series.
 export type MonthlyLevel = {
   month: string;
   level: number;
@@ -57,6 +57,8 @@ export function realChange(data: MonthlyPair, base: string, end: string, cutoff:
   if (!Number.isFinite(real) || real <= 0) return null;
   return {
     nominal: fx.factor - 1,
+    domesticInflation: domestic.factor - 1,
+    partnerInflation: partner.factor - 1,
     real: real - 1,
     availableAt: new Date(Math.max(fx.availableAt, domestic.availableAt, partner.availableAt))
   };
