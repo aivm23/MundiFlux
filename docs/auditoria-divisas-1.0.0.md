@@ -1,10 +1,12 @@
 # Divisas 1.0.0 · Auditoría local
 
-**20–21/12/2026 · MundiFlux · MF11 · MF-FX 1.0.** Candidata local, sin publicar, con datos del BCE hasta el 18/12/2026. Pasaron las 279 pruebas. Se comprobó que las seis consultas son independientes del gráfico y se probaron los calendarios diario y mensual y los 110 pares del simulador. **Los originales del BCE superan el presupuesto de datos** y la apertura todavía genera tareas largas.
+**20–21/12/2026 · MundiFlux · MF11 · MF-FX 1.0.** Se auditó la candidata local `a4d315242bb8ac315eb0e9c988bcb6b5fab806f8` antes del despliegue, con datos del BCE hasta el 18/12/2026. Pasaron las 279 pruebas. Se comprobó que las seis consultas son independientes del gráfico y se probaron los calendarios diario y mensual y los 110 pares del simulador. **Los originales del BCE superan el presupuesto de datos** y la apertura todavía genera tareas largas.
 
 ## Cómo repetir la verificación del sitio
 
-Usa dos copias limpias del mismo commit en Linux, Node 24.16.0, pnpm 12.18.0 y Chromium 159.0.8154.58. Recupera los [originales de esta edición](desarrollo-y-publicacion.md) y comprueba sus SHA-256. Descargar hoy el último histórico no reconstruye el anterior.
+Usa dos copias limpias del commit indicado en Linux, Node 24.16.0, pnpm 12.18.0 y Chromium 159.0.8154.58. Se comprobó que una instalación limpia reproducía los 50 archivos, sin diferencias de contenido.
+
+Si la huella de la edición activa coincide con la de la tabla, recupera los originales desde **Metodología**. Si no, necesitas una copia conservada de ambos ZIP. El mantenedor puede obtenerlos del directorio `build/` del [respaldo completo](desarrollo-y-publicacion.md#publicar-una-versión) de esa versión, tras cotejarlo con GitHub Deployments. El histórico está en `_app/immutable/assets/eurofxref-hist.*.zip` y las novedades en la raíz de `build/`. Colócalos en las rutas de la tabla y verifica sus huellas. Git no contiene los ZIP y `pnpm data` no recupera un corte anterior.
 
 | Entrada | SHA-256 |
 |---|---|

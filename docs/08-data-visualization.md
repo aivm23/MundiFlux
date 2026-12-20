@@ -1,8 +1,8 @@
 # 08 · Una sola comparación, tres lecturas
 
-La pieza central se llamaría **Partitura de divisas**. Un eje horizontal recorre el tiempo; una línea de referencia en 100, dos trazos identificados y una regla vertical móvil conectan la historia con la clasificación y el cruce. La posición horizontal siempre significa fecha, nunca cantidad transferida. [Dirección visual](09-design-system.md) · [justificación comparativa](02-market-and-competitors.md).
+El concepto inicial, **Partitura de divisas**, describe la intención de diseño. Para los controles disponibles en 1.0.0, consulta la [guía del explorador](desarrollo-y-publicacion.md#probar-el-explorador). Un eje horizontal recorre el tiempo; una línea de referencia en 100, dos trazos identificados y una regla vertical móvil conectan la historia con la clasificación y el cruce. La posición horizontal siempre significa fecha, nunca cantidad transferida. [Dirección visual](09-design-system.md) · [justificación comparativa](02-market-and-competitors.md).
 
-## Leer primero, explorar después
+## Leer primero, explorar después · propuesta inicial
 
 Ejemplo retrospectivo: **«El CHF ganó un 32,26 % frente al EUR. Ambos subieron frente a la cesta»**. Del 02-01-2014 al 02-01-2024. Línea CHF 134,48; EUR 101,68; fuerza del CHF superior a 10 de 10 comparables. `134,4814 / 101,6778 − 1 ≈ 32,26 %`. [Cálculo y corte](07-financial-methodology.md). Los índices no son precios. No expresar la diferencia entre ambos como retorno del par.
 
@@ -12,6 +12,8 @@ Ejemplo retrospectivo: **«El CHF ganó un 32,26 % frente al EUR. Ambos subieron
 4. «Cruces» revela una matriz en lugar del registro, no un segundo panel autónomo; seleccionar una celda reconstruye la pregunta con el orden correcto. «Tabla» sustituye la visualización y conserva todas las elecciones. «Restablecer» recupera la vista inicial identificada.
 
 **Evitar una pista falsa:** las posiciones de la clasificación no deben desplazarse bajo el dedo o el foco. Durante arrastre o reproducción mantener orden de filas, actualizar valor y ordinal, reordenar al confirmar manteniendo el foco en el mismo código. La reproducción avanza por observaciones, indica fechas saltadas, tiene pausa y paso manual. Sin interpolación de cifras ni simulación de precios intradía.
+
+## Reproducir una comparación
 
 **Reproducir** empieza en la fecha confirmada o, si ya estás al final, en la primera sesión del intervalo. El mismo botón indica la velocidad actual. Cada pulsación duplica la velocidad: **1× → 2× → 4× → 8× → 16× → 1×**. A 16× se recorren hasta dieciséis sesiones por segundo sin omitir ninguna. La regla indica los días sin observaciones.
 
@@ -38,7 +40,7 @@ Puedes cambiar entre gráfico y tabla. **Pausar**, junto a la velocidad, detiene
 
 En matrices de variación, fijar la leyenda por consulta antes de iniciar reproducción; por ejemplo, límite simétrico por el máximo absoluto de la ventana visible, indicarlo y no reajustarlo en cada cuadro. Para comparar dos ventanas, mantener el mismo límite o declarar que cambió. Indicar valor con signo aun en los extremos saturados. Para ordenar, usar el valor sin redondear. Al reducir puntos conservar mínimos, máximos y discontinuidades; el cursor consulta siempre la serie plena.
 
-## Contrato propuesto de enlace
+## Contrato de enlace de Divisas 1.0.0
 
 Ruta pública por idioma. Ejemplo **ilustrativo**, con marcador de huella que se sustituye por los 64 dígitos reales, no un enlace operativo:
 
@@ -46,7 +48,6 @@ Ruta pública por idioma. Ejemplo **ilustrativo**, con marcador de huella que se
 /es/fx/#v=1&set=MF11&method=1.0&view=strength&pair=CHF-EUR&base=2014-01-02&from=2014-01-02&to=2024-01-02&at=2024-01-02&edition=<sha256>
 ```
 
-- El par es ordenado; en este ejemplo se ven sus dos líneas. Si hay una tercera, añadir su código validado. Idioma, tema y anchura no cambian la aritmética. `base` puede quedar fuera del zoom y entonces permanece rotulada; `at` debe estar dentro de la ventana y no preceder a la base para la lectura acumulada del MVP.
-- Sin edición, abrir vista actual y mostrar cuándo se actualizó. «Copiar comparación» resuelve fechas, versión y edición; su fragmento no se envía en la petición HTTP ordinaria. No incluir datos privados, posiciones, textos libres ni secretos. Navegación atrás restaura decisiones, no cada píxel de arrastre.
-- El enlace es de mejor esfuerzo: verificar estado aunque el objeto esté en caché, y compatibilidad del método, no solo del esquema. Distinguir edición retirada, expirada, incompatible o inaccesible. Si la edición ya no está servida, mostrar su identificador, opción de reconstrucción si existe archivo y botón **explícito** «Abrir con datos actuales» que genera otra URL. No fingir permanencia ni sustituir automáticamente los valores. [Retención](06-data-engineering.md).
-- Si se autoriza exportar, incluir en SVG/PNG título, fechas de observación y base, unidades, leyenda, fuente, estado provisional y edición; en CSV los datos subyacentes sin simplificación visual, formato decimal independiente de idioma y metadatos vinculados. No activar descarga por el mero hecho de poder verla en pantalla.
+- El [lector del fragmento](../src/lib/view.ts) exige dos monedas distintas y una vista válida: `strength` para clasificación o `crosses` para cruces. La base coincide con `from`, `to` es una sesión posterior y el cursor `at` está dentro del intervalo. La tercera curva de inspección es temporal.
+- Sin fragmento se abre la comparación predeterminada. **Compartir** fija las fechas, la vista, el método y la edición. El fragmento no se envía en la petición HTTP ordinaria. No contiene importes ni selecciones de las consultas.
+- Si el enlace es incompatible o la edición ya no está disponible, los valores no se sustituyen automáticamente. Abrir la edición actual es una acción explícita. [Disponibilidad de las ediciones](06-data-engineering.md#4-publicación-sin-mezcla-de-ediciones) · [Descargas disponibles](05-data-sources.md#descargas-de-divisas-en-la-versión-100).

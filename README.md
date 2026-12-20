@@ -4,7 +4,7 @@
 
 MundiFlux es un observatorio de divisas de código abierto. Permite comparar once monedas desde 2005 y explorar una pregunta: **cuando el euro sube frente al dólar, ¿también gana terreno frente a las demás divisas?**
 
-**[Abrir el explorador en español](https://mundiflux.com/es/fx/)** · [English](https://mundiflux.com/en/fx/)
+**[Abrir el explorador en español](https://mundiflux.com/es/fx/)** · [English](https://mundiflux.com/en/fx/) · [Cómo usarlo](docs/desarrollo-y-publicacion.md#probar-el-explorador)
 
 ## Cuatro formas de leer el mercado
 
@@ -13,17 +13,17 @@ MundiFlux es un observatorio de divisas de código abierto. Permite comparar onc
 - **Frente al conjunto.** El índice MF11 compara cada moneda con la misma cesta de once divisas. Todas las curvas parten de 100, de modo que puedes ver cuáles ganaron o perdieron terreno durante el período.
 - **Frente a los socios comerciales.** Abre **Tipos efectivos** y elige dos meses. Compara el cambio nominal de cada divisa con su cambio real, ajustado por los precios relativos de consumo. Los [índices mensuales del BIS](https://data.bis.org/topics/EER) usan pesos comerciales propios de cada economía, no la cesta de MF11.
 
-Una moneda puede apreciarse frente a otra y, al mismo tiempo, perder fuerza frente al conjunto. La clasificación muestra también frente a cuántas de las otras diez monedas se apreció.
+La clasificación muestra frente a cuántas de las otras diez monedas se apreció cada divisa. Pulsa **Reproducir** para recorrer las sesiones o abre **¿Cómo se movieron las once divisas?** para consultar la dispersión, la volatilidad diaria y las correlaciones.
 
 ## ¿Cuánto recibiría al vender una inversión?
 
-Abre **Simulador de inversión**. Elige la fecha de compra, la moneda en la que valoras la inversión y la moneda en la que quieres cobrar. Puedes usar cualquiera de los 110 pares, por ejemplo NOK → EUR o GBP → SEK. La simulación separa el resultado de la inversión del efecto del cambio. Los importes no salen del navegador y se borran al cerrar.
+Abre **Simulador de inversión**. Elige la fecha de compra, la moneda en la que valoras la inversión y la moneda en la que quieres cobrar. Puedes usar cualquiera de los 110 pares, por ejemplo NOK → EUR o GBP → SEK. La simulación separa el resultado de la inversión del efecto del cambio. Los importes no salen del navegador y se borran al cerrar. En **Ejemplo de cartera** puedes comparar dos escenarios 60/40 con tipos ficticios: solo cambia la moneda del efectivo.
 
 ## Tres momentos para explorar
 
 En **Eventos destacados**, pulsa **Explorar** y elige una pestaña: la decisión del Banco de Japón de 2022, el resultado del referéndum británico de 2016 o la decisión del Banco Nacional Suizo de 2015. Compara las tres sesiones de cada episodio y consulta la fuente original. Al cerrar, tu comparación sigue disponible.
 
-Puedes compartir un enlace a la comparación con las fechas, la vista y la edición de datos que utilizaste.
+**Compartir** guarda en el enlace la comparación, no los importes ni las consultas. Si la edición de datos ya no está disponible, tendrás que elegir explícitamente si quieres usar la actual.
 
 ## Reservas mundiales de divisas
 
@@ -47,4 +47,4 @@ Los tipos efectivos proceden del Banco de Pagos Internacionales (BIS). La [consu
 
 [Código, pruebas y ejemplos propios: MIT](LICENSE) · [Documentación original: CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) con atribución a los colaboradores de MundiFlux. Las marcas y logotipos de MundiFlux y [aivm23](https://aivm23.com/) quedan excluidos.
 
-[Manrope](static/manrope-OFL.txt) se distribuye bajo SIL OFL 1.1. Los datos y demás materiales de terceros conservan sus condiciones de uso. [Política del SEBC](https://www.ecb.europa.eu/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html) · [Aviso del BCE](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html).
+[Manrope](static/manrope-OFL.txt) se distribuye bajo SIL OFL 1.1. Los datos y demás materiales de terceros conservan sus condiciones de uso. [Política del SEBC](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html) · [Aviso del BCE](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html).

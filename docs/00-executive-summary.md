@@ -1,8 +1,16 @@
-# MundiFlux · Informe de viabilidad y arquitectura
+# MundiFlux · Documentación de Divisas 1.0.0
 
-**Recomendación: avanzar a un prototipo local de FX, no todavía al lanzamiento.** El problema inicial es comparar precios relativos de once divisas, no rastrear transferencias de dinero. El histórico cabe holgadamente en el navegador ensayado. Los condicionantes para abrirlo al público son los derechos de redistribución, la conservación de ediciones y la comprensión de las medidas, antes que el coste de cómputo.
+- **Usar el producto:** [explorador](https://mundiflux.com/es/fx/) y [guía de uso](desarrollo-y-publicacion.md#probar-el-explorador).
+- **Interpretar los resultados:** [método MF-FX 1.0](07-financial-methodology.md), [fuentes y descargas](05-data-sources.md#descargas-de-divisas-en-la-versión-100) y [licencias](../README.md#licencias).
+- **Reproducir y mantener el sitio:** [auditoría local](auditoria-divisas-1.0.0.md), [desarrollo y publicación](desarrollo-y-publicacion.md) y [alcance y próximos hitos](14-mvp-and-roadmap.md).
 
-**Corte: 17 de diciembre de 2026 UTC.** Investigación y propuesta, sin implementación de producto, instalación de dependencias, cuentas, contratación ni despliegues. Los ADR están **propuestos**, no aceptados. Lectura: **verificado** = fuente primaria o consulta identificada; **medido** = prueba aislada reproducible; **estimación** = depende de hipótesis; **propuesta** = decisión que aún puede cambiar.
+## Informe inicial de viabilidad y arquitectura · 17/12/2026
+
+El informe y los cuatro ADR documentan las alternativas estudiadas antes de construir el explorador. Divisas adoptó el sitio estático, el cálculo local y la cesta común. Para los datos se eligieron los ZIP del BCE y la [actualización incremental](06-data-engineering.md#ciclo-diario-del-bce), no la publicación de paneles JSON. El alojamiento usa Cloudflare Pages sin funciones.
+
+**Recomendación inicial: construir un prototipo local antes del lanzamiento.** El problema inicial es comparar precios relativos de once divisas, no rastrear transferencias de dinero. El histórico cabe holgadamente en el navegador ensayado. Los condicionantes para abrirlo al público son los derechos de redistribución, la conservación de ediciones y la comprensión de las medidas, antes que el coste de cómputo.
+
+En ese corte aún no había producto ni despliegues. Los ADR conservan su estado original de propuesta. Lectura: **verificado** = fuente primaria o consulta identificada; **medido** = prueba aislada reproducible; **estimación** = depende de hipótesis; **propuesta** = decisión que aún puede cambiar.
 
 ## La pregunta que demuestra el producto
 
@@ -37,17 +45,17 @@ Cada ADR es la fuente de la elección y su criterio de reapertura. Los capítulo
 
 **Calidad:** contratos y pruebas financieras por propiedades, oráculo independiente, PR sin credenciales, permisos mínimos, artefactos trazables, CSP, navegación accesible, regresiones visuales y simulacros de actualización fallida. Bloquear por cifras, permisos o accesibilidad esencial; ejecutar periódicamente análisis caros de mutación, rendimiento y recuperación. [Controles](10-security-and-quality.md).
 
-**Revisión independiente:** se mantiene la arquitectura, no la promesa de disponibilidad universal. La [revisión crítica](15-risks-and-mitigations.md) motivó una publicación en dos pasos, compatibilidad y retirada de ediciones fuera de la caché inmutable, y comparación exacta de empates. Los enlaces son de mejor esfuerzo. Ni la operación desatendida ni la redistribución han sido aprobadas.
+**Revisión independiente:** se mantiene la arquitectura, no la promesa de disponibilidad universal. La [revisión crítica](15-risks-and-mitigations.md) motivó la propuesta de publicación en dos pasos, las reglas de compatibilidad y retirada de ediciones y la comparación exacta de empates. Los enlaces son de mejor esfuerzo. En aquel corte no se habían aprobado la operación desatendida ni la redistribución.
 
 ## Economía y sostenibilidad
 
 **Estimación:** 0 € al mes de infraestructura incremental en desarrollo y primer lanzamiento, excluido dominio, si encajan las condiciones de archivos estáticos, CI pública y archivo respaldado. Con dos visitas y 1 MB total mensual por persona, 1 000 / 10 000 / 100 000 / 1 000 000 personas representan **1 / 10 / 100 / 1 000 GB al mes**. No hay una tarifa ilimitada garantizada ni un coste de mantenimiento humano nulo.
 
-Candidato: Workers Static Assets sin invocaciones de script, salida transportable a otro alojamiento. Antes de 100 GB revisar términos; antes de 1 TB confirmar condiciones y presupuesto. No depender de CI efímera para guardar revisiones. Contratar almacenamiento no está incluido en esta propuesta. [Escenarios, tarifas, cuotas y salida](12-infrastructure-and-costs.md).
+Candidato del estudio inicial: Workers Static Assets sin invocaciones de script, salida transportable a otro alojamiento. Antes de 100 GB revisar términos; antes de 1 TB confirmar condiciones y presupuesto. No depender de CI efímera para guardar revisiones. Contratar almacenamiento no está incluido en esta propuesta. [Escenarios, tarifas, cuotas y salida](12-infrastructure-and-costs.md).
 
-**Código abierto:** proponer MIT para código y CC BY 4.0 para texto propio, separar datos, recursos, marca y avisos. La posible oferta comercial cobraría servicios adicionales, no el acceso hoy abierto. [Licencias y alternativas](13-open-source-and-licensing.md).
+**Código abierto:** la recomendación de MIT para código y CC BY 4.0 para texto propio se refleja en las [licencias vigentes](../README.md#licencias). Los datos, la marca y los recursos de terceros quedan fuera de esas licencias. La posible oferta comercial cobraría servicios adicionales, no el acceso hoy abierto. [Licencias y alternativas](13-open-source-and-licensing.md).
 
-## Alcance y decisiones humanas
+## Decisiones pendientes al cierre del estudio inicial
 
 1. **Producto:** aceptar MF11 nominal, desde abril de 2005, y un mensaje de estreno centrado en divisas. Mantener «Visualizing global money flows» como visión, no como afirmación de flujos observados. [Visión y ampliaciones](01-product-vision.md).
 2. **Método:** ratificar la cesta común, la convención «1 moneda de fila compra X de columna», el tratamiento de ausencias y la distinción entre instantáneas revisadas e información conocida en su momento.

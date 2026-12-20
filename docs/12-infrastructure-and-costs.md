@@ -1,8 +1,8 @@
 # 12 · ¿Cuánto cuesta servir MundiFlux?
 
-**El lanzamiento estático puede tener factura incremental de 0 € al mes, sin contar el dominio.** No equivale a operación gratuita garantizada. Requiere que los datos puedan servirse así, que se mantengan las condiciones de uso y que exista un archivo respaldado. No se ha contratado, registrado ni desplegado nada. Precios en USD de lista, sin impuestos o cambio de divisa. Consulta: 17-12-2026 UTC; revalidar antes de elegir proveedor.
+**El lanzamiento estático puede tener factura incremental de 0 € al mes, sin contar el dominio.** No equivale a operación gratuita garantizada. Requiere que los datos puedan servirse así, que se mantengan las condiciones de uso y que exista un archivo respaldado. Divisas 1.0.0 usa [Cloudflare Pages con carga directa](desarrollo-y-publicacion.md#publicar-una-versión) y un actualizador local. Workers, Actions y R2 se evaluaron como alternativas; no forman parte de esa instalación. Precios en USD de lista, sin impuestos o cambio de divisa. Consulta: 17-12-2026 UTC; revalidar antes de elegir proveedor.
 
-## Recomendación por etapa
+## Alternativas estudiadas por etapa
 
 1. **Desarrollo:** pruebas locales y, si se hace público el repositorio, verificaciones estándar de GitHub Actions. Cero cuentas adicionales para ensayar la arquitectura.
 2. **Lanzamiento:** un directorio estático portable, candidato [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) **solo assets**, sin script en la ruta de lectura. Es también lo [recomendado por Cloudflare para sitios nuevos](https://developers.cloudflare.com/pages/get-started/direct-upload/). Aceptarlo solo tras comprobar [versiones](https://developers.cloudflare.com/workers/versions-and-deployments/), cabeceras, dominios, restauración y visibilidad de archivos con el plan elegido. Alternativas Pages o Railway Websites. No ligar el motor a un SDK de alojamiento.

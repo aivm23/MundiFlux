@@ -1,6 +1,6 @@
 # 09 · Un lenguaje visual para leer el tiempo
 
-**Propuesta conceptual, no maqueta ni componentes existentes.** La firma de MundiFlux será la intersección de la base horizontal 100 con una regla temporal y etiquetas que permanecen alineadas con los valores. Un mismo plano de lectura, tipografía editorial para la pregunta y números tabulares para el análisis. Sin rejilla de tarjetas, sombras de paneles ni globo de fondo. [Comportamiento](08-data-visualization.md).
+**Divisas 1.0.0** mantiene el gráfico y la clasificación en un mismo plano. La cuadrícula de preguntas abre consultas independientes. Los colores y las reglas vigentes de la comparación están en [site.css](../src/routes/%5Blang%3Dlocale%5D/fx/site.css); las propuestas iniciales de este capítulo sirven de referencia de diseño. [Comportamiento](08-data-visualization.md).
 
 ## Composición
 
@@ -10,7 +10,7 @@ En pantalla estrecha, primero la respuesta y las fechas, después el trazado con
 
 ## Tokens iniciales propuestos
 
-Valores por rol, no por moneda. Modo del sistema por defecto y selección manual. Contrastes calculados el 17-12-2026 con luminancia relativa sRGB frente al fondo liso de cada tema, `(Lclaro + 0,05)/(Loscuro + 0,05)`. No son una certificación de una interfaz aún inexistente.
+Valores por rol, no por moneda. Modo del sistema por defecto y selección manual. Contrastes calculados el 17-12-2026 con luminancia relativa sRGB frente al fondo liso de cada tema, `(Lclaro + 0,05)/(Loscuro + 0,05)`. No son mediciones del sitio final. Para los contrastes comprobados consulta la [auditoría](auditoria-divisas-1.0.0.md#calendario-listas-y-accesibilidad).
 
 | Rol | Claro | Oscuro | Contraste claro / oscuro | Uso |
 |---|---|---|---:|---|

@@ -1,12 +1,12 @@
 # 06 · De una observación a una edición verificable
 
-**Invariante de publicación:** una edición candidata no es una edición visible. Si no se puede demostrar que está completa, es compatible, es íntegra y está autorizada, el último conjunto válido no se reemplaza. Una indisponibilidad puede dejar datos antiguos o impedir abrir la página; no debe convertir un vacío en cero ni mezclar ediciones. Es un diseño por verificar, no una garantía ya desplegada.
+**Invariante de publicación:** una edición candidata no es una edición visible. Si no se puede demostrar que está completa, es compatible, es íntegra y está autorizada, el último conjunto válido no se reemplaza. Una indisponibilidad puede dejar datos antiguos o impedir abrir la página; no debe convertir un vacío en cero ni mezclar ediciones. Es un criterio de diseño, no una garantía de propagación simultánea en todos los servidores.
 
-Propuesta 17-12-2026 UTC · [Evidencia de formatos](05a-api-evidence.md) · [ADR de datos](adr/0004-ediciones.md) · [controles](10-security-and-quality.md).
+**Operación de Divisas 1.0.0:** [ingestión](#2-ingestión-base-histórica-y-sesiones-pendientes) · [recuperación de datos](#recuperar-una-edición-diaria) · [ciclo diario](#ciclo-diario-del-bce). El contrato lógico y las alternativas del 17/12/2026 se conservan como diseño de referencia. [Formatos](05a-api-evidence.md) · [ADR de datos](adr/0004-ediciones.md) · [controles](10-security-and-quality.md).
 
 ## 1. Contrato lógico, no base de datos obligatoria
 
-La unidad física del MVP es **un panel denso del BCE**. La unidad lógica es una observación atribuible. Normalizar dimensiones, no destruir las peculiaridades del productor. Repetir metadatos una vez por serie o edición, no por celda.
+El diseño inicial proponía distribuir un panel denso. En 1.0.0 el navegador lo construye a partir de los originales del BCE. La unidad lógica es una observación atribuible. Normalizar dimensiones, no destruir las peculiaridades del productor. Repetir metadatos una vez por serie o edición, no por celda.
 
 | Entidad | Clave y campos críticos | Invariante |
 |---|---|---|
@@ -69,6 +69,12 @@ Distinguir en el cliente hueco, festivo, latencia, valor observado y no disponib
 
 ## 4. Publicación sin mezcla de ediciones
 
+**En 1.0.0** se publica el sitio estático completo en una sola entrega. La página identifica el histórico y, si corresponde, las novedades. El navegador verifica las huellas antes de habilitar la comparación. Un enlace a otra edición puede dejar de funcionar; conservar respaldos privados no significa servir un archivo histórico público. Consulta el [procedimiento de publicación](desarrollo-y-publicacion.md#publicar-una-versión).
+
+### Alternativa estudiada: manifiestos y versión puente
+
+El diagrama, el protocolo y las opciones de persistencia siguientes pertenecen al diseño inicial. No se implementaron el puntero JSON, la promoción en dos pasos ni el objetivo de servir 90 ediciones.
+
 ```mermaid
 stateDiagram-v2
   [*] --> Captura
@@ -89,7 +95,7 @@ El diagrama describe la candidata. Mientras tanto **la edición vigente sigue si
 - **Manifiesto** `data/editions/<sha256>.json`: `schema`, `method`, `basket`, `generator`, capturas autorizadas y su localizador, fechas de observación, publicación conocida o nula y captura, columnas y escalas, cobertura, recuentos, excepciones autorizadas, huellas y tamaños. El identificador es SHA-256 del JSON canónico UTF-8 **sin incluir su propia huella**, no de la compresión HTTP. Usar orden y serialización fijados (p. ej. [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)). Conservar instante original al regenerar la misma edición. No meter tiempo de reconstrucción en contenido determinista.
 - **Puntero** `data/current.json`: identificador activo, anterior, generación de promoción y catálogo de estado acotado para las ediciones servidas. Registrar fuera de los objetos inmutables las retiradas y el límite de retención. Un enlace fijado revalida el estado, **no** adopta la edición activa. Mostrar por separado la fecha de datos y la última comprobación de estado. Revalidar (`Cache-Control: no-cache` + ETag); HTML igualmente. Solo archivos por huella admiten caché larga `immutable`. No persistir un 404 como respuesta definitiva. Versionar esquema mayor cuando la lectura cambie; rechazar mayores desconocidas, admitir adiciones menores no obligatorias. Código etiquetado, método y cesta tienen identidades diferentes de los datos.
 
-### Protocolo de cambio y recuperación
+### Protocolo propuesto de cambio y recuperación
 
 1. **Un único promotor** para cambios de web y de datos, exclusión por entorno sin cancelar una promoción activa. Al entrar, releer la generación vigente y verificar que la candidata se comparó con ella; descartar o reconstruir si cambió. Exigir corte no decreciente salvo restauración deliberada. No permitir escritores paralelos por otra ruta. El orden de ejecución del planificador no es garantía de orden temporal.
 2. **Preparar fuera de producción** la versión entera con archivos de la edición anterior, historial público dentro de retención, recursos web aún necesarios y puntero nuevo. En **dos pasos**: primero servir una versión puente con A y B autorizadas, manteniendo HTML y puntero de A. Comprobar disponibilidad de los objetos de B antes de activar HTML y puntero B. No escribir primero `current.json` en un directorio en uso. Verificar recuentos, huellas, compatibilidad web-datos, rutas, idioma, ausencia de salidas privadas y anterior recuperable. Archivar copia autorizada y comprobar que se lee **antes** de promover.
@@ -97,7 +103,7 @@ El diagrama describe la candidata. Mientras tanto **la edición vigente sigue si
 4. **En el cliente:** fijar un manifiesto, validar su huella, compatibilidad y los objetos sobre bytes decodificados antes de exponer valores. No mezclar bloques. Con fallo conservar la edición válida ya en memoria o probar la anterior íntegra para vista actual y avisar. Si no existe, mostrar indisponibilidad. Para enlace fijado no sustituir por otra edición. El HTML debe contener fecha y aviso no dependiente del arranque de JS: si falla un módulo inicial, debe quedar visible que no se está viendo la consulta solicitada. Durante propagación una lectura nueva puede fallar: mejor no mostrar una cifra que mostrar otra.
 5. **Confirmar** que la ruta pública sirve una edición internamente consistente, registrar promoción y solo entonces avanzar marcas. Si se descubre un error, restaurar mediante **nueva generación** con puntero a última válida y paquete completo compatible desde una copia independiente verificada, con el mismo proceso de solapamiento, invalidar el puntero, marcar retirada y explicar alcance. No mutar objetos ya direccionados; un hash protege contra alteración accidental, no contra un promotor comprometido o un error económico verosímil. [Modelo de amenaza](10-security-and-quality.md).
 
-### Persistencia y reconstrucción
+### Alternativas de persistencia y reconstrucción
 
 | Lugar | Utilidad | Decisión |
 |---|---|---|
@@ -126,7 +132,7 @@ Restauración: conservar también HTML, lector y dependencias compiladas, no sol
 
 El [publicador](desarrollo-y-publicacion.md#trasladar-el-publicador-a-otra-máquina) ejecuta un ciclo con `pnpm run daily` y termina. El programador y el almacén de copias pueden cambiar de máquina. Cloudflare Pages sirve el sitio estático; solo recibe una nueva edición de datos cuando hay sesiones pendientes y los datos superan las comprobaciones.
 
-La configuración inicial prevé un temporizador de usuario de `systemd` a las **17:30 de Berlín** y una carpeta privada de Nextcloud. El calendario permanente se habilita solo después de verificar en producción la versión estándar `v0.1.0` y su copia de ejecución. Con `Persistent=true` y sin sesión permanente, una cita perdida mientras el equipo está apagado o la sesión cerrada se recupera al volver a activar el temporizador. Esto no reintenta un servicio que sí arrancó y falló.
+Desde `v0.1.0`, la [configuración local](desarrollo-y-publicacion.md#programación-de-usuario-en-linux) utiliza un temporizador de usuario de `systemd` a las **17:30 de Berlín** y una carpeta privada de Nextcloud. Son elecciones del operador, no dependencias del programa. Con `Persistent=true` y sin sesión permanente, una cita perdida mientras el equipo está apagado o la sesión cerrada se recupera al volver a activar el temporizador. Esto no reintenta un servicio que sí arrancó y falló.
 
 ```mermaid
 ---
@@ -174,6 +180,8 @@ sequenceDiagram
 ```
 
 ### Registro y avisos
+
+En la configuración local, GitHub Deployments registra las entregas y el servicio de usuario registra sus ejecuciones. El aviso de fallo depende de que el servicio arranque. Los siguientes criterios de supervisión son objetivos, no garantías del temporizador.
 
 Registrar por ejecución: identificador, fuentes, códigos HTTP, duración, bytes, filas esperadas/recibidas, diferencias, anomalías, versión, estado de promoción y fecha más reciente; sin material privado. Un error transitorio de red o 429 respeta `Retry-After` y el presupuesto del lote; un 403, cambio de formato o restricción legal detiene la ruta. No sortear bloqueos. Notificar fallos y permitir reejecución manual idempotente.
 

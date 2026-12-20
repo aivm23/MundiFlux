@@ -1,6 +1,8 @@
 # 04 · Arquitectura propuesta: publicar datos, no operar consultas
 
-**Un sitio prerenderizado y un lote independiente del tráfico.** El lote produce ediciones verificadas; el navegador solo necesita archivos de su origen. Todo funciona sin un servicio propio siempre encendido. No se ha creado ninguno de estos componentes. Consulta y propuesta: 17-12-2026 UTC.
+**Un sitio prerenderizado y un lote independiente del tráfico.** El lote produce ediciones verificadas; el navegador solo necesita archivos de su origen. Todo funciona sin un servicio propio siempre encendido. Los diagramas y el árbol de directorios recogen el diseño del 17/12/2026, no la distribución literal de la versión 1.0.0.
+
+En **Divisas 1.0.0**, las vistas están en `src/routes/[lang=locale]/fx/`; el dominio, los lectores y las traducciones, en `src/lib/`. Los procesos de `scripts/` preparan y publican el [sitio estático](desarrollo-y-publicacion.md#entrega-estática). Las pruebas se reparten entre `tests/` y `e2e/`. No se necesita una API de consultas ni un flujo de GitHub Actions.
 
 ## Cuatro alternativas ante la misma pregunta
 
@@ -87,6 +89,8 @@ sequenceDiagram
 Dependencias unidireccionales: vista → consulta → dominio; carga → contrato; lote → contrato y dominio si comprueba identidades. Solo el punto de composición web conecta carga y consulta. El dominio no importa el contrato de transporte. Mantener una sola implementación productiva de cada fórmula; el oráculo de pruebas debe ser independiente. [ADR 3](adr/0003-herramientas.md).
 
 Los [eventos del explorador](../src/lib/events.ts) describen el par, las tres sesiones y la fuente. La consulta solo ofrece el episodio si las tres referencias aparecen seguidas y en orden. El diálogo reutiliza el gráfico con su propia serie y su propio cursor. Cada instancia de SVG identifica sus degradados y su recorte por separado. Los enlaces anteriores siguen abriendo comparaciones normales; un intervalo no activa un episodio. Para incorporar otro episodio de tres sesiones, añade su ficha al catálogo y sus textos y rótulos en [ambos idiomas](../src/lib/i18n.ts). No hay que modificar el gráfico.
+
+El gráfico y las consultas comparten el editor de fechas (`DatePicker` y `Calendar`) y el catálogo de monedas (`CurrencySelect`), no la selección. Cada consulta valida sus fechas y conserva su propio estado. El conversor y el simulador crean un formulario nuevo en cada apertura. Ambos utilizan la [aritmética decimal común](../src/lib/money.ts); el [cálculo de la venta](../src/lib/investment.ts) no depende de la vista.
 
 ### Estado, configuración y fallos
 

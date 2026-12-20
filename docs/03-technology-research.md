@@ -1,6 +1,6 @@
 # 03 · Qué tecnología merece entrar
 
-**Propuesta:** TypeScript estricto, SvelteKit prerenderizado con Vite, módulos de D3 para geometría y escalas, SVG y tabla HTML. Lote Node con la misma matemática pura. JSON comprimido. No instalar una base de datos, otro lenguaje de producción ni un motor 3D para demostrar que existen. [Decisión](adr/0003-herramientas.md) · [arquitectura](04-software-architecture.md).
+**Propuesta inicial del 17/12/2026:** TypeScript estricto, SvelteKit prerenderizado con Vite, módulos de D3 para geometría y escalas, SVG y tabla HTML. Lote Node con la misma matemática pura. Se estudió JSON comprimido; para la [distribución de Divisas](05-data-sources.md#descargas-de-divisas-en-la-versión-100) se eligieron los originales del BCE. No instalar una base de datos, otro lenguaje de producción ni un motor 3D para demostrar que existen. [Decisión](adr/0003-herramientas.md) · [arquitectura](04-software-architecture.md).
 
 ## Cómo se comparó
 

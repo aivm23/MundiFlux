@@ -1,6 +1,6 @@
 # 11 · ¿Cabe un observatorio FX en el navegador?
 
-**Sí para las once monedas y la serie diaria ensayada.** El panel común comprimido ocupó 154 823 bytes con números y **159 840 bytes preservando decimales como texto**, sin metadatos. El coste que crece antes es dibujar todas las series o calcular todas las correlaciones, no cambiar de numerario. Para 200 × 50 años no enviaría todo al abrir la página.
+**Sí para las once monedas y la serie diaria ensayada.** El panel común comprimido ocupó 154 823 bytes con números y **159 840 bytes preservando decimales como texto**, sin metadatos. Esta proyección experimental no es el archivo que descarga el explorador. Consulta las [mediciones del sitio 1.0.0](auditoria-divisas-1.0.0.md#rendimiento-en-este-equipo). El coste que crece antes es dibujar todas las series o calcular todas las correlaciones, no cambiar de numerario. Para 200 × 50 años no enviaría todo al abrir la página.
 
 Consulta y medidas: **17 de diciembre de 2026 UTC**. Un equipo Linux x86-64, Intel Core Ultra 7 165U, 14 CPU lógicas en el sistema, navegador integrado (UA AppleWebKit/605.1.15, 8 hilos expuestos), pestaña oculta, origen local vacío. Sin instalar herramientas. No es un móvil ni una prueba del producto. **M** = medición; **E** = estimación; **P** = presupuesto propuesto.
 

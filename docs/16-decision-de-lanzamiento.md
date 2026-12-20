@@ -1,6 +1,6 @@
-# MundiFlux · Decisión de lanzamiento local
+# MundiFlux · Paquete privado anterior a la beta
 
-**Apto para probar en privado. No publicar este paquete.** El sitio incluye los datos y los recursos necesarios para funcionar sin el repositorio, el entorno de compilación ni consultas al BCE. No autoriza la redistribución ni demuestra que un alojamiento externo esté listo.
+**Apto para probar en privado. No publicar este paquete.** Para las versiones públicas utiliza la [guía de publicación](desarrollo-y-publicacion.md#publicar-una-versión). El sitio incluye los datos y los recursos necesarios para funcionar sin el repositorio, el entorno de compilación ni consultas al BCE. No autoriza la redistribución ni demuestra que un alojamiento externo esté listo.
 
 ## Abrir una copia
 

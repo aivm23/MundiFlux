@@ -1,6 +1,6 @@
 # 10 · Controles que protegen resultados y publicaciones
 
-**No publicar es una salida válida.** Una alteración de signo puede producir un gráfico plausible, una API puede devolver HTML con éxito y una compilación correcta puede apuntar a objetos ausentes. Separar tres decisiones: integrar código, aceptar datos y promover una versión. Este es el plan para el desarrollo, no una CI ya existente. Fuentes consultadas el 17-12-2026 UTC.
+**No publicar es una salida válida.** Una alteración de signo puede producir un gráfico plausible, una API puede devolver HTML con éxito y una compilación correcta puede apuntar a objetos ausentes. Separar tres decisiones: integrar código, aceptar datos y promover una versión. Este es el plan de calidad, no una CI ya existente. La [auditoría de 1.0.0](auditoria-divisas-1.0.0.md) distingue las pruebas ejecutadas de los controles aún no implantados. Fuentes consultadas el 17-12-2026 UTC.
 
 ## Qué bloquea y qué se programa
 

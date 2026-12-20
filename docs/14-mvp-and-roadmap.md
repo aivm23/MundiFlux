@@ -1,15 +1,17 @@
 # 14 · Primer producto y criterios para avanzar
 
-**MVP: una persona puede responder «¿fue el CHF, el EUR o ambos?» y compartir una comparación reproducible.** La aplicación puede ser pequeña sin perder trazabilidad. La publicación y la actualización diaria se comprobaron antes de pasar a `v0.1.0`, la primera versión sin sufijo de beta. La validación del titular basta; las pruebas con otras personas son opcionales, no un requisito para ningún hito.
+**Divisas 1.0.0** incluye la comparación de once divisas, el análisis y la reproducción, los índices del BIS, el ejemplo EUR/SEK, el simulador y la cartera educativa (hitos 1–8). También incluye tres episodios, reservas oficiales y un conversor de importes. [Uso del explorador](desarrollo-y-publicacion.md#probar-el-explorador) · [Pruebas y límites](auditoria-divisas-1.0.0.md).
 
-## Qué entra y qué no
+## Alcance del MVP inicial
 
 - Entran los once códigos de [MF11](07-financial-methodology.md), serie diaria común del BCE, fortaleza nominal equiponderada con base editable, lectura del cambio bilateral, amplitud, ordenación y matriz de cruces como vista alternativa. Un solo panel y un método versionado.
 - Entran dos líneas iniciales, selector de intervalo y paso por sesión, un episodio CHF de enero de 2015, tabla, estado de actualización, explicación y fuentes, enlace fijado, español e inglés, móvil y escritorio, temas y teclado. La matriz puede ofrecer en móvil lectura por fila, nunca ocultar la información.
 - Entran verificación de entradas, captura autorizada, promoción completa, restauración y observabilidad mínima. La actualización operativa debe poder automatizarse, aunque la validación inicial pueda ser manual.
-- **No** entran tiempo real, alertas, cestas personalizadas, IPC interpolado, predicciones, cuentas, carteras, API pública, base de datos de usuarios, exportación masiva, streaming, reproducción automática, redes o 3D. No se llama «flujo de capital» a un cambio de precio.
+- **No** entran tiempo real, alertas, cestas personalizadas, IPC interpolado, predicciones, cuentas, gestión de carteras personales, API pública, base de datos de usuarios, exportación masiva, streaming, reproducción automática, redes o 3D. No se llama «flujo de capital» a un cambio de precio.
 
-## Secuencia propuesta
+## Hitos y criterios de revisión
+
+La tabla conserva los criterios de diseño, no certifica que se hayan cumplido todos. Por ejemplo, el [piloto](desarrollo-y-publicacion.md#piloto-local-sin-conexión-al-bce) simula cinco sesiones, no cinco actualizaciones reales consecutivas.
 
 | Hito | Resultado que se revisa | Criterio verificable para continuar |
 |---|---|---|
@@ -19,32 +21,24 @@
 | 3 · Comprensión y acceso | ES/EN, claro/oscuro, lector, teclado, móvil y episodio anotado. | Pasar [controles](10-security-and-quality.md) y [presupuestos](11-performance-and-benchmarks.md) en equipo identificado. Comprobar el signo, la fecha base y la amplitud con el episodio del CHF. Corregir cualquier texto que presente un cambio de precio como una transferencia comprobada. |
 | 4 · Piloto de operación | Ensayar en aislamiento la actualización y restauración antes de activar el ciclo diario. | Cinco sesiones previstas consecutivas correctamente procesadas, festivo simulado sin fila artificial, caída, truncamiento, corrección retroactiva, doble promoción y restauración ensayados. Alerta comprobada ante omisión del programador. Archivo y gasto aceptados. Probar solapamiento en ambos sentidos y recuperación del sitio completo, no solo de datos. Repetir las medidas con el formato legalmente autorizado. |
 | 5 · Decisión de lanzamiento | Paquete estático portable, datos autorizados y atribuidos. | Revisar seguridad, accesibilidad, derechos, condiciones del alojamiento, identidad y copia independiente. **La publicación exige autorización separada.** |
-| 6 · FX analítico | Volatilidad, dispersión, correlaciones, reproducción controlada y [exportaciones permitidas](05-data-sources.md#descargas-de-divisas-en-la-versión-100). | Comparación con oráculo, ventana y n visibles, sin correlación en muestras insuficientes; pausa y tabla equivalentes. Descargar valores completos, no trazado reducido. |
-| 7 · Tipos efectivos y precios | NEER/REER oficiales junto al índice común; precios mensuales publicados. | Frecuencia, signo, pesos, revisiones y fuentes visibles. Frente a un corte anterior a publicación, el IPC futuro no aparece. No llamar REER a una simple deflación de cartera. |
-| 8 · Inversiones | [Riesgo de divisa al liquidar una inversión](#si-vendo-hoy-cuánto-recibo-en-euros). Escenarios locales sin datos de cartera en servidor. | Composición, compensación y desglose multimoneda comprobados. Solo extraer paquete independiente si otro consumidor verifica los mismos vectores. |
+| 6 · FX analítico | Volatilidad diaria, dispersión, rango intercuartílico, correlaciones, reproducción controlada y conversor. | Contrastar con un cálculo independiente; indicar la muestra y no calcular correlaciones sin datos suficientes. [Descargas](05-data-sources.md#descargas-de-divisas-en-la-versión-100) limitadas a los originales del BCE. |
+| 7 · Tipos efectivos y precios | NEER y REER oficiales y [comparación retrospectiva del euro](05a-api-evidence.md#contraste-mensual-del-euro). | Distinguir frecuencia, signo, pesos y revisiones. El ejemplo de precios usa dos meses fijos, no reconstruye los datos conocidos en cualquier fecha. |
+| 8 · Inversiones | [Simulador en 110 pares](#si-vendo-hoy-cuánto-recibo-en-euros) y ejemplo 60/40. | Verificar composición, compensación y desglose sin enviar ni conservar importes. |
 | 9 · Capital, condicional | Una serie de compras y ventas TIC con una contraparte y periodo definidos; TFF solo como posicionamiento. | Verificar archivo de transacciones, discontinuidad de 2023, signo y conciliación de totales. Prohibir flechas basadas en diferencias de saldos. No afirmar cobertura mundial. |
 | 10 · Liquidity, condicional | Piloto de una serie de balance o curva oficial, sin «liquidez global» inventada. | Verificar unidades, vencimientos, FX de conversión, consolidación y política de revisiones. Solo agregar con definición defendible y cobertura comparable. |
 
-Los hitos 6–10 no son compromisos de alcance. Priorizar el siguiente según preguntas reales y coste de mantenimiento. Antes de cualquier integración con otro repositorio, presentar una propuesta independiente con versiones, derechos y pruebas, no importar configuraciones ajenas.
+Los hitos 9 y 10 son propuestas, no compromisos de alcance. Antes de cualquier integración con otro repositorio, presentar una propuesta independiente con versiones, derechos y pruebas, no importar configuraciones ajenas.
 
 ## Si vendo hoy, ¿cuánto recibo en euros?
 
-**Simulador del hito 8.** «Invertí en coronas noruegas y aún mantengo la inversión. ¿Cuánto ganaría o perdería por el cambio si vendiera en euros?» Abre **Simulador de inversión** junto a la fecha de los datos o **Simular venta** en las preguntas. El par inicial es USD → EUR. Para este ejemplo elige NOK como moneda de la inversión y EUR como moneda de liquidación. Indica el día de compra y los importes inicial y actual en NOK, sin separadores de miles. Pulsa **Calcular**. Puedes comparar las otras monedas de liquidación sin volver a escribir los importes. Si cambias la moneda de la inversión, tendrás que introducirlos de nuevo.
-
-Si el día elegido fue de cierre, verás la fecha de la sesión anterior. La venta usa la última referencia disponible de la edición, aunque el gráfico muestre otro intervalo. Ambas referencias se expresan en unidades de la moneda de liquidación por unidad de la moneda de la inversión. No son precios de ejecución.
-
-Comparar el valor actual convertido al tipo de venta con ese mismo valor al tipo de compra. La diferencia aísla el [efecto total de la divisa](07-financial-methodology.md#8-impacto-sobre-inversiones-especificación-independiente), incluida la interacción con el activo. Separarlo del resultado del activo a cambio constante y mostrar el resultado conjunto en la moneda elegida y en porcentaje.
-
-**Ejemplo ilustrativo, no cotizaciones de 2023.** Una compra de 10 000 USD a 0,95 EUR por dólar equivale a 9 500 EUR. Si hoy vale 12 000 USD, serían 11 400 EUR al cambio inicial, pero solo 10 800 EUR a 0,90. El activo aporta 1 900 EUR y el cambio resta 600 EUR. Resultado: **+1 300 EUR (+13,68 %)**. Supuesto sin movimientos intermedios, cobertura, comisiones ni impuestos. Los importes se calculan en el navegador, no se envían al servidor ni se incluyen en enlaces y se borran al cerrar la ventana.
-
-**Cartera 60/40.** Pulsa **Ver ejemplo** en la sección de preguntas para abrir un diálogo y comparar [dos escenarios ilustrativos](07-financial-methodology.md#8-impacto-sobre-inversiones-especificación-independiente) con la misma inversión en dólares. Solo cambia la moneda del efectivo: euros o francos suizos. Las aportaciones del activo y de las divisas se suman en puntos porcentuales; la rentabilidad total se muestra en porcentaje.
+Para una inversión en coronas noruegas elige **NOK → EUR** en el [simulador](desarrollo-y-publicacion.md#simulador-de-inversión). La venta utiliza la última referencia disponible, no una cotización de ejecución. El [desglose](07-financial-methodology.md#8-impacto-sobre-inversiones-especificación-independiente) separa el resultado del activo a cambio constante del efecto total de la divisa. El ejemplo 60/40 usa tipos ficticios y no lee los importes del simulador.
 
 ## ¿Qué peso tiene cada divisa en el mundo?
 
-**Divisas · 0.7.0.** El mosaico muestra la participación de cada moneda en las [reservas oficiales mundiales de divisas](05-data-sources.md#reservas-mundiales-de-divisas-cofer) según el FMI. No representa todo el dinero en circulación, el volumen negociado ni los pesos de MF11. La fuente da un agregado mundial, no la distribución de las reservas por país.
+**Desde 0.7.0.** El mosaico muestra la participación de cada moneda en las [reservas oficiales mundiales de divisas](05-data-sources.md#reservas-mundiales-de-divisas-cofer) según el FMI. No representa todo el dinero en circulación, el volumen negociado ni los pesos de MF11. La fuente da un agregado mundial, no la distribución de las reservas por país.
 
 Es un corte trimestral. No se infieren compras ni ventas a partir de los saldos: también influyen los tipos de cambio. Una futura comparación entre trimestres requeriría controlar las revisiones de la fuente. Expresar todos los importes en EUR en lugar de USD con un mismo tipo de cambio no alteraría las cuotas.
 
-## Instrucciones para el primer encargo futuro
+## Antes de ampliar el alcance
 
-Leer primero el [informe](00-executive-summary.md) y el ADR del área. Para un cambio de fórmula, partir de la definición y del caso independiente de 07 y 10; para un proveedor, de permisos y muestra de 05 y contrato de 06. Cambiar la definición en un único lugar, enlazar desde el resto y documentar si exige nueva edición. El prototipo no debe convertirse accidentalmente en publicación ni adoptar un servicio para resolver un problema aún no medido.
+Para cambiar una fórmula, parte del [método](07-financial-methodology.md) y de una [prueba independiente](10-security-and-quality.md). Para añadir un proveedor, comprueba los [permisos](05-data-sources.md), la [muestra](05a-api-evidence.md) y el [contrato de datos](06-data-engineering.md). Mantén una única definición y documenta si exige otra edición.

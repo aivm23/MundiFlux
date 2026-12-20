@@ -2,7 +2,7 @@
 
 **Pregunta de entrada:** «¿Se fortalece el franco o se debilita el euro?». Un conversor responde cuánto vale uno en el otro. MundiFlux debe mostrar además cómo cambió cada uno frente al mismo conjunto, frente a cuántas monedas y entre qué fechas.
 
-Nombre: **MundiFlux**. Eslogan previsto: **Visualizing global money flows**. Dominio previsto `mundiflux.app`, repositorio previsto `aivm23/MundiFlux`, web pública gratuita y abierta en español e inglés, sin registro. No se han comprobado ni reservado esos nombres. [Licencia propuesta](13-open-source-and-licensing.md).
+**MundiFlux** está disponible en [mundiflux.com](https://mundiflux.com/) en español e inglés, sin registro. [Repositorio y licencias](../README.md#licencias). «Visualizing global money flows» expresa la visión inicial, no una afirmación de que los tipos de cambio midan flujos de capital.
 
 **Objeción al eslogan en el estreno:** describe una aspiración, no lo que acreditan precios relativos. Mantendría el eslogan como visión de proyecto y encabezaría la aplicación inicial con «Fortaleza de las divisas, en contexto» / «Currency strength in context». No titular «El dinero entra en Suiza» a partir de una subida del CHF.
 

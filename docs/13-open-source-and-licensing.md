@@ -1,6 +1,6 @@
 # 13 · Código abierto sin relicenciar datos ajenos
 
-**Recomiendo MIT para el código propio y CC BY 4.0 para la documentación original.** Es una propuesta, no la concesión de una licencia: no se creó un `LICENSE`. Hacer explícito el perímetro de cada permiso antes de abrir el repositorio. Consulta de textos: 17-12-2026 UTC. Las dudas de redistribución internacional requieren revisión jurídica, no una deducción a partir de la licencia del software.
+**Licencias vigentes:** [MIT](../LICENSE) para código, pruebas y ejemplos propios; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) para la documentación original. Se excluyen las marcas, los logotipos y los materiales de terceros. Consulta los [créditos de la fuente](../README.md#licencias) y las [condiciones de los datos](05-data-sources.md#descargas-de-divisas-en-la-versión-100). El resto del capítulo compara opciones y criterios de reutilización. Consulta de textos: 17-12-2026 UTC. Las dudas de redistribución internacional requieren revisión jurídica, no una deducción a partir de la licencia del software.
 
 ## Licencias de código
 
