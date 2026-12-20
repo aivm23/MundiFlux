@@ -32,6 +32,8 @@ Elige un par en los selectores o pulsa una fila de la clasificación para cambia
 
 Pulsa [**Reproducir**](08-data-visualization.md#reproducir-una-comparación) para recorrer las sesiones del intervalo. Vuelve a pulsar para cambiar la velocidad. **Pausar** confirma la sesión visible.
 
+**Compartir** copia un enlace con el par, la vista, las fechas, el cursor y la edición. No incluye los importes ni las consultas. Si la edición ya no está disponible, puedes elegir abrir la actual. Compartir un enlace local no da acceso a tu servidor desde Internet.
+
 **Elegir fechas** permite comparar dos sesiones históricas. Selecciona **Desde** o **Hasta** y pulsa un año para saltar directamente a él. Puedes elegir mes y día o escribir la fecha. En móvil se muestran los años primero; cambia entre **Año**, **Mes** y **Día**. Revisa las sesiones efectivas antes de aplicar: si falta una referencia, se usa la última sesión común anterior dentro de la edición. Los límites deben corresponder a dos sesiones distintas. Mover el cursor no altera la fecha final. Para volver al histórico más reciente, elige un intervalo predefinido.
 
 **Cruces** sustituye la clasificación por una matriz. La fila es el origen y la columna, el destino. Pulsa una celda para comparar el par sin perder las fechas. También puedes usar las flechas para recorrer las celdas, confirmar con Intro y salir con Tab. **Cambio** mide la variación desde la base hasta el cursor; la intensidad del color se fija para el intervalo completo según la máxima variación logarítmica absoluta. En pantallas pequeñas verás primero los diez cruces del origen seleccionado; **Matriz completa** abre el resto con desplazamiento horizontal.
@@ -82,7 +84,7 @@ El cálculo usa las referencias verificadas de esa sesión: `importe × cotizaci
 
 **Para reproducir la web con novedades**, usa `static/updates.zip` como entrada de `pnpm build`. El adaptador publica una sola copia, `/updates-<SHA-256>.zip`. Si utilizas `pnpm dev` sin compilación, guarda el archivo en `static/` con ese nombre completo en lugar del nombre corto. No mezcles ambos nombres ni bases distintas.
 
-**Compartir** copia un enlace fijado a la edición, el par, las fechas y la vista de clasificación o cruces. Funciona entre navegadores con acceso al mismo sitio, no expone el servidor local a Internet. Si la edición no coincide, elegir los datos actuales es una acción explícita. El navegador verifica la base y, si existen, las novedades y la identidad combinada antes de mostrar el explorador. Reutiliza la base con nombre inmutable si sigue en caché y revalida `/updates-<SHA-256>.zip`. Si la edición cambia, el enlace anterior conserva su propia huella y puede dejar de estar disponible; nunca apunta al paquete nuevo. Si falla una comprobación, no mezcla ediciones. La primera visita requiere unos 645 kB de histórico original, por encima del objetivo inicial de 200 kB, más las novedades.
+El navegador verifica la base y, si existen, las novedades y la identidad combinada antes de mostrar el explorador. Reutiliza la base con nombre inmutable si sigue en caché y revalida `/updates-<SHA-256>.zip`. Si la edición cambia, el enlace anterior conserva su propia huella y puede dejar de estar disponible; nunca apunta al paquete nuevo. Si falla una comprobación, no mezcla ediciones. La primera visita requiere unos 645 kB de histórico original, por encima del objetivo inicial de 200 kB, más las novedades.
 
 Con el sitio compilado y el puerto 4173 libre, ejecuta `pnpm exec playwright test --project=chromium`. Playwright usa `/usr/bin/chromium` o la ruta absoluta indicada en `MUNDIFLUX_CHROMIUM`.
 
@@ -119,6 +121,7 @@ La publicación es manual: un push no despliega el sitio. No hay integración Gi
    ```
 
 4. Ejecuta `pnpm run release` con GitHub CLI y Wrangler 4 en el `PATH`, autenticados previamente para el repositorio y el proyecto Pages `mundiflux`. Debe existir la carpeta privada de respaldos, por defecto `~/Nextcloud/Proyectos/MundiFlux/Produccion/` o la [ubicación configurada](#trasladar-el-publicador-a-otra-máquina). El comando no solicita cotizaciones nuevas al BCE.
+5. Solo tras confirmar la web, el respaldo y el estado de GitHub, cambia a la copia limpia de la versión publicada y [reactiva el programador](#programación-de-usuario-en-linux). Comprueba que el temporizador esté en espera y tenga próxima cita. Si la entrega sigue sin confirmar, mantén la pausa y concilia el despliegue antes de reanudar las actualizaciones.
 
 La publicación exige que `HEAD`, `main` en GitHub y el commit de la etiqueta anotada coincidan. También contrasta el árbol, la versión y el sello con el recibo local. Guarda ZIP y huellas en una carpeta por versión y comprueba la restauración local, no la sincronización remota. Registra el commit en [GitHub Deployments](https://api.github.com/repos/aivm23/MundiFlux/deployments?environment=production), sube solo el sitio estático y exige coincidencia por HTTPS en [mundiflux.com](https://mundiflux.com/), incluidas las cabeceras HTML y dos respuestas 404. En estas últimas Pages usa `Cache-Control: no-store`. El respaldo no admite enlaces simbólicos.
 
