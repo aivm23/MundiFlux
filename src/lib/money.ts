@@ -12,10 +12,12 @@ export function fraction(value: number) {
   return [BigInt(whole + decimals) * 10n ** BigInt(Math.max(0, -scale)), 10n ** BigInt(Math.max(0, scale))];
 }
 
+export const amountPattern = /^(?:\d+|\d*[.,]\d{1,2})$/;
+
 export function amount(value: string | number) {
   if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? fraction(value) : null;
   const input = value.trim();
-  if (!/^(?:\d+|\d*[.,]\d{1,2})$/.test(input)) return null;
+  if (!amountPattern.test(input)) return null;
   const [integer, decimals = ''] = input.split(/[.,]/);
   const n = Number(integer + decimals.padEnd(2, '0'));
   return Number.isSafeInteger(n) ? [BigInt(n), 100n] : null;

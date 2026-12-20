@@ -2,7 +2,7 @@
   import type { Session } from '../../../lib/ecb.ts';
   import { exchange } from '../../../lib/fx.ts';
   import { ui } from '../../../lib/i18n.ts';
-  import { convert } from '../../../lib/money.ts';
+  import { amountPattern, convert } from '../../../lib/money.ts';
   import type { Pair } from '../../../lib/view.ts';
   import CurrencyPair from './CurrencyPair.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
@@ -28,7 +28,11 @@
       <input inputmode="decimal" autocomplete="off" bind:this={input} bind:value={amount}
         aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined} />
     </label>
-    {#if invalid}<span class="error" id={errorId} role="alert">{t.converter.error}</span>{/if}
+    {#if invalid}
+      <span class="error" id={errorId} role="alert">
+        {amountPattern.test(amount.trim()) ? t.converter.limit : t.converter.error}
+      </span>
+    {/if}
     <div class="result">
       <span>{t.converter.result}</span>
       <output aria-label={t.converter.result}>{result === null ? `— ${to}` : money.format(result).replace('\u00a0', ' ')}</output>

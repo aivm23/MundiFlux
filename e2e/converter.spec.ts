@@ -38,6 +38,7 @@ for (const lang of ['es', 'en']) {
     await expect(dialog.locator('time')).toHaveText(es ? '15 ene 2015' : '15 Jan 2015');
     await amount.fill(es ? '1234,56' : '1234.56');
     await expect(output).toHaveText(es ? '1.460,95 CAD' : 'CAD 1,460.95');
+    expect(await storage()).toEqual(before);
     await dialog.getByRole('button', { name: swap }).click();
     await expect(output).toHaveText(es ? '1.043,25 USD' : 'USD 1,043.25');
     await to.selectOption('JPY');
@@ -47,7 +48,13 @@ for (const lang of ['es', 'en']) {
     await amount.fill('1,234.56');
     await expect(amount).toHaveAttribute('aria-invalid', 'true');
     await expect(output).not.toContainText(/\d/);
+    const error = dialog.getByRole('alert');
+    await expect(error).toContainText(es ? 'sin separadores de miles' : 'no thousands separators');
+    await amount.fill('90071992547409.92');
+    await expect(error).toHaveText(es ? 'El importe máximo es 90071992547409,91.' : 'The maximum amount is 90071992547409.91.');
+    await expect(output).not.toContainText(/\d/);
     await amount.fill('0');
+    await expect(error).toHaveCount(0);
     await expect(output).toHaveText(es ? '0 JPY' : 'JPY 0');
     await page.keyboard.press('Escape');
     await expect(launch).toBeFocused();
@@ -65,3 +72,48 @@ for (const lang of ['es', 'en']) {
     expect(requests).toEqual([]);
   });
 }
+
+test('reopening before the native close event starts a fresh conversion', async ({ page }) => {
+  await page.goto('/en/fx/');
+  const launch = page.getByRole('button', { name: /Convert currencies/ });
+  await launch.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Convert currencies' });
+  const input = dialog.getByRole('textbox');
+  await input.fill('125.50');
+  await dialog.getByRole('button', { name: 'Close', exact: true }).evaluate(async button => {
+    const closed = new Promise<void>(resolve => button.closest('dialog')!
+      .addEventListener('close', () => resolve(), { once: true }));
+    button.closest('button')!.click();
+    // Focus returns to the launcher synchronously, before the queued close event.
+    (document.activeElement as HTMLButtonElement).click();
+    await closed;
+  });
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(launch).toBeFocused();
+});
+
+test('the converter keeps the confirmed date even if playback finishes while open', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-05-04T10:00Z') });
+  await page.goto('/en/fx/');
+  await compareFranc(page);
+  await page.clock.pauseAt(new Date('2026-05-04T10:01Z'));
+  const slider = page.locator('.slider input');
+  await slider.press('Home');
+  await expect(page).toHaveURL(/at=2015-01-14/);
+  await page.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+  await page.clock.runFor(1000);
+  await expect(slider).toHaveAttribute('aria-valuetext', /15 Jan 2015/);
+  await page.getByRole('button', { name: /Convert currencies/ }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Convert currencies' });
+  await expect(dialog.locator('time')).toHaveText('14 Jan 2015');
+  await dialog.getByRole('textbox').fill('100');
+  const result = dialog.locator('output');
+  await expect(result).toContainText(/EUR \d/);
+  const initial = await result.innerText();
+  await page.clock.runFor(1000);
+  await expect(page).toHaveURL(/at=2015-01-16/);
+  await expect(dialog.locator('time')).toHaveText('14 Jan 2015');
+  await expect(result).toHaveText(initial);
+});

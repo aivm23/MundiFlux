@@ -3,7 +3,7 @@
   import { cofer } from '../../../lib/reserves.ts';
   import Reserves from './Reserves.svelte';
   import type { Session } from '../../../lib/ecb.ts';
-  import type { Selection } from '../../../lib/view.ts';
+  import type { Pair, Selection } from '../../../lib/view.ts';
   import Converter from './Converter.svelte';
   import Episode from './Episode.svelte';
   import { ui } from '../../../lib/i18n.ts';
@@ -16,12 +16,16 @@
   } = $props();
   const events = $derived(featuredEvents(days));
   const { t, date } = $derived(ui());
-  let conversion = $state.raw<Selection>();
+  let conversion = $state.raw<{ pair: Pair; session: Session }>();
   let episode = $state<number>();
   const tabs: HTMLButtonElement[] = [];
   let example = $state(false);
   let reservesOpen = $state(false);
   let reserve = $state<string>();
+
+  function openConverter() {
+    conversion = { pair: selected, session: sessions[selected.at] };
+  }
 
   function moveTab(e: KeyboardEvent, index: number) {
     const count = events.length;
@@ -79,16 +83,16 @@
       <span>{t.prices.index} · Eurostat</span>
       <span class="action">{t.showExample} <Icon name="next" size={15} /></span>
     </button>
-    <button aria-haspopup="dialog" onclick={() => conversion = selected}>
+    <button aria-haspopup="dialog" onclick={openConverter}>
       <span class="category"><Icon name="swap" />{t.converter.title}</span>
       <b>{t.converter.question}</b>
       <span>{selected.from} → {selected.to} · {date(days[selected.at])}</span>
       <span class="action">{t.converter.open} <Icon name="next" size={15} /></span>
     </button>
   </div>
-  {#if conversion}
-    <Converter pair={conversion} session={sessions[conversion.at]} onclose={() => conversion = undefined} />
-  {/if}
+  {#key conversion}
+    {#if conversion}<Converter {...conversion} onclose={() => conversion = undefined} />{/if}
+  {/key}
   {#if episode !== undefined}
     <ReadingDialog title={t.events} onclose={() => episode = undefined}>
       <div role="tablist" aria-label={t.episode}>

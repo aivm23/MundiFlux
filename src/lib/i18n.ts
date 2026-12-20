@@ -32,6 +32,7 @@ function language(lang: 'es' | 'en') {
       result: text('Equivalente', 'Equivalent'),
       error: text('Usa un importe de cero o más, sin separadores de miles y con dos decimales como máximo.',
         'Enter zero or a positive amount with no thousands separators and up to two decimal places.'),
+      limit: text('El importe máximo es 90071992547409,91.', 'The maximum amount is 90071992547409.91.'),
       reference: text('Referencias del BCE', 'ECB reference rates'),
       note: text('Cambio orientativo, sin comisiones. El importe no se envía ni se guarda.',
         'Indicative rate, excluding fees. Your amount is never sent or saved.')
