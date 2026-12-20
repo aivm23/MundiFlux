@@ -34,6 +34,40 @@ test('the original is local and the pair, date and table follow the cursor', asy
   expect(remote).toEqual([]);
 });
 
+test('the ranking preview contrasts with both shaded areas in either theme', async ({ page }) => {
+  await page.goto('/es/fx/');
+  const lines = page.locator('.plot path[stroke]');
+  const theme = page.getByRole('button', { name: 'Cambiar tema' });
+  for (const dark of [false, true]) {
+    if ((await theme.getAttribute('aria-pressed') === 'true') !== dark) await theme.click();
+    await expect(lines).toHaveCount(2);
+    await page.locator('.ranks').getByRole('button', { name: /USD$/ }).focus();
+    await expect(lines).toHaveCount(3);
+    const contrast = await lines.first().evaluate(line => {
+      // Composite the strongest stops in paint order, independent of the selected dates.
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      function paint(color: string, opacity = 1) {
+        ctx.globalAlpha = opacity;
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, byte => byte / 255)
+          .map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }
+      let background = paint(getComputedStyle(line.closest('.app')!).backgroundColor);
+      for (const stop of line.closest('svg')!.querySelectorAll('linearGradient stop:first-child')) {
+        const { stopColor, stopOpacity } = getComputedStyle(stop);
+        background = paint(stopColor, Number(stopOpacity));
+      }
+      const stroke = paint(getComputedStyle(line).stroke);
+      return (Math.max(background, stroke) + 0.05) / (Math.min(background, stroke) + 0.05);
+    });
+    expect.soft(contrast).toBeGreaterThanOrEqual(3);
+    await theme.focus();
+    await expect(lines).toHaveCount(2);
+  }
+});
+
 test('a copied link restores the exact selection and rejects a different edition', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/es/fx/');

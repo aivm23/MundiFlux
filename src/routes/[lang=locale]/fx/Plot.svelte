@@ -90,7 +90,7 @@
     <line x1="40" x2={right} y1={y(100)} y2={y(100)} stroke="var(--axis)" stroke-dasharray="4 4"/>
     <text x="0" y={y(100)+4} font-weight="800">100</text>
     <g clip-path={clip}>
-      {#if extra}<path d={paths(extra).stroke} fill="none" stroke="var(--axis)" stroke-width="1.6"/>{/if}
+      {#if extra}<path d={paths(extra).stroke} fill="none" stroke="var(--muted)" stroke-width="1.6"/>{/if}
       <path d={b.stroke} fill="none" stroke="var(--violet)" stroke-width="2.2" stroke-dasharray="7 2.8"/>
       <path d={a.stroke} fill="none" stroke="var(--jade)" stroke-width="2.5"/>
     </g>
