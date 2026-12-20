@@ -29,7 +29,9 @@ En **¿Qué quieres explorar?**, abre **Ver mosaico**. Elige un bloque o una fil
 
 La comparación diaria utiliza los [tipos de referencia del Banco Central Europeo](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). La fecha del explorador indica la última sesión común disponible. No son cotizaciones en tiempo real ni precios de compraventa.
 
-Los cruces y los índices diarios MF11 son cálculos de MundiFlux, no estadísticas oficiales del BCE. Se calculan en tu navegador. En **Metodología** puedes consultar cómo se obtienen los resultados y descargar los archivos originales. Las variaciones diarias reflejan tipos de cambio nominales, no movimientos de capital ni rentabilidades de inversión.
+Los cruces y los índices diarios MF11 son cálculos de MundiFlux, no estadísticas oficiales del BCE. Se calculan en tu navegador. Las variaciones diarias reflejan tipos de cambio nominales, no movimientos de capital ni rentabilidades de inversión.
+
+**Descargas.** En **Metodología** encontrarás el ZIP histórico del BCE y, cuando haya novedades, otro ZIP que agrupa los originales posteriores sin modificarlos. Comprueba la huella SHA-256 de cada archivo. Para Eurostat, el BIS y el FMI, cada consulta enlaza a su fuente. MundiFlux no ofrece un CSV combinado ni exporta los datos del simulador. Consulta el [alcance por fuente](docs/05-data-sources.md#descargas-de-divisas-en-la-versión-100).
 
 El ejemplo EUR/SEK usa las medias mensuales del cambio y los índices de precios de consumo armonizados de la [consulta de Eurostat del 20 de diciembre de 2026](docs/05a-api-evidence.md#eurostat-del-tipo-nominal-al-real-bilateral). El ajuste bilateral es un cálculo retrospectivo de MundiFlux, no un índice oficial.
 

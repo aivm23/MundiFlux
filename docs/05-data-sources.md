@@ -61,6 +61,19 @@ Dos consultas manuales SDMX 2.1 del 19-12-2026, mundo (`G001`), frecuencia trime
 
 **Reutilización.** Los [términos del FMI](https://www.imf.org/en/about/copyright-and-terms) rigen las cifras, incluso dentro del código y las pruebas. Mantener la atribución con enlace, identificar las transformaciones y transmitir las condiciones. La visualización gratuita no implica aval del FMI ni permiso para descargas masivas automatizadas. Solicitar autorización al FMI antes de cualquier posible reutilización comercial.
 
+### Descargas de Divisas en la versión 1.0.0
+
+**Revisión del 20/12/2026.** La descarga propia se limita a los originales del BCE de la edición activa. Las demás consultas permiten acudir al productor. Es una decisión de alcance, no una prohibición general de reutilizar esas estadísticas. La licencia del código no sustituye las condiciones del productor.
+
+| Fuente | Qué ofrece MundiFlux | Criterio aplicado |
+|---|---|---|
+| BCE | ZIP histórico intacto y, si hay novedades, un paquete de originales sin modificar. Cada archivo tiene su propia huella. | El [SEBC](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html) exige citar la fuente y conservar los datos y metadatos. El [aviso del BCE](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html) pide identificar los cambios. MF11 y los cruces se presentan como cálculos propios, sin exportación normalizada. |
+| Eurostat | Enlaces a las series de cambio e IPCA, fecha del corte y explicación del ajuste bilateral. | [Atribuir y distinguir los cambios](https://ec.europa.eu/eurostat/help/copyright-notice), indicar la responsabilidad de MundiFlux y revisar las excepciones de terceros. |
+| BIS | Índices efectivos, comparaciones y enlace al portal. | [Citar la fuente](https://data.bis.org/help/legal), distinguir las traducciones no oficiales, no sugerir aval ni cobrar un suplemento por las estadísticas. |
+| FMI | Cuotas de COFER, mosaico y enlace al conjunto original. | [Identificar fuente, base y transformaciones](https://www.imf.org/en/about/copyright-and-terms). No automatizar descargas masivas sin permiso expreso; revisar por separado el uso comercial. |
+
+Los originales no contienen los importes del simulador ni los resultados de una cartera. La etiqueta del programa, la edición diaria y las fechas de las otras fuentes son independientes. Para reproducir la comparación diaria hay que conservar **todos** los archivos de esa edición, no descargar mañana un histórico nuevo del mismo enlace.
+
 ### Decisión para la beta pública de MundiFlux
 
 Revisión del 18-12-2026. La [página de tipos de referencia del euro del BCE](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) describe la concertación diaria entre bancos centrales y ofrece en «Time series» el [CSV histórico comprimido](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip). La edición con corte del 17-12-2026 conserva ese archivo estándar íntegro (645 319 bytes, SHA-256 `99dded810d7bd34480b8bdef89dd15d4a3df3060b277e33053b67cd921eaa553`). Contiene un único CSV de tipos de referencia, 7 160 fechas y 5 561 sesiones comunes MF11. No se identificó una fuente ajena ni una reserva específica de terceros en el archivo o en la ficha de tipos.
