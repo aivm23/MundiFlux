@@ -116,4 +116,10 @@ test('the converter keeps the confirmed date even if playback finishes while ope
   await expect(page).toHaveURL(/at=2015-01-16/);
   await expect(dialog.locator('time')).toHaveText('14 Jan 2015');
   await expect(result).toHaveText(initial);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: /Convert currencies/ }).press('Enter');
+  await expect(dialog.locator('time')).toHaveText('16 Jan 2015');
+  await expect(dialog.getByRole('textbox')).toHaveValue('');
 });
