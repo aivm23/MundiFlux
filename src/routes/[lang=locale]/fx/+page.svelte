@@ -9,7 +9,7 @@
   import { afterNavigate, goto } from '$app/navigation';
   import { ui } from '../../../lib/i18n.ts';
   import { dismissOnBackdrop } from './dismissOnBackdrop.ts';
-  import { decode, encode, type Pair, type Selection } from '../../../lib/view.ts';
+  import { decode, encode, type Selection } from '../../../lib/view.ts';
   import original from '../../../lib/eurofxref-hist.zip?url';
   import Icon from '../../../lib/Icon.svelte';
   import Explorer from './Explorer.svelte';
@@ -20,7 +20,7 @@
 
   let effectiveOpen = $state(false);
   let pricesOpen = $state(false);
-  let investment = $state.raw<Pair>();
+  let investmentKey = $state<symbol>();
   let { data }: PageProps = $props();
   const { lang, t, date, index, price } = $derived(ui());
   const other = $derived(lang === 'es' ? 'en' : 'es');
@@ -40,7 +40,7 @@
   let method: HTMLDialogElement;
 
   function invest() {
-    investment = { from: 'USD', to: 'EUR' };
+    investmentKey = Symbol();
   }
 
   function showQuestions() {
@@ -226,9 +226,9 @@
     {/if}
     {#if ready}
       <Questions {days} {sessions} {invest} prices={() => pricesOpen = true} />
-      {#key investment}
-        {#if investment}
-          <Investment {sessions} {days} pair={investment} onclose={() => investment = undefined} />
+      {#key investmentKey}
+        {#if investmentKey}
+          <Investment {sessions} {days} onclose={() => investmentKey = undefined} />
         {/if}
       {/key}
     {/if}

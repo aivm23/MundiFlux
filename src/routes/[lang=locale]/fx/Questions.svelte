@@ -3,7 +3,6 @@
   import { cofer } from '../../../lib/reserves.ts';
   import Reserves from './Reserves.svelte';
   import type { Session } from '../../../lib/ecb.ts';
-  import type { Pair } from '../../../lib/view.ts';
   import Converter from './Converter.svelte';
   import Episode from './Episode.svelte';
   import { ui } from '../../../lib/i18n.ts';
@@ -17,7 +16,7 @@
   const events = $derived(featuredEvents(days));
   const { t, date } = $derived(ui());
   const latest = $derived(date(sessions.at(-1)!.date));
-  let conversion = $state.raw<Pair>();
+  let converterKey = $state<symbol>();
   let episode = $state<number>();
   const tabs: HTMLButtonElement[] = [];
   let example = $state(false);
@@ -25,7 +24,7 @@
   let reserve = $state<string>();
 
   function openConverter() {
-    conversion = { from: 'EUR', to: 'USD' };
+    converterKey = Symbol();
   }
 
   function moveTab(e: KeyboardEvent, index: number) {
@@ -91,8 +90,8 @@
       <span class="action">{t.converter.open} <Icon name="next" size={15} /></span>
     </button>
   </div>
-  {#key conversion}
-    {#if conversion}<Converter {sessions} pair={conversion} onclose={() => conversion = undefined} />{/if}
+  {#key converterKey}
+    {#if converterKey}<Converter {sessions} onclose={() => converterKey = undefined} />{/if}
   {/key}
   {#if episode !== undefined}
     <ReadingDialog title={t.events} onclose={() => episode = undefined}>

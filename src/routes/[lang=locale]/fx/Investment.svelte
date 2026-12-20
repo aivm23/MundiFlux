@@ -11,9 +11,10 @@
   import CurrencySelect from './CurrencySelect.svelte';
   import DatePicker from './DatePicker.svelte';
 
-  let { sessions, days, pair, onclose }: {
-    sessions: Session[]; days: string[]; pair: Pair; onclose: () => void;
+  let { sessions, days, onclose }: {
+    sessions: Session[]; days: string[]; onclose: () => void;
   } = $props();
+  let pair = $state.raw<Pair>({ from: 'USD', to: 'EUR' });
   const { t, date, price, locale } = $derived(ui());
   const { from: asset, to: settlement } = $derived(pair);
   const amountHint = $props.id();

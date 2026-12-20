@@ -61,11 +61,13 @@ test('settlement recalculates the valuation but changing the asset clears only t
   await held.press('Enter');
   await expect(result).toContainText('1 GBP = 12,724 SEK');
   await expect(result).toContainText('127.244,98 SEK');
+  await expect(result.locator('strong')).toHaveText('161.864,00 SEK');
   await expect(result).toContainText('Rendimiento en GBP para recuperar el coste');
   await expect(result).toContainText('Efecto total de la divisa');
   await expect(result).toContainText('No hay sesión el 8 ene 2023');
   await currency.selectOption('EUR');
   await expect(result).toContainText('11.302,63 €');
+  await expect(result.locator('strong')).toHaveText('14.345,83 €');
   await expect(paid).toHaveValue('10000');
   await expect(held).toHaveValue('12000');
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
@@ -116,18 +118,20 @@ test('an immediate reopen starts a fresh investment before the queued close even
   await dialog.getByLabel('Settlement currency').selectOption('SEK');
   await dialog.getByLabel('Initial investment in NOK').fill('300');
   await dialog.getByLabel('Current value in NOK').fill('355');
-  const values = await launch.evaluate(button => {
+  const firstFocus = await launch.evaluateHandle(button => {
     const previous = document.querySelector<HTMLDialogElement>('dialog[open]')!;
     previous.close();
-    return new Promise<string[]>(resolve => {
-      document.addEventListener('focusin', () => {
-        const fields = document.querySelectorAll<HTMLInputElement>('dialog[open] input');
-        resolve(Array.from(fields, input => input.value));
-      }, { once: true });
-      button.closest('button')!.click();
+    const snapshot: { amounts?: string[] } = {};
+    document.addEventListener('focusin', function capture(event) {
+      const opened = event.target instanceof Element && event.target.closest('dialog[open]');
+      if (!opened) return;
+      document.removeEventListener('focusin', capture);
+      snapshot.amounts = Array.from(opened.querySelectorAll('input'), input => input.value);
     });
+    button.closest('button')!.click();
+    return snapshot;
   });
-  expect(values).toEqual(['', '']);
+  await expect.poll(() => firstFocus.jsonValue()).toEqual({ amounts: ['', ''] });
   await expect(dialog.getByLabel('Investment currency')).toHaveValue('USD');
   await expect(dialog.getByLabel('Settlement currency')).toHaveValue('EUR');
   await expect(dialog.getByRole('button', { name: /Purchase date/ })).toBeFocused();

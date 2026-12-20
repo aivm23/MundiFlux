@@ -9,9 +9,8 @@
   import DatePicker from './DatePicker.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
 
-  let { pair, sessions, onclose }: {
-    pair: Pair; sessions: Session[]; onclose: () => void;
-  } = $props();
+  let { sessions, onclose }: { sessions: Session[]; onclose: () => void } = $props();
+  let pair = $state.raw<Pair>({ from: 'EUR', to: 'USD' });
   const { t, date, locale, price } = $derived(ui());
   const { from, to } = $derived(pair);
   const errorId = $props.id();
