@@ -4,8 +4,8 @@
 
   const { t, locale } = $derived(ui());
 
-  let { min, max, value, pick }: {
-    min: string; max: string; value: string; pick: (value: string) => void;
+  let { min, max, value, monthly, pick }: {
+    min: string; max: string; value: string; monthly: boolean; pick: (value: string) => void;
   } = $props();
   const months = $derived.by(() => {
     const format = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
@@ -18,7 +18,7 @@
   const years = $derived(Array.from({ length: Number(max.slice(0, 4)) - first + 1 }, (_, i) => first + i));
   const [year, month, day] = $derived(value.split('-').map(Number));
   const offset = $derived((new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7);
-  const parts = ['year', 'month', 'dayOfMonth'] as const;
+  const parts = $derived(monthly ? ['year', 'month'] as const : ['year', 'month', 'dayOfMonth'] as const);
   let panel = $state('year');
 
   function daysIn(y: number, m: number) {
@@ -29,12 +29,18 @@
     return new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
   }
 
+  function yearMonth(y: number, m: number) {
+    return `${y}-${String(m).padStart(2, '0')}`;
+  }
+
   function outside(y: number, m: number) {
-    return iso(y, m, 1) > max || iso(y, m, daysIn(y, m)) < min;
+    if (!monthly) return iso(y, m, 1) > max || iso(y, m, daysIn(y, m)) < min;
+    const key = yearMonth(y, m);
+    return key < min || key > max;
   }
 
   function move(y: number, m: number) {
-    const next = iso(y, m, Math.min(day, daysIn(y, m)));
+    const next = monthly ? yearMonth(y, m) : iso(y, m, Math.min(day, daysIn(y, m)));
     pick(next < min ? min : next > max ? max : next);
   }
 
@@ -75,24 +81,26 @@
       {/each}
     </div>
   </div>
-  <div class="days" class:visible={panel === 'dayOfMonth'}>
-    <div class="between">
-      <button type="button" aria-label={t.previousMonth} disabled={outside(year, month - 1)} onclick={() => move(year, month - 1)}><Icon name="previous" /></button>
-      <strong>{months[month - 1]} {year}</strong>
-      <button type="button" aria-label={t.nextMonth} disabled={outside(year, month + 1)} onclick={() => move(year, month + 1)}><Icon name="next" /></button>
+  {#if !monthly}
+    <div class="days" class:visible={panel === 'dayOfMonth'}>
+      <div class="between">
+        <button type="button" aria-label={t.previousMonth} disabled={outside(year, month - 1)} onclick={() => move(year, month - 1)}><Icon name="previous" /></button>
+        <strong>{months[month - 1]} {year}</strong>
+        <button type="button" aria-label={t.nextMonth} disabled={outside(year, month + 1)} onclick={() => move(year, month + 1)}><Icon name="next" /></button>
+      </div>
+      <div class="tiles weekdays" aria-hidden="true">
+        {#each t.weekdays as label}<span>{label}</span>{/each}
+      </div>
+      <div class="tiles" role="group" aria-label={t.dayOfMonth}>
+        {#each Array(daysIn(year, month)) as _, i}
+          {@const key = iso(year, month, i + 1)}
+          <button type="button" style:grid-column={i === 0 ? offset + 1 : undefined} disabled={key < min || key > max}
+            aria-pressed={i + 1 === day} tabindex={i + 1 === day ? 0 : -1}
+            onkeydown={navigate} onclick={() => pick(key)}>{i + 1}</button>
+        {/each}
+      </div>
     </div>
-    <div class="tiles weekdays" aria-hidden="true">
-      {#each t.weekdays as label}<span>{label}</span>{/each}
-    </div>
-    <div class="tiles" role="group" aria-label={t.dayOfMonth}>
-      {#each Array(daysIn(year, month)) as _, i}
-        {@const key = iso(year, month, i + 1)}
-        <button type="button" style:grid-column={i === 0 ? offset + 1 : undefined} disabled={key < min || key > max}
-          aria-pressed={i + 1 === day} tabindex={i + 1 === day ? 0 : -1}
-          onkeydown={navigate} onclick={() => pick(key)}>{i + 1}</button>
-      {/each}
-    </div>
-  </div>
+  {/if}
 </div>
 
 <style>
@@ -110,7 +118,7 @@
   button:hover:not(:disabled) { background: var(--tint); }
   button[aria-pressed=true], button[aria-pressed=true]:hover:not(:disabled) { background: var(--violet); color: var(--surface); }
   @container dates (width < 36rem) {
-    .panels { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; background: var(--tint); padding: 3px; border-radius: 9px; }
+    .panels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 14px; background: var(--tint); padding: 3px; border-radius: 9px; }
     .calendar { display: block; margin-top: 10px; }
     .calendar > div:not(.visible), h3 { display: none; }
     .days { padding: 0; border: 0; }

@@ -98,6 +98,8 @@ function language(lang: 'es' | 'en') {
       nominal: text('Nominal (NEER)', 'Nominal (NEER)'),
       real: text('Real (REER)', 'Real (REER)'),
       basis: text('Índices mensuales · 2020 = 100', 'Monthly indices · 2020 = 100'),
+      invalidRange: text('Elige dos meses publicados. El primero debe ser anterior al segundo.',
+        'Choose two published months. The first must precede the second.'),
       captured: text('Consulta del', 'Retrieved on'),
       method: text('Cómo leer los tipos efectivos', 'How to read effective rates'),
       change: text(
@@ -390,6 +392,8 @@ function language(lang: 'es' | 'en') {
     dates: text('Fechas', 'Dates'),
     choose: text('Elegir fechas', 'Choose dates'),
     chooseDate: text('Elegir fecha', 'Choose date'),
+    chooseMonths: text('Elegir meses', 'Choose months'),
+    monthFormat: text('AAAA-MM', 'YYYY-MM'),
     applyDate: text('Aplicar fecha', 'Apply date'),
     available: text('Histórico', 'Available dates'),
     from: text('Desde', 'From'),

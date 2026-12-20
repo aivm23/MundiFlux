@@ -2,35 +2,40 @@
   import { bis } from '../../../lib/bis-eer.ts';
   import { effectiveRates } from '../../../lib/effective.ts';
   import Flag from '../../../lib/Flag.svelte';
+  import Icon from '../../../lib/Icon.svelte';
   import { ui } from '../../../lib/i18n.ts';
+  import DatePicker from './DatePicker.svelte';
 
-  const { t, locale, names, date, index, change } = $derived(ui());
+  const { t, names, date, month, index, change } = $derived(ui());
   const copy = $derived(t.effective);
-  const calendar = $derived(new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }));
-  const months = $derived(bis.months.map(({ month }) => ({ month, label: calendar.format(new Date(month)) })));
-  let from = $state(bis.months.at(-13)!.month);
-  let to = $state(bis.months.at(-1)!.month);
-  const rows = $derived(effectiveRates(from, to));
+  const latest = bis.months.at(-1)!.month;
+  let picker: DatePicker;
+
+  function compare(from: string, to: string) {
+    return { from, to, rows: effectiveRates(from, to) };
+  }
+
+  let period = $state.raw(compare(bis.months.at(-13)!.month, latest));
+  const { from, to, rows } = $derived(period);
+  const interval = (start: string, end: string) => `${month(start)} – ${month(end)}`;
+
+  function preview(start: string, end: string) {
+    const next = compare(start, end);
+    if (!next.rows.length) return { error: copy.invalidRange };
+    return { summary: interval(start, end), apply: () => period = next };
+  }
+
   const extent = $derived(Math.max(...rows.flatMap(row => [Math.abs(row.nominal.factor - 1), Math.abs(row.real.factor - 1)])));
 </script>
 
 <div class="effective">
   <p>{copy.scope}</p>
   <div class="selection">
-    <label>{t.from}
-      <select bind:value={from}>
-        {#each months as { month, label }}
-          <option value={month} disabled={month >= to}>{label}</option>
-        {/each}
-      </select>
-    </label>
-    <label>{t.until}
-      <select bind:value={to}>
-        {#each months as { month, label }}
-          <option value={month} disabled={month <= from}>{label}</option>
-        {/each}
-      </select>
-    </label>
+    <button aria-haspopup="dialog" onclick={() => picker.open()}>
+      <Icon name="calendar" size={17} />{t.chooseMonths}
+      <strong>{interval(from, to)}</strong>
+    </button>
+    <DatePicker bind:this={picker} monthly min={bis.months[0].month} max={latest} start={from} end={to} {preview} />
     <div class="source">
       <b>{copy.basis}</b>
       <span><a href={bis.source}>BIS</a> · {copy.captured} <time datetime={bis.capturedAt}>{date(bis.capturedAt)}</time></span>
@@ -78,10 +83,10 @@
   .effective { container-type: inline-size; }
   p { margin: 4px 0 12px; max-width: 80ch; font-size: .9rem; color: var(--muted); }
   .selection { display: flex; align-items: flex-end; gap: 8px 16px; flex-wrap: wrap; margin-block: 16px 10px; }
-  label, .source { display: grid; gap: 3px; font-size: .82rem; font-weight: 700; }
-  label { flex: 1; min-width: 0; max-width: 170px; }
-  select { min-width: 0; height: 44px; padding-inline: 8px; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface); font-size: .94rem; }
-  .source { margin-left: auto; text-align: right; color: var(--muted); font-weight: 550; }
+  .selection button { min-height: 44px; flex-wrap: wrap; padding: 6px 12px; border: 1px solid var(--hair); border-radius: 8px; font-size: .88rem; color: var(--violet); }
+  .selection button:hover { background: var(--tint); }
+  .selection strong { color: var(--ink); }
+  .source { display: grid; gap: 3px; margin-left: auto; text-align: right; font-size: .82rem; color: var(--muted); font-weight: 550; }
   .source b { color: var(--ink); }
   table { table-layout: fixed; line-height: 1.32; }
   th:first-child { width: 80px; }
@@ -97,7 +102,7 @@
   td:last-child svg { fill: var(--violet); }
   summary { cursor: pointer; font-weight: 750; padding: 14px 0; font-size: .9rem; }
   @container (width < 560px) {
-    label { max-width: none; }
+    .selection button { width: 100%; }
     .selection { gap: 10px; }
     .source { flex: 0 0 100%; text-align: left; }
     th:first-child { width: 62px; }

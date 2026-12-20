@@ -111,8 +111,11 @@ test('the euro rose against SEK but fell in MF11 and the BIS basket in the same 
 
   await page.getByRole('button', { name: 'Tipos efectivos' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('combobox', { name: 'Desde' }).selectOption(eurSek.fx[0].month);
-  await dialog.getByRole('combobox', { name: 'Hasta' }).selectOption(eurSek.fx[1].month);
+  await dialog.getByRole('button', { name: /Elegir meses/ }).click();
+  const picker = page.getByRole('dialog', { name: 'Elegir meses', exact: true });
+  await picker.getByLabel('Desde').fill(eurSek.fx[0].month);
+  await picker.getByLabel('Hasta').fill(eurSek.fx[1].month);
+  await picker.getByRole('button', { name: 'Aplicar fechas' }).click();
   await expect(dialog.getByRole('row', { name: /^EUR/ }).getByRole('cell')).toHaveText([
     /−0,26\s%.*109,38.*109,10/, /−0,07\s%.*103,30.*103,23/
   ]);
