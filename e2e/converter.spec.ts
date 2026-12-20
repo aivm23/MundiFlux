@@ -110,7 +110,7 @@ for (const lang of ['es', 'en']) {
   });
 }
 
-test('the currency menu shows the selected row and closes before its dialog', async ({ page }) => {
+test('currency selection stays local and the customizable menu closes before its dialog', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/es/fx/');
   const source = page.getByLabel('Divisa de origen');
@@ -119,20 +119,38 @@ test('the currency menu shows the selected row and closes before its dialog', as
   await page.getByRole('button', { name: /Convertir divisas/ }).click();
   const dialog = page.getByRole('dialog');
   const field = dialog.getByLabel('Divisa de origen');
-  await field.press('Space');
-  const selected = field.locator('option:checked');
-  await expect(selected).toBeVisible();
-  await expect(selected).toContainText(/EUR.*euro/);
-  const bounds = (await selected.boundingBox())!;
-  expect(bounds.x).toBeGreaterThanOrEqual(0);
-  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
-  await page.keyboard.press('Escape');
-  await expect(field).toBeFocused();
-  await expect(field).toHaveValue('EUR');
-  await field.click();
-  await field.getByRole('option', { name: /GBP.*libra esterlina/ }).click();
+  const customizable = await page.evaluate(() => CSS.supports('appearance: base-select'));
+  if (customizable) {
+    await field.press('Space');
+    const selected = field.locator('option:checked');
+    await expect(selected).toBeVisible();
+    await expect(selected).toContainText(/EUR.*euro/);
+    const bounds = (await selected.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+    await page.keyboard.press('Escape');
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('EUR');
+    await field.click();
+    await field.getByRole('option', { name: /GBP.*libra esterlina/ }).click();
+  } else {
+    // System menus have no option geometry in the page.
+    await field.selectOption('GBP');
+  }
   await expect(field).toHaveValue('GBP');
   await expect(dialog).toBeVisible();
+  await page.evaluate(() => document.documentElement.style.fontSize = '200%');
+  const target = dialog.getByLabel('Divisa de destino');
+  for (const select of [target, field]) {
+    if (customizable) {
+      await select.click();
+      await select.getByRole('option', { name: /NOK.*corona noruega/ }).click();
+    } else {
+      await select.selectOption('NOK');
+    }
+    await expect(select).toHaveValue('NOK');
+  }
+  await expect(target).toHaveValue('GBP');
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await expect(source).toHaveValue(original);

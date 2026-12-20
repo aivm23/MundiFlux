@@ -49,7 +49,7 @@
   @supports (appearance: base-select) {
     select, select::picker(select) { appearance: base-select; }
     select::picker(select) {
-      width: min(20rem, 94vw); max-height: min(32rem, 60dvh); margin-block: 5px;
+      width: min(20rem, 94vw); margin-block: 5px;
       padding: 5px; border: 1px solid var(--hair); border-radius: 12px;
       font: inherit; font-size: .92rem; font-weight: 550; line-height: 1.35;
       color: var(--ink); background: var(--raised); box-shadow: 0 8px 24px #07183024;
