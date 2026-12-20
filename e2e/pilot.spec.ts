@@ -202,7 +202,11 @@ test('rebuilding the same inputs preserves every file but a daily update changes
     expect(second.checksum).toBe(first.checksum);
 
     const version = join(app, 'build/_app/version.json');
+    const original = await readFile(version, 'utf8');
+    await writeFile(join(app, 'src/routes/[lang=locale]/fx/+page.svelte'), '\n<p>Rebuilt</p>\n', { flag: 'a' });
+    await promisify(execFile)('pnpm', ['build'], { cwd: app });
     const before = await readFile(version, 'utf8');
+    expect(before).not.toBe(original);
     const daily = dailyZip(additions[0]);
     const pack = zipSync({ [`${additions[0]}-${await digest(daily)}.zip`]: daily });
     await writeFile(join(app, 'static/updates.zip'), pack);

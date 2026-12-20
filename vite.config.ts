@@ -9,7 +9,14 @@ import pkg from './package.json' with { type: 'json' };
 const site = adapter();
 // Kit defaults to the build time. Keep identical builds stable and daily updates distinguishable.
 const archives = globSync(['src/lib/eurofxref-hist.zip', 'static/updates.zip', 'static/updates-*.zip']).sort();
-const kitVersion = [pkg.version, ...archives.map(path => hash('sha256', readFileSync(path)))].join('-');
+const software = globSync([
+  'src/**/*.{ts,svelte,html,css}', 'static/**/*.{svg,html,txt}',
+  'package.json', 'pnpm-lock.yaml', 'tsconfig.json', 'vite.config.ts', 'scripts/pages.ts', 'LICENSE'
+]).sort();
+const digest = (path: string) => hash('sha256', readFileSync(path));
+const sources = software.map(path => [path, digest(path)]);
+const fingerprint = hash('sha256', JSON.stringify(sources));
+const kitVersion = [pkg.version, fingerprint, ...archives.map(digest)].join('-');
 
 export default defineConfig({
   plugins: [sveltekit({
