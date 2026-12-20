@@ -340,7 +340,11 @@ test('daily site serves and checks both original downloads and pins comparisons 
         await expect(launch).toBeVisible();
         await launch.click();
         const dialog = page.getByRole('dialog');
-        await dialog.getByLabel(en ? 'Purchase date' : 'Fecha de compra').fill('2026-12-18');
+        const purchase = en ? 'Purchase date' : 'Fecha de compra';
+        await dialog.getByRole('button', { name: purchase }).press('Enter');
+        const picker = page.getByRole('dialog', { name: en ? 'Choose date' : 'Elegir fecha', exact: true });
+        await picker.getByLabel(purchase).fill('2026-12-18');
+        await picker.getByRole('button', { name: en ? 'Apply date' : 'Aplicar fecha' }).click();
         await dialog.getByLabel(en ? 'Initial investment in USD' : 'Inversión inicial en USD').fill('110');
         await dialog.getByLabel(en ? 'Current value in USD' : 'Valor actual en USD').fill('132.00');
         await dialog.getByRole('button', { name: en ? 'Calculate' : 'Calcular', exact: true }).click();

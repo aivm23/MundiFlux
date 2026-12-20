@@ -3,7 +3,7 @@
   import { cofer } from '../../../lib/reserves.ts';
   import Reserves from './Reserves.svelte';
   import type { Session } from '../../../lib/ecb.ts';
-  import type { Pair, Selection } from '../../../lib/view.ts';
+  import type { Pair } from '../../../lib/view.ts';
   import Converter from './Converter.svelte';
   import Episode from './Episode.svelte';
   import { ui } from '../../../lib/i18n.ts';
@@ -11,12 +11,12 @@
   import PortfolioExample from './PortfolioExample.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
 
-  let { days, sessions, selected, invest, prices }: {
-    days: string[]; sessions: Session[]; selected: Selection; invest: () => void; prices: () => void;
+  let { days, sessions, invest, prices }: {
+    days: string[]; sessions: Session[]; invest: () => void; prices: () => void;
   } = $props();
   const events = $derived(featuredEvents(days));
   const { t, date } = $derived(ui());
-  let conversion = $state.raw<{ pair: Pair; session: Session }>();
+  let conversion = $state.raw<Pair>();
   let episode = $state<number>();
   const tabs: HTMLButtonElement[] = [];
   let example = $state(false);
@@ -24,7 +24,7 @@
   let reserve = $state<string>();
 
   function openConverter() {
-    conversion = { pair: selected, session: sessions[selected.at] };
+    conversion = { from: 'EUR', to: 'USD' };
   }
 
   function moveTab(e: KeyboardEvent, index: number) {
@@ -86,12 +86,12 @@
     <button aria-haspopup="dialog" onclick={openConverter}>
       <span class="category"><Icon name="swap" />{t.converter.title}</span>
       <b>{t.converter.question}</b>
-      <span>{selected.from} → {selected.to} · {date(days[selected.at])}</span>
+      <span>{t.converter.reference} · {date(days.at(-1)!)}</span>
       <span class="action">{t.converter.open} <Icon name="next" size={15} /></span>
     </button>
   </div>
   {#key conversion}
-    {#if conversion}<Converter {...conversion} onclose={() => conversion = undefined} />{/if}
+    {#if conversion}<Converter {days} {sessions} pair={conversion} onclose={() => conversion = undefined} />{/if}
   {/key}
   {#if episode !== undefined}
     <ReadingDialog title={t.events} onclose={() => episode = undefined}>

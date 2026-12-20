@@ -32,7 +32,8 @@
   const days = $derived(sessions.map(s => s.date));
   let unavailable = $state(false);
   const failed = $derived(unavailable || !!verified && (verified.id !== data.id || days.at(-1) !== data.end));
-  const selected = $derived(fragment !== undefined && days.length && !failed ? decode(fragment, days, data.id) : null);
+  const ready = $derived(!!verified && !failed);
+  const selected = $derived(fragment !== undefined && ready ? decode(fragment, days, data.id) : null);
   let dark = $state(false);
   let copied = $state(false);
   let manualLink = $state('');
@@ -171,18 +172,18 @@
             <button class="jump" aria-haspopup="dialog" onclick={() => effectiveOpen = true}>
               <Icon name="table" size={16} />{t.effective.open}
             </button>
-            {#if !selected && (failed || sessions.length)}
+            {#if failed}
               <button class="jump" aria-haspopup="dialog" onclick={() => pricesOpen = true}>
                 <Icon name="book" size={16} />{t.prices.open}
               </button>
             {/if}
           </div>
         {/if}
-        {#if selected}
+        {#if ready}
           <button class="jump" onclick={showQuestions}>
             {t.questions} <Icon name="down" size={15} />
           </button>
-          <Investment {sessions} bind:this={investment} />
+          <Investment {sessions} {days} bind:this={investment} />
         {/if}
       </div>
     </div>
@@ -190,7 +191,6 @@
     {#if manualLink}<label>{t.manual} <input readonly value={manualLink} onfocus={e => e.currentTarget.select()} /></label>{/if}
     {#if selected}
       <Explorer {sessions} {days} {selected} {choose} explain={() => method.showModal()} />
-      <Questions {days} {sessions} {selected} invest={() => investment?.open()} prices={() => pricesOpen = true} />
     {:else if failed || sessions.length}
       <div class="notice">
         <p role="alert">{failed ? t.failed : t.invalid}</p>
@@ -218,8 +218,11 @@
         </table>
       </div>
     {/if}
+    {#if ready}
+      <Questions {days} {sessions} invest={() => investment?.open()} prices={() => pricesOpen = true} />
+    {/if}
     <p class="help">{t.source}: <a href={source}>{t.bank} <Icon name="link" size={14} /></a>. {t.credit}</p>
-    {#if !selected}
+    {#if !ready}
       <section aria-labelledby="reserves-title">
         <h2 id="reserves-title">{t.reserves.title}</h2>
         <Reserves />

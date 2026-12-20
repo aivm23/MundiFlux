@@ -39,12 +39,14 @@
   }
 
   // A single Tab stop per grid. Arrow keys move focus without changing the dates.
-  function navigate(event: KeyboardEvent, columns: number) {
-    const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
-    if (!(event.key in steps)) return;
+  function navigate(event: KeyboardEvent) {
+    if (!event.key.startsWith('Arrow')) return;
     event.preventDefault();
     const target = event.currentTarget as HTMLButtonElement;
-    const cells = Array.from(target.parentElement!.querySelectorAll('button'));
+    const grid = target.parentElement!;
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
+    const cells = Array.from(grid.querySelectorAll('button'));
     cells[cells.indexOf(target) + steps[event.key]]?.focus();
   }
 </script>
@@ -60,7 +62,7 @@
     <div class="tiles" role="group" aria-label={t.year}>
       {#each years as y}
         <button type="button" aria-pressed={y === year} tabindex={y === year ? 0 : -1}
-          onkeydown={e => navigate(e, 5)} onclick={() => move(y, month)}>{y}</button>
+          onkeydown={navigate} onclick={() => move(y, month)}>{y}</button>
       {/each}
     </div>
   </div>
@@ -69,7 +71,7 @@
     <div class="tiles" role="group" aria-label={t.month}>
       {#each months as name, i}
         <button type="button" aria-label={name} disabled={outside(year, i + 1)} aria-pressed={i + 1 === month}
-          tabindex={i + 1 === month ? 0 : -1} onkeydown={e => navigate(e, 4)} onclick={() => move(year, i + 1)}>{name.slice(0, 3)}</button>
+          tabindex={i + 1 === month ? 0 : -1} onkeydown={navigate} onclick={() => move(year, i + 1)}>{name.slice(0, 3)}</button>
       {/each}
     </div>
   </div>
@@ -87,7 +89,7 @@
         {@const key = iso(year, month, i + 1)}
         <button type="button" style:grid-column={i === 0 ? offset + 1 : undefined} disabled={key < min || key > max}
           aria-pressed={i + 1 === day} tabindex={i + 1 === day ? 0 : -1}
-          onkeydown={e => navigate(e, 7)} onclick={() => pick(key)}>{i + 1}</button>
+          onkeydown={navigate} onclick={() => pick(key)}>{i + 1}</button>
       {/each}
     </div>
   </div>
@@ -107,7 +109,7 @@
   .years button, .months button { background: var(--surface); }
   button:hover:not(:disabled) { background: var(--tint); }
   button[aria-pressed=true], button[aria-pressed=true]:hover:not(:disabled) { background: var(--violet); color: var(--surface); }
-  @media (max-width: 680px) {
+  @container dates (width < 36rem) {
     .panels { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; background: var(--tint); padding: 3px; border-radius: 9px; }
     .calendar { display: block; margin-top: 10px; }
     .calendar > div:not(.visible), h3 { display: none; }
@@ -115,5 +117,10 @@
     .years button, .months button { min-height: 36px; }
     .days button { min-height: 30px; }
     .weekdays { margin: 5px 0; }
+  }
+  @container dates (width < 14rem) {
+    .years .tiles, .months .tiles { grid-template-columns: repeat(3, 1fr); }
+    .days strong { text-align: center; }
+    .days button { font-size: .8rem; }
   }
 </style>

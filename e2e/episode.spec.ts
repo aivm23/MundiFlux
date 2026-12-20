@@ -61,6 +61,29 @@ test('featured events follow the analysis and group historical episodes in both 
   }
 });
 
+test('the six questions do not depend on the chart selection or a valid comparison link', async ({ page }) => {
+  await page.goto('/es/fx/');
+  const cards = page.getByRole('region', { name: '¿Qué quieres explorar?' }).getByRole('button');
+  await expect(cards).toHaveCount(6);
+  const initial = await cards.allTextContents();
+  await compareFranc(page);
+  await page.getByRole('slider').press('Home');
+  await expect(page).toHaveURL(/at=2015-01-14/);
+  await expect(cards).toHaveText(initial);
+  const invalid = page.url().replace(/edition=.+$/, 'edition=otra');
+  await page.goto(invalid);
+  await expect(page.getByRole('alert')).toContainText('edición');
+  await expect(cards).toHaveText(initial);
+  for (const card of await cards.all()) {
+    await card.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card).toBeFocused();
+    await expect(page).toHaveURL(invalid);
+  }
+  await expect(page.getByRole('slider')).toHaveCount(0);
+});
+
 test('questions keep the comparison and open the real investment form', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/es/fx/');
@@ -78,7 +101,7 @@ test('questions keep the comparison and open the real investment form', async ({
   await expect(launch).toBeInViewport();
   await launch.press('Enter');
   const form = page.getByRole('dialog');
-  await expect(form.getByLabel('Fecha de compra')).toBeFocused();
+  await expect(form.getByRole('button', { name: /Fecha de compra/ })).toBeFocused();
   await expect(form.getByLabel('Inversión inicial en USD')).toBeEditable();
   await expect(form.getByLabel('Valor actual en USD')).toBeEditable();
   await page.keyboard.press('Escape');

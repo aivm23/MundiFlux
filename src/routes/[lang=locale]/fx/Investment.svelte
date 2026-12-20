@@ -7,8 +7,9 @@
   import { ui } from '../../../lib/i18n.ts';
   import { dismissOnBackdrop } from './dismissOnBackdrop.ts';
   import Icon from '../../../lib/Icon.svelte';
+  import DatePicker from './DatePicker.svelte';
 
-  let { sessions }: { sessions: Session[] } = $props();
+  let { sessions, days }: { sessions: Session[]; days: string[] } = $props();
   const { t, date, price, locale, names } = $derived(ui());
   let reference = $state<Currency>('EUR');
   const places = $derived(currencyPlaces(reference));
@@ -24,23 +25,35 @@
   const delta = (value: `${number}`) => signed.format(value).replace('-', '−');
   const change = (value: `${number}`) => percent.format(value).replace('-', '−');
   let dialog: HTMLDialogElement;
-  let purchase: HTMLInputElement;
+  let purchase: HTMLButtonElement;
+  let picker: DatePicker;
   let summary = $state<HTMLElement>();
-  let requested = $state('');
+  let entry = $state.raw<{ requested: string; session: Session }>();
   let initial = $state('');
   let current = $state('');
   let submitted = $state(false);
 
   // Use the full verified edition, not the chart's selected pair or cursor.
   const latest = $derived(sessions.at(-1)!);
-  const days = $derived(sessions.map(s => s.date));
-  const session = $derived.by(() => {
-    if (!submitted) return null;
+  const dateError = $derived(t.purchaseError(date(days[0]), date(latest.date)));
+
+  function preview(requested: string) {
     const index = purchaseSession(days, requested);
-    return index === null ? null : sessions[index];
-  });
+    if (index === null) return { error: dateError };
+    const day = sessions[index];
+    return {
+      summary: requested === day.date ? date(requested) : t.previousRate(date(requested), date(day.date)),
+      apply() {
+        entry = { requested, session: day };
+        submitted = false;
+      }
+    };
+  }
+
   const rate = ({ quotes }: Session) => ({ usdPerEuro: quotes.USD, referencePerEuro: quotes[reference] });
-  const result = $derived(session && liquidation(initial, current, rate(session), rate(latest)));
+  const result = $derived.by(() => submitted && entry
+    ? liquidation(initial, current, rate(entry.session), rate(latest))
+    : null);
 
   async function calculate(event: SubmitEvent) {
     event.preventDefault();
@@ -56,7 +69,8 @@
 
   function clear() {
     reference = 'EUR';
-    requested = initial = current = '';
+    entry = undefined;
+    initial = current = '';
     submitted = false;
   }
 </script>
@@ -74,7 +88,9 @@
   <form method="dialog" autocomplete="off" novalidate onsubmit={calculate}
     oninput={e => { if (e.target instanceof HTMLInputElement) submitted = false; }}>
     <label>{t.purchased}
-      <input type="date" min={sessions[0].date} max={latest.date} required bind:this={purchase} bind:value={requested} />
+      <button class="purchase" type="button" aria-haspopup="dialog" bind:this={purchase} onclick={() => picker.open()}>
+        {entry ? date(entry.requested) : t.chooseDate} <Icon name="calendar" size={17} />
+      </button>
     </label>
     <label>{t.referenceCurrency}
       <select bind:value={reference}>
@@ -84,11 +100,13 @@
     <label>{t.initialUSD}<input inputmode="decimal" required bind:value={initial} /></label>
     <label>{t.currentUSD}<input inputmode="decimal" required bind:value={current} /></label>
     {#if submitted && !result}
-      <p role="alert">{session === null ? t.purchaseError(date(sessions[0].date), date(latest.date)) : t.amountError}</p>
+      <p role="alert">{entry ? t.amountError : dateError}</p>
     {/if}
     <button class="solid" type="submit">{t.calculate}</button>
   </form>
-  {#if result && session}
+  <DatePicker bind:this={picker} min={days[0]} max={latest.date} start={entry?.requested ?? ''} label={t.purchased} {preview} />
+  {#if result && entry}
+    {@const session = entry.session}
     <section aria-labelledby="proceeds" tabindex="-1" bind:this={summary}>
       <div class="proceeds" aria-live="polite">
         <h3 id="proceeds">{t.proceeds}</h3>
@@ -97,7 +115,7 @@
           {t.totalGain}: {delta(result.amount('gain', places))} ({change(result.returnRate)})
         </b>
       </div>
-      {#if requested !== session.date}<p>{t.previousRate(date(requested), date(session.date))}</p>{/if}
+      {#if entry.requested !== session.date}<p>{t.previousRate(date(entry.requested), date(session.date))}</p>{/if}
       <dl>
         <div><dt>{t.entry} · {date(session.date)}</dt><dd>1 USD = {price(exchange(session.quotes, 'USD', reference))} {reference}</dd></div>
         <div><dt>{t.exit} · {date(latest.date)}</dt><dd>1 USD = {price(exchange(latest.quotes, 'USD', reference))} {reference}</dd></div>
@@ -126,7 +144,8 @@
   form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   form > :is(button, p) { grid-column: 1 / -1; }
   label { font-weight: 700; font-size: .86rem; min-width: 0; }
-  input, select { width: 100%; min-width: 0; height: 44px; margin-top: 5px; padding: 0 10px; font-size: 1rem; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface); }
+  .purchase { justify-content: space-between; }
+  input, select, .purchase { width: 100%; min-width: 0; min-height: 44px; margin-top: 5px; padding: 0 10px; font-size: 1rem; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface); }
   [role=alert] { color: var(--fall); margin: 0; }
   section { scroll-margin-top: 76px; margin-top: 18px; border-radius: 12px; overflow-wrap: anywhere; }
   .proceeds { background: var(--tint); border-radius: 12px; padding: 14px 18px; }

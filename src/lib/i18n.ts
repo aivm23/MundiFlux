@@ -34,6 +34,9 @@ function language(lang: 'es' | 'en') {
         'Enter zero or a positive amount with no thousands separators and up to two decimal places.'),
       limit: text('El importe máximo es 90071992547409,91.', 'The maximum amount is 90071992547409.91.'),
       reference: text('Referencias del BCE', 'ECB reference rates'),
+      date: text('Fecha de referencia', 'Reference date'),
+      changeDate: text('Cambiar fecha', 'Change date'),
+      noRate: text('Fecha sin referencia del BCE. Elige otro día.', 'There is no reference rate for this date. Choose another day.'),
       note: text('Cambio orientativo, sin comisiones. El importe no se envía ni se guarda.',
         'Indicative rate, excluding fees. Your amount is never sent or saved.')
     },
@@ -386,6 +389,8 @@ function language(lang: 'es' | 'en') {
 
     dates: text('Fechas', 'Dates'),
     choose: text('Elegir fechas', 'Choose dates'),
+    chooseDate: text('Elegir fecha', 'Choose date'),
+    applyDate: text('Aplicar fecha', 'Apply date'),
     available: text('Histórico', 'Available dates'),
     from: text('Desde', 'From'),
     until: text('Hasta', 'To'),

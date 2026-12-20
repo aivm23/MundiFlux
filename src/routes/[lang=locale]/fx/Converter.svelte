@@ -4,15 +4,28 @@
   import { ui } from '../../../lib/i18n.ts';
   import { amountPattern, convert } from '../../../lib/money.ts';
   import type { Pair } from '../../../lib/view.ts';
+  import Icon from '../../../lib/Icon.svelte';
   import CurrencyPair from './CurrencyPair.svelte';
+  import DatePicker from './DatePicker.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
 
-  let { pair, session, onclose }: { pair: Pair; session: Session; onclose: () => void } = $props();
+  let { pair, days, sessions, onclose }: {
+    pair: Pair; days: string[]; sessions: Session[]; onclose: () => void;
+  } = $props();
   const { t, date, locale, price } = $derived(ui());
   const { from, to } = $derived(pair);
   const errorId = $props.id();
   let input = $state<HTMLInputElement>();
   let amount = $state('');
+  let picker: DatePicker;
+  let session = $derived(sessions.at(-1)!);
+
+  function preview(day: string) {
+    const index = days.indexOf(day);
+    if (index < 0) return { error: t.converter.noRate };
+    return { summary: date(day), apply: () => session = sessions[index] };
+  }
+
   const result = $derived(convert(amount, session.quotes, from, to));
   const invalid = $derived(amount.trim() !== '' && result === null);
   const money = $derived(new Intl.NumberFormat(locale, {
@@ -22,7 +35,13 @@
 
 <ReadingDialog title={t.converter.title} {onclose} initialFocus={input}>
   <div class="converter">
-    <span class="reference">{t.converter.reference} · <time datetime={session.date}>{date(session.date)}</time></span>
+    <div class="reference">
+      <span>{t.converter.reference} · <time datetime={session.date}>{date(session.date)}</time></span>
+      <button aria-haspopup="dialog" onclick={() => picker.open()}>
+        <Icon name="calendar" size={16} />{t.converter.changeDate}
+      </button>
+    </div>
+    <DatePicker bind:this={picker} min={days[0]} max={days.at(-1)!} start={session.date} label={t.converter.date} {preview} />
     <CurrencyPair {pair} onchange={next => pair = next} />
     <label>{t.converter.amount} {from}
       <input inputmode="decimal" autocomplete="off" bind:this={input} bind:value={amount}
@@ -49,6 +68,9 @@
     gap: 18px; overflow-wrap: anywhere;
   }
   .reference, .error, small { color: var(--muted); font-size: .88rem; }
+  .reference { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; }
+  .reference button { color: var(--violet); min-height: 36px; }
+  .reference button:hover { text-decoration: underline; text-underline-offset: 3px; }
   .converter :global(.pickers) { justify-content: space-between; gap: 4px; }
   label, .result { display: grid; gap: 6px; font-weight: 700; }
   input {
