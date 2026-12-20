@@ -18,6 +18,7 @@
   import ReadingDialog from './ReadingDialog.svelte';
 
   let effectiveOpen = $state(false);
+  let pricesOpen = $state(false);
   let investment = $state<Investment>();
   let { data }: PageProps = $props();
   const { lang, t, date, index, price } = $derived(ui());
@@ -165,9 +166,14 @@
           <span>{t.asOf} <time datetime={data.end}>{date(data.end)}</time></span>
         </div>
         {#if fragment !== undefined}
-          <button class="jump" aria-haspopup="dialog" onclick={() => effectiveOpen = true}>
-            <Icon name="table" size={16} />{t.effective.open}
-          </button>
+          <div class="monthly">
+            <button class="jump" aria-haspopup="dialog" onclick={() => effectiveOpen = true}>
+              <Icon name="table" size={16} />{t.effective.open}
+            </button>
+            <button class="jump" aria-haspopup="dialog" onclick={() => pricesOpen = true}>
+              <Icon name="book" size={16} />{t.prices.open}
+            </button>
+          </div>
         {/if}
         {#if selected}
           <button class="jump" onclick={showQuestions}>
@@ -232,6 +238,17 @@
       <img src={dark ? '/aivm23-logo.svg' : '/aivm23-logo-fondo-claro.svg'} alt="aivm23" width="110" height="22" />
     </a>
   </footer>
+  {#if pricesOpen}
+    <ReadingDialog title={t.prices.title} onclose={() => pricesOpen = false}>
+      {#await import('./BilateralPrices.svelte')}
+        <p role="status">{t.prices.loading}</p>
+      {:then { default: BilateralPrices }}
+        <BilateralPrices />
+      {:catch}
+        <p role="alert">{t.prices.unavailable}</p>
+      {/await}
+    </ReadingDialog>
+  {/if}
   {#if effectiveOpen}
     <ReadingDialog title={t.effective.title} onclose={() => effectiveOpen = false}>
       {#await import('./EffectiveRates.svelte')}

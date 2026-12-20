@@ -24,6 +24,41 @@ function language(lang: 'es' | 'en') {
     questions: text('Preguntas', 'Questions'),
     exploreQuestions: text('¿Qué quieres explorar?', 'What would you like to explore?'),
     analysisQuestion: text('¿Cómo se movieron las once divisas?', 'How did the eleven currencies move?'),
+    prices: {
+      open: text('EUR/SEK y precios', 'EUR/SEK and prices'),
+      title: text('EUR/SEK: cambio nominal y real', 'EUR/SEK: nominal and real changes'),
+      loading: text('Cargando el cambio y los precios…', 'Loading exchange rates and prices…'),
+      unavailable: text('No se pudo cargar la comparación EUR/SEK.', 'Could not load the EUR/SEK comparison.'),
+      average: text('Medias mensuales', 'Monthly averages'),
+      nominal: text('Nominal', 'Nominal'),
+      real: text('Real', 'Real'),
+      explanation: text(
+        'El euro se apreció frente a la corona sueca. Como los precios subieron más en Suecia que en la zona euro, la apreciación real fue menor que la nominal.',
+        'The euro gained against the Swedish krona. Prices rose faster in Sweden than in the euro area, so the gain was smaller after adjusting for prices.'),
+      hicp: text('Índice de precios de consumo armonizado (IPCA)', 'Harmonised index of consumer prices (HICP)'),
+      area: text('Economía', 'Economy'),
+      euroArea: text('Zona euro', 'Euro area'),
+      sweden: text('Suecia', 'Sweden'),
+      variation: text('Variación', 'Change'),
+      method: text('Cómo se calcula el cambio real', 'How the real change is calculated'),
+      inputs: text(
+        'El cambio nominal compara las medias mensuales de coronas por euro, no los cierres. Usamos el IPCA general sin ajuste estacional.',
+        'The nominal change compares monthly averages of kronor per euro, not closing rates. We use the all-items HICP without seasonal adjustment.'),
+      adjustment: text(
+        'Para cada serie dividimos el dato de septiembre por el de agosto. Multiplicamos el factor nominal por el de precios de la zona euro y dividimos por el de Suecia. Restamos uno y expresamos el resultado en porcentaje. Solo redondeamos al mostrarlo.',
+        'For each series we divide the September value by the August value. We multiply the nominal factor by the euro area price factor and divide by the Swedish price factor. We subtract one and express the result as a percentage. We round only for display.'),
+      scope: text(
+        'Este cálculo bilateral no mide el poder adquisitivo interno ni compara el euro con la cesta MF11 o con la del BIS. No es una recomendación de inversión.',
+        'This bilateral calculation measures neither domestic purchasing power nor performance against MF11 or the BIS basket. It is not investment advice.'),
+      revisions: text(
+        'Es una lectura retrospectiva con revisiones posteriores a septiembre. Eurostat no se responsabiliza del cálculo ni de su interpretación.',
+        'This retrospective comparison includes revisions made after September. Eurostat is not responsible for the calculation or its interpretation.'),
+      terms: text('Condiciones de Eurostat', 'Eurostat terms of use'),
+      rates: text('Tipos de cambio', 'Exchange rates'),
+      index: text('IPCA', 'HICP'),
+      captured: text('Consulta del', 'Retrieved on'),
+      credit: text('Cálculos de MundiFlux', 'Calculations by MundiFlux')
+    },
     effective: {
       open: text('Tipos efectivos', 'Effective exchange rates'),
       title: text('Tipos de cambio efectivos del BIS', 'BIS effective exchange rates'),

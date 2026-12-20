@@ -46,6 +46,10 @@ nav button { color: var(--muted); }
 .heading, .between, footer { justify-content: space-between; }
 .heading { padding: 38px 0 34px; gap: 12px; }
 .references { display: flex; align-items: center; justify-content: flex-end; gap: 4px 14px; flex-wrap: wrap; }
+.monthly { display: flex; gap: inherit; text-wrap: balance; }
+@media (max-width: 520px) {
+  .monthly { flex-basis: 100%; }
+}
 .jump { color: var(--muted); font-size: .85rem; gap: 4px; min-height: 44px; }
 h1 { font-size: clamp(2rem, 2.9vw, 2.7rem); font-weight: 750; letter-spacing: -.055em; line-height: 1.16; }
 h2 { font-size: 1.4rem; font-weight: 780; letter-spacing: -.04em; }

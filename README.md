@@ -6,9 +6,10 @@ MundiFlux es un observatorio de divisas de código abierto. Permite comparar onc
 
 **[Abrir el explorador en español](https://mundiflux.com/es/fx/)** · [English](https://mundiflux.com/en/fx/)
 
-## Tres formas de leer el mercado
+## Cuatro formas de leer el mercado
 
 - **De una moneda a otra.** Elige un par y dos fechas para ver cuánto cambió su tipo de cambio. En la matriz de cruces puedes comparar los 110 pares posibles sin perder el período elegido.
+- **Con y sin ajuste por precios.** Abre **EUR/SEK y precios**. De agosto a septiembre de 2026, el euro se apreció un 1,90 % frente a la corona sueca. Al tener en cuenta la evolución de los precios en las dos economías, la apreciación fue del 1,56 %.
 - **Frente al conjunto.** El índice MF11 compara cada moneda con la misma cesta de once divisas. Todas las curvas parten de 100, de modo que puedes ver cuáles ganaron o perdieron terreno durante el período.
 - **Frente a los socios comerciales.** Abre **Tipos efectivos** y elige dos meses. Compara el cambio nominal de cada divisa con su cambio real, ajustado por los precios relativos de consumo. Los [índices mensuales del BIS](https://data.bis.org/topics/EER) usan pesos comerciales propios de cada economía, no la cesta de MF11.
 
@@ -29,6 +30,8 @@ En **¿Qué quieres explorar?**, abre **Ver mosaico**. Elige un bloque o una fil
 La comparación diaria utiliza los [tipos de referencia del Banco Central Europeo](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). La fecha del explorador indica la última sesión común disponible. No son cotizaciones en tiempo real ni precios de compraventa.
 
 Los cruces y los índices diarios MF11 son cálculos de MundiFlux, no estadísticas oficiales del BCE. Se calculan en tu navegador. En **Metodología** puedes consultar cómo se obtienen los resultados y descargar los archivos originales. Las variaciones diarias reflejan tipos de cambio nominales, no movimientos de capital ni rentabilidades de inversión.
+
+El ejemplo EUR/SEK usa las medias mensuales del cambio y los índices de precios de consumo armonizados de la [consulta de Eurostat del 20 de diciembre de 2026](docs/05a-api-evidence.md#eurostat-del-tipo-nominal-al-real-bilateral). El ajuste bilateral es un cálculo retrospectivo de MundiFlux, no un índice oficial.
 
 Los tipos efectivos proceden del Banco de Pagos Internacionales (BIS). La [consulta del 19 de diciembre de 2026](docs/05a-api-evidence.md#bis-tipos-efectivos-y-precios-de-las-once-economías) cubre de abril de 2005 a noviembre de 2026 y puede incluir revisiones. MundiFlux calcula los cambios entre meses. Las traducciones no son oficiales del BIS y los datos conservan las [condiciones del BIS](https://data.bis.org/help/legal).
 
