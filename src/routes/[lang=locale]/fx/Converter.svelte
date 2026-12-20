@@ -72,6 +72,8 @@
   .reference button { color: var(--violet); min-height: 36px; }
   .reference button:hover { text-decoration: underline; text-underline-offset: 3px; }
   .converter :global(.pickers) { justify-content: space-between; gap: 4px; }
+  /* WebKit can propagate the native option width after the date dialog closes. */
+  .converter :global(.picker) { overflow: clip; }
   label, .result { display: grid; gap: 6px; font-weight: 700; }
   input {
     width: 100%; min-width: 0; padding: 8px 12px; background: var(--raised);

@@ -43,6 +43,8 @@ for (const lang of ['es', 'en']) {
     await to.selectOption('CAD');
     await amount.fill(es ? '1234,56' : '1234.56');
     const current = await output.innerText();
+    await page.evaluate(() => document.documentElement.style.fontSize = '200%');
+    const overflow = () => dialog.evaluate(el => el.scrollWidth - el.clientWidth);
 
     const changeDate = dialog.getByRole('button', { name: es ? 'Cambiar fecha' : 'Change date' });
     await changeDate.click();
@@ -55,6 +57,7 @@ for (const lang of ['es', 'en']) {
     await expect(picker.getByRole('status')).toContainText(es ? 'sin referencia' : 'no reference rate');
     await page.keyboard.press('Escape');
     await expect(changeDate).toBeFocused();
+    expect(await overflow()).toBe(0);
     await expect(output).toHaveText(current);
     await expect(dialog.locator('time')).toHaveText(latest);
 
@@ -67,6 +70,7 @@ for (const lang of ['es', 'en']) {
     await expect(field).toHaveValue('2015-01-15');
     await apply.click();
     await expect(changeDate).toBeFocused();
+    expect(await overflow()).toBe(0);
     await expect(dialog.locator('time')).toHaveText(es ? '15 ene 2015' : '15 Jan 2015');
     await expect(amount).toHaveValue(es ? '1234,56' : '1234.56');
     await expect(output).toHaveText(es ? '1.460,95 CAD' : 'CAD 1,460.95');
