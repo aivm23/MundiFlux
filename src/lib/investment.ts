@@ -1,4 +1,5 @@
 import { units } from './fx.ts';
+import { amount, decimal, fraction } from './money.ts';
 import { isTargetSession } from './target.ts';
 import { inEdition } from './view.ts';
 
@@ -16,35 +17,11 @@ export function purchaseSession(days: string[], requested: string) {
 // Keep both ECB quotes: their ratio may have no finite decimal expansion.
 type Rate = number | { usdPerEuro: string; referencePerEuro?: string };
 
-// Preserve decimal inputs without rounding intermediate values or inverting a float.
-function fraction(value: number) {
-  const [mantissa, exponent = '0'] = String(value).split('e');
-  const [whole, decimals = ''] = mantissa.split('.');
-  const scale = decimals.length - Number(exponent);
-  return [BigInt(whole + decimals) * 10n ** BigInt(Math.max(0, -scale)), 10n ** BigInt(Math.max(0, scale))];
-}
-
 function rate(value: Rate) {
   if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? fraction(value) : null;
   const reference = units(value.referencePerEuro ?? '1');
   const usd = units(value.usdPerEuro);
   return reference > 0n && usd > 0n ? [reference, usd] : null;
-}
-
-function amount(value: string | number) {
-  if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? fraction(value) : null;
-  const input = value.trim();
-  if (!/^(?:\d+|\d*[.,]\d{1,2})$/.test(input)) return null;
-  const [integer, decimals = ''] = input.split(/[.,]/);
-  const n = Number(integer + decimals.padEnd(2, '0'));
-  return Number.isSafeInteger(n) ? [BigInt(n), 100n] : null;
-}
-
-// Signed decimal for Intl, rounded once with ties away from zero.
-function decimal(n: bigint, d: bigint, places: 0 | 2 | 4) {
-  const magnitude = (n < 0n ? -n : n) * 10n ** BigInt(places);
-  const rounded = (2n * magnitude + d) / (2n * d);
-  return `${n < 0n ? -rounded : rounded}e-${places}` as `${number}`;
 }
 
 export function liquidation(initial: string | number, current: string | number, entry: Rate, exit: Rate) {

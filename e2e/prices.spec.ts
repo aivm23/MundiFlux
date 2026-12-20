@@ -17,12 +17,15 @@ test('EUR/SEK starts the next row of questions without an extra shortcut above t
     await page.setViewportSize({ width, height: 820 });
     const slots = await questions.locator('.options > *').evaluateAll(elements =>
       elements.map(el => el.getBoundingClientRect().toJSON()));
-    expect(slots).toHaveLength(5);
+    expect(slots).toHaveLength(6);
     expect(new Set(slots.map(slot => slot.left)).size).toBe(columns);
     expect(slots[4].top).toBeGreaterThan(slots[3].top);
     expect(slots[4].left).toBe(slots[0].left);
     expect(slots[4].width).toBe(slots[0].width);
     await expect(questions.getByRole('button').nth(4)).toHaveAccessibleName(/EUR\/SEK and prices/);
+    await expect(questions.getByRole('button').nth(5)).toHaveAccessibleName(/Convert currencies/);
+    expect(slots[5].left).toBe(slots[1].left);
+    expect(slots[5].top).toBe(columns === 1 ? slots[4].bottom : slots[4].top);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 });
@@ -123,6 +126,7 @@ test('the price comparison fits a phone and needs neither the ECB archive nor an
   const origin = new URL(page.url()).origin;
   page.on('request', request => { if (new URL(request.url()).origin !== origin) external.push(request.url()); });
   await expect(page.getByRole('alert')).toContainText('ECB archive');
+  await expect(page.getByRole('button', { name: /Convert currencies/ })).toHaveCount(0);
   const launch = page.getByRole('button', { name: 'EUR/SEK and prices' });
   await expect(launch).toBeVisible();
   const bis = page.getByRole('button', { name: 'Effective exchange rates' });

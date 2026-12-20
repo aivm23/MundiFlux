@@ -3,10 +3,11 @@
   import { afterNavigate } from '$app/navigation';
   import { currencies, exchange, levels, ranking, type Currency } from '../../../lib/fx.ts';
   import type { Session } from '../../../lib/ecb.ts';
-  import { normalizeEnd, periods, startOf, type Selection } from '../../../lib/view.ts';
+  import { normalizeEnd, periods, startOf, withCurrency, type Selection } from '../../../lib/view.ts';
   import { ui } from '../../../lib/i18n.ts';
   import Flag from '../../../lib/Flag.svelte';
   import Icon from '../../../lib/Icon.svelte';
+  import CurrencyPair from './CurrencyPair.svelte';
   import Plot from './Plot.svelte';
   import DateRange from './DateRange.svelte';
   import Crosses from './Crosses.svelte';
@@ -130,22 +131,7 @@
     // Only a local pause can keep the frame. Back may restore another pair on the same day.
     if (type !== 'goto' || speed || frame !== selected.at) clearPreview();
   });
-
-  function setCurrency(side: 'from' | 'to', code: Currency) {
-    if (code === (side === 'from' ? to : from)) select({ from: to, to: from });
-    else select({ [side]: code });
-  }
 </script>
-
-{#snippet picker(side: 'from' | 'to', code: Currency)}
-  <div class="picker">
-    <Flag {code} size={30} /><b>{code}</b><Icon name="down" />
-    <select aria-label={side === 'from' ? t.fromCurrency : t.toCurrency} value={code}
-      onchange={e => setCurrency(side, e.currentTarget.value as Currency)}>
-      {#each currencies as c}<option value={c}>{c} · {names.of(c)}</option>{/each}
-    </select>
-  </div>
-{/snippet}
 
 <svelte:window onhashchange={clearPreview} />
 <svelte:document onvisibilitychange={() => { if (document.hidden) stopPlayback(); }} />
@@ -153,11 +139,7 @@
 <div class="board" class:crosses={selected.crosses}>
   <section class="studio" aria-label={t.comparator}>
     <div class="pair">
-      <div class="pickers">
-        {@render picker('from', from)}
-        <button class="swap" aria-label={t.swap} onclick={() => select({ from: to, to: from })}><Icon name="swap" size={20}/></button>
-        {@render picker('to', to)}
-      </div>
+      <CurrencyPair pair={selected} onchange={select} />
       <div class="quote">
         <strong data-testid="rate">1 {from} = {price(rate)} {to}</strong>
         <b class="change" data-testid="change" class:loss={factor < 1}>{change(factor)}</b>
@@ -264,7 +246,7 @@
             <tr class:first={code === from} class:second={code === to}>
               <td>{row.rank}</td>
               <th scope="row">
-                <button title={names.of(code)} aria-label="{t.compare} {code}" onclick={() => setCurrency('from', code)}
+                <button title={names.of(code)} aria-label="{t.compare} {code}" onclick={() => select(withCurrency(selected, 'from', code))}
                   onmouseenter={() => highlight = code} onmouseleave={() => highlight = undefined}
                   onfocus={() => highlight = code} onblur={() => highlight = undefined}>
                   <Flag {code}/>{code}

@@ -3,6 +3,7 @@
   import type { Session } from '../../../lib/ecb.ts';
   import { currencies, exchange, type Currency } from '../../../lib/fx.ts';
   import { liquidation, purchaseSession } from '../../../lib/investment.ts';
+  import { currencyPlaces } from '../../../lib/money.ts';
   import { ui } from '../../../lib/i18n.ts';
   import { dismissOnBackdrop } from './dismissOnBackdrop.ts';
   import Icon from '../../../lib/Icon.svelte';
@@ -10,7 +11,7 @@
   let { sessions }: { sessions: Session[] } = $props();
   const { t, date, price, locale, names } = $derived(ui());
   let reference = $state<Currency>('EUR');
-  const places = $derived(reference === 'JPY' ? 0 : 2);
+  const places = $derived(currencyPlaces(reference));
   const money = $derived({
     style: 'currency', currency: reference, useGrouping: 'always',
     currencyDisplay: reference === 'EUR' ? 'symbol' : 'code'

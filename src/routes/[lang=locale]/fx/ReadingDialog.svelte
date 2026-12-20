@@ -4,7 +4,9 @@
   import { ui } from '../../../lib/i18n.ts';
   import { dismissOnBackdrop } from './dismissOnBackdrop.ts';
 
-  let { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } = $props();
+  let { title, onclose, children, initialFocus }: {
+    title: string; onclose: () => void; children: Snippet; initialFocus?: HTMLElement;
+  } = $props();
   const id = $props.id();
   const { t } = $derived(ui());
   let dialog: HTMLDialogElement;
@@ -12,7 +14,7 @@
 
   onMount(() => {
     dialog.showModal();
-    heading.focus();
+    (initialFocus ?? heading).focus();
   });
 </script>
 

@@ -76,6 +76,8 @@ test('the current view has a heading and Tab exits after moving across the diago
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: /EUR\/SEK y precios/ })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: /Convertir divisas/ })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Banco Central Europeo' })).toBeFocused();
 });
 

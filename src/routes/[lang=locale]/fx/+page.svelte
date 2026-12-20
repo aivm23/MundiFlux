@@ -190,7 +190,7 @@
     {#if manualLink}<label>{t.manual} <input readonly value={manualLink} onfocus={e => e.currentTarget.select()} /></label>{/if}
     {#if selected}
       <Explorer {sessions} {days} {selected} {choose} explain={() => method.showModal()} />
-      <Questions {days} {sessions} invest={() => investment?.open()} prices={() => pricesOpen = true} />
+      <Questions {days} {sessions} {selected} invest={() => investment?.open()} prices={() => pricesOpen = true} />
     {:else if failed || sessions.length}
       <div class="notice">
         <p role="alert">{failed ? t.failed : t.invalid}</p>

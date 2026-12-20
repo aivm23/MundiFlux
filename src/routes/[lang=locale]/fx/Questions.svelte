@@ -3,17 +3,20 @@
   import { cofer } from '../../../lib/reserves.ts';
   import Reserves from './Reserves.svelte';
   import type { Session } from '../../../lib/ecb.ts';
+  import type { Selection } from '../../../lib/view.ts';
+  import Converter from './Converter.svelte';
   import Episode from './Episode.svelte';
   import { ui } from '../../../lib/i18n.ts';
   import Icon from '../../../lib/Icon.svelte';
   import PortfolioExample from './PortfolioExample.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
 
-  let { days, sessions, invest, prices }: {
-    days: string[]; sessions: Session[]; invest: () => void; prices: () => void;
+  let { days, sessions, selected, invest, prices }: {
+    days: string[]; sessions: Session[]; selected: Selection; invest: () => void; prices: () => void;
   } = $props();
   const events = $derived(featuredEvents(days));
-  const { t } = $derived(ui());
+  const { t, date } = $derived(ui());
+  let conversion = $state.raw<Selection>();
   let episode = $state<number>();
   const tabs: HTMLButtonElement[] = [];
   let example = $state(false);
@@ -76,7 +79,16 @@
       <span>{t.prices.index} · Eurostat</span>
       <span class="action">{t.showExample} <Icon name="next" size={15} /></span>
     </button>
+    <button aria-haspopup="dialog" onclick={() => conversion = selected}>
+      <span class="category"><Icon name="swap" />{t.converter.title}</span>
+      <b>{t.converter.question}</b>
+      <span>{selected.from} → {selected.to} · {date(days[selected.at])}</span>
+      <span class="action">{t.converter.open} <Icon name="next" size={15} /></span>
+    </button>
   </div>
+  {#if conversion}
+    <Converter pair={conversion} session={sessions[conversion.at]} onclose={() => conversion = undefined} />
+  {/if}
   {#if episode !== undefined}
     <ReadingDialog title={t.events} onclose={() => episode = undefined}>
       <div role="tablist" aria-label={t.episode}>

@@ -24,6 +24,18 @@ function language(lang: 'es' | 'en') {
     questions: text('Preguntas', 'Questions'),
     exploreQuestions: text('¿Qué quieres explorar?', 'What would you like to explore?'),
     analysisQuestion: text('¿Cómo se movieron las once divisas?', 'How did the eleven currencies move?'),
+    converter: {
+      title: text('Convertir divisas', 'Convert currencies'),
+      question: text('¿Cuánto vale un importe en otra moneda?', 'What is an amount worth in another currency?'),
+      open: text('Abrir conversor', 'Open converter'),
+      amount: text('Importe en', 'Amount in'),
+      result: text('Equivalente', 'Equivalent'),
+      error: text('Usa un importe de cero o más, sin separadores de miles y con dos decimales como máximo.',
+        'Enter zero or a positive amount with no thousands separators and up to two decimal places.'),
+      reference: text('Referencias del BCE', 'ECB reference rates'),
+      note: text('Cambio orientativo, sin comisiones. El importe no se envía ni se guarda.',
+        'Indicative rate, excluding fees. Your amount is never sent or saved.')
+    },
     prices: {
       open: text('EUR/SEK y precios', 'EUR/SEK and prices'),
       question: text('¿Cuánto se apreció el euro en términos reales?', 'How much did the euro gain in real terms?'),

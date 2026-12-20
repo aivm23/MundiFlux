@@ -4,6 +4,14 @@ export type Selection = { from: Currency; to: Currency; base: number; end?: numb
 export const periods = ['1M', '6M', '1A', '5A', '10A', 'Máx.'] as const;
 export type Period = typeof periods[number];
 
+export type Pair = Pick<Selection, 'from' | 'to'>;
+
+// Choosing the other side swaps the pair instead of comparing a currency with itself.
+export function withCurrency({ from, to }: Pair, side: keyof Pair, code: Currency): Pair {
+  if (code === (side === 'from' ? to : from)) return { from: to, to: from };
+  return { from, to, [side]: code };
+}
+
 export function startOf(days: string[], period: Period) {
   if (period === 'Máx.') return 0;
   const target = new Date(days.at(-1)!);

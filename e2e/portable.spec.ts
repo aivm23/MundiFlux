@@ -97,6 +97,9 @@ test('the static policy permits only the local app and the build’s own inline 
     const announcements = page.locator('#svelte-announcer');
     await expect(announcements).toHaveAttribute('aria-live', 'assertive');
     await expect(announcements).toHaveCSS('clip-path', 'inset(50%)');
+    await page.getByRole('button', { name: /Convertir divisas/ }).click();
+    await expect(page.getByRole('dialog').getByRole('textbox')).toBeFocused();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Cruces', exact: true }).click();
     await expect(page.getByRole('table', { name: /Matriz de cruces/ }).getByRole('button')).toHaveCount(110);
     await page.goto('/en/fx/');
