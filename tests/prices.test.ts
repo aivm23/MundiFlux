@@ -82,3 +82,59 @@ test('a revised base changes the calculation only at its own cutoff, never retro
   expect(realChange(updated, february, march, release, 'producer')).toEqual(
     realChange(panel, february, march, release, 'producer'));
 });
+
+// Eurostat extracts, sources and capture times: docs/05a-api-evidence.md, “Precios”.
+const september = '2026-09';
+const revisedEuroArea = { month: september, level: 104.32, firstSeenAt: new Date('2026-12-19T23:09:48.437Z') };
+
+test('the September euro area HICP changes only at the flash, full and revised cutoffs', () => {
+  // In this prc_hicp_fpd response FIN precedes FLS, unlike the publication order.
+  const index = { FIN: 0, FLS: 1 };
+  const values = [104.31, 104.30];
+  const firstSeenAt = new Date('2026-12-19T23:09:47.565Z');
+  // Model the day after each announcement, not an official release timestamp.
+  const flash = new Date('2026-10-03T00:00:00Z');
+  const full = new Date('2026-10-17T00:00:00Z');
+  const history = [
+    { month: september, level: values[index.FLS], firstSeenAt, publishedAt: flash },
+    { month: september, level: values[index.FIN], firstSeenAt, publishedAt: full },
+    revisedEuroArea
+  ];
+  const expected = [
+    { level: 104.30, availableAt: flash },
+    { level: 104.31, availableAt: full },
+    { level: 104.32, availableAt: revisedEuroArea.firstSeenAt }
+  ];
+  for (const rows of [history, history.toReversed()]) {
+    for (const [i, next] of expected.entries()) {
+      const at = next.availableAt;
+      expect(knownLevel(rows, september, before(at), 'producer')).toEqual(expected[i - 1] ?? null);
+      expect(knownLevel(rows, september, at, 'producer')).toEqual(next);
+      expect(knownLevel(rows, september, before(at), 'mundiflux')).toBeNull();
+      expect(knownLevel(rows, september, at, 'mundiflux')).toBeNull();
+    }
+  }
+});
+
+test('the EUR/SEK change adjusted for both HICPs becomes available at the last Eurostat capture', () => {
+  const august = '2026-08';
+  const ratesSeen = new Date('2026-12-20T07:48:05.615Z');
+  const pricesSeen = new Date('2026-12-20T07:48:06.347Z');
+  const data = {
+    fx: [
+      { month: august, level: 11.0232, firstSeenAt: ratesSeen },
+      { month: september, level: 11.2329, firstSeenAt: ratesSeen }
+    ],
+    domesticCpi: [{ month: august, level: 103.69, firstSeenAt: pricesSeen }, revisedEuroArea],
+    partnerCpi: [
+      { month: august, level: 100.52, firstSeenAt: pricesSeen },
+      { month: september, level: 101.47, firstSeenAt: pricesSeen }
+    ]
+  };
+  expect(realChange(data, august, september, before(pricesSeen), 'producer')).toBeNull();
+  expect(realChange(data, august, september, pricesSeen, 'mundiflux')).toBeNull();
+  const result = realChange(data, august, september, pricesSeen, 'producer')!;
+  expect(result.availableAt).toEqual(pricesSeen);
+  expect(result.nominal).toBeCloseTo(0.019023514043109079, 12);
+  expect(result.real).toBeCloseTo(0.015616455620927865, 12);
+});

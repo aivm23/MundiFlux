@@ -138,6 +138,32 @@ Leer `dimension.release.category.index`: `FIN` ocupa la posición 0 y `FLS` la 1
 
 Para ensayar los cortes de `knownLevel` se usaron **límites de prueba**, no horas oficiales del índice: las 00:00 UTC del día siguiente a cada comunicado y la captura de la serie vigente. Un milisegundo antes y justo en cada límite se obtuvo, respectivamente, `sin dato → 104,30`, `104,30 → 104,31` y `104,31 → 104,32`, incluso al invertir el orden de entrada. Estas fechas no acreditan cuándo el BIS difundió su propio índice.
 
+La [prueba sin conexión](../tests/prices.test.ts) conserva las tres cifras. Usa la captura del 19/12 a las 23:09:47.565 UTC para `FLS` y `FIN`, y simula su difusión en los dos límites de octubre. Para 104,32 no supone ninguna fecha de publicación. En los seis cortes la perspectiva de MundiFlux no devuelve un valor: la aplicación no ha publicado estos IPCA.
+
+### Eurostat: del tipo nominal al real bilateral
+
+**De agosto a septiembre de 2026, el euro se apreció un 1,90 % frente a la corona sueca y un 1,56 % en términos reales.** El IPCA aumentó más en Suecia que en la zona euro (0,95 % frente a 0,61 %). La comparación usa dos meses completos y los índices generales armonizados de ambas economías. No mide el tipo efectivo frente a una cesta comercial.
+
+| Serie de Eurostat | Agosto | Septiembre | Captura del ensayo (UTC, 20/12/2026) |
+|---|---:|---:|---|
+| [SEK por EUR](https://ec.europa.eu/eurostat/databrowser/view/ert_bil_eur_m/default/table?lang=en), `AVG`, `NAC` | 11,0232 | 11,2329 | 07:48:05.615 |
+| [IPCA](https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table?lang=en) zona euro `EA` | 103,69 | 104,32 | 07:48:06.347 |
+| IPCA Suecia `SE` | 100,52 | 101,47 | 07:48:06.347 |
+
+Consultas del 20/12/2026:
+
+```text
+https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ert_bil_eur_m?currency=SEK&statinfo=AVG&sinceTimePeriod=2026-08&untilTimePeriod=2026-09
+https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr?geo=EA&geo=SE&coicop18=TOTAL&unit=I25&sinceTimePeriod=2026-08&untilTimePeriod=2026-09
+```
+
+- **Cambio.** Son [promedios mensuales](https://ec.europa.eu/eurostat/cache/metadata/en/ert_bil_eur_esms.htm), no cotizaciones de cierre. Las medias aritméticas de las referencias del BCE (21 en agosto y 22 en septiembre) coinciden con los promedios de Eurostat a cuatro decimales.
+- **Precios.** Los códigos `TOTAL` e `I25` identifican el índice general con base 2025=100, [sin ajuste estacional](https://ec.europa.eu/eurostat/cache/metadata/en/prc_hicp_esms.htm#adjustment). Se conserva la primera captura de 104,32 del 19/12; la nueva lectura no retrasa su disponibilidad.
+- **Cálculo.** Con los niveles publicados, `11,2329 / 11,0232 − 1` da la variación nominal. La real es `(11,2329 × 104,32 × 100,52) / (11,0232 × 103,69 × 101,47) − 1`. Se contrastaron ambas con aritmética decimal de 50 cifras, sin redondear los factores intermedios.
+- **Disponibilidad.** Un milisegundo antes de la última captura necesaria no hay cálculo. A las 07:48:06.347 UTC ya se reúnen los seis niveles en el piloto. Es un límite conservador del ensayo, no la fecha de difusión oficial ni de publicación en MundiFlux.
+
+Fuente de los extractos: Eurostat, [primeras publicaciones del IPCA](https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_fpd/default/table?lang=en), IPCA mensual y tipos de cambio, consultas del 19 y 20/12/2026. [Condiciones de reutilización](https://ec.europa.eu/eurostat/help/copyright-notice). MundiFlux selecciona los datos y calcula las variaciones; Eurostat no es responsable de estos cálculos ni de su interpretación.
+
 ## Posiciones y títulos
 
 ```text
