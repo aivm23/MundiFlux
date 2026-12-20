@@ -1,6 +1,25 @@
 import { expect, test } from '@playwright/test';
 import { compareFranc } from './franc';
 
+function saleLayout(el: Element) {
+  const box = el.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const visible = [box.top + 1, box.bottom - 1].every(y => el.contains(document.elementFromPoint(x, y)));
+  const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const lines = new Map<number, string>();
+  while (nodes.nextNode()) {
+    const node = nodes.currentNode;
+    for (const { index } of node.textContent!.matchAll(/[\d.,]/g)) {
+      range.setStart(node, index);
+      range.setEnd(node, index + 1);
+      const y = range.getBoundingClientRect().top;
+      lines.set(y, (lines.get(y) ?? '') + range.toString());
+    }
+  }
+  return { visible, lines: [...lines.values()] };
+}
+
 test('settlement recalculates the valuation but changing the asset clears only the amounts', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/es/fx/');
@@ -56,20 +75,33 @@ test('settlement recalculates the valuation but changing the asset clears only t
   await expect(paid).toHaveValue('');
   await expect(held).toHaveValue('');
   await currency.selectOption('SEK');
+  await page.evaluate(() => document.documentElement.style.fontSize = '200%');
   await paid.fill('10000');
   await held.fill('12000');
   await held.press('Enter');
   await expect(result).toContainText('1 GBP = 12,724 SEK');
   await expect(result).toContainText('127.244,98 SEK');
-  await expect(result.locator('strong')).toHaveText('161.864,00 SEK');
+  const proceeds = result.locator('strong');
+  await expect(proceeds).toHaveText('161.864,00 SEK');
+  await expect(proceeds).toBeInViewport({ ratio: 1 });
+  expect(await proceeds.evaluate(saleLayout)).toEqual({ visible: true, lines: ['161.864,00'] });
   await expect(result).toContainText('Rendimiento en GBP para recuperar el coste');
   await expect(result).toContainText('Efecto total de la divisa');
   await expect(result).toContainText('No hay sesión el 8 ene 2023');
   await currency.selectOption('EUR');
   await expect(result).toContainText('11.302,63 €');
-  await expect(result.locator('strong')).toHaveText('14.345,83 €');
+  await expect(proceeds).toHaveText('14.345,83 €');
   await expect(paid).toHaveValue('10000');
   await expect(held).toHaveValue('12000');
+  await currency.selectOption('SEK');
+  await held.fill('90071992547409,91');
+  await held.press('Enter');
+  await expect(proceeds).toHaveText('1.214.951.094.960.340,97 SEK');
+  const large = await proceeds.evaluate(saleLayout);
+  expect(large.visible).toBe(true);
+  for (const line of large.lines.slice(0, -1)) expect(line).toMatch(/\.$/);
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.evaluate(() => document.documentElement.style.fontSize = '');
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
   await page.keyboard.press('Escape');
   await expect(launch).toBeFocused();

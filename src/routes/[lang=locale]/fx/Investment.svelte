@@ -28,11 +28,10 @@
   const percent = $derived(new Intl.NumberFormat(locale, {
     style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero'
   }));
-  const delta = (value: `${number}`) => signed.format(value).replace('-', '−');
-  const change = (value: `${number}`) => percent.format(value).replace('-', '−');
   let purchase = $state<HTMLButtonElement>();
   let picker: DatePicker;
   let summary = $state<HTMLElement>();
+  let proceeds = $state<HTMLElement>();
   let entry = $state.raw<{ requested: string; session: Session }>();
   let initial = $state('');
   let current = $state('');
@@ -75,9 +74,17 @@
     event.preventDefault();
     submitted = true;
     await tick();
-    summary?.focus();
+    // The full breakdown can be taller than the dialog. Reveal the sale, not its midpoint.
+    summary?.focus({ preventScroll: true });
+    proceeds?.scrollIntoView({ block: 'center' });
   }
 </script>
+
+{#snippet figure(format: Intl.NumberFormat, amount: `${number}`)}
+  {#each format.formatToParts(amount) as part}
+    {part.type === 'minusSign' ? '−' : part.value}{#if part.type === 'group' || part.type === 'literal'}<wbr />{/if}
+  {/each}
+{/snippet}
 
 <ReadingDialog title={t.saleQuestion} {onclose} initialFocus={purchase}>
   <p>{t.saleReference(date(latest.date))}</p>
@@ -110,22 +117,23 @@
     <section aria-labelledby="proceeds" tabindex="-1" bind:this={summary}>
       <div class="proceeds" aria-live="polite">
         <h3 id="proceeds">{t.proceeds}</h3>
-        <strong>{value.format(result.amount('proceeds', places))}</strong>
+        <strong bind:this={proceeds}>{@render figure(value, result.amount('proceeds', places))}</strong>
         <b class:gain={result.gain > 0} class:loss={result.gain < 0}>
-          {t.totalGain}: {delta(result.amount('gain', places))} ({change(result.returnRate)})
+          {t.totalGain}: <span>{@render figure(signed, result.amount('gain', places))}</span>
+          <span>({@render figure(percent, result.returnRate)})</span>
         </b>
       </div>
       {#if entry.requested !== session.date}<p>{t.previousRate(date(entry.requested), date(session.date))}</p>{/if}
       <dl>
         <div><dt>{t.entry} · {date(session.date)}</dt><dd>1 {asset} = {price(exchange(session.quotes, asset, settlement))} {settlement}</dd></div>
         <div><dt>{t.exit} · {date(latest.date)}</dt><dd>1 {asset} = {price(exchange(latest.quotes, asset, settlement))} {settlement}</dd></div>
-        <div><dt>{t.initialCost}</dt><dd>{value.format(result.amount('cost', places))}</dd></div>
-        <div><dt>{t.constantValue}</dt><dd>{value.format(result.amount('constant', places))}</dd></div>
-        <div><dt>{t.assetGain}</dt><dd>{delta(result.amount('assetGain', places))}</dd></div>
+        <div><dt>{t.initialCost}</dt><dd>{@render figure(value, result.amount('cost', places))}</dd></div>
+        <div><dt>{t.constantValue}</dt><dd>{@render figure(value, result.amount('constant', places))}</dd></div>
+        <div><dt>{t.assetGain}</dt><dd>{@render figure(signed, result.amount('assetGain', places))}</dd></div>
         <div class="currency"><dt>{t.currencyEffect}</dt>
-          <dd class:gain={result.currencyEffect > 0} class:loss={result.currencyEffect < 0}>{delta(result.amount('currencyEffect', places))}</dd>
+          <dd class:gain={result.currencyEffect > 0} class:loss={result.currencyEffect < 0}>{@render figure(signed, result.amount('currencyEffect', places))}</dd>
         </div>
-        <div><dt>{t.breakEven(asset)}</dt><dd>{change(result.breakEvenRate)}</dd></div>
+        <div><dt>{t.breakEven(asset)}</dt><dd>{@render figure(percent, result.breakEvenRate)}</dd></div>
       </dl>
       <p>{t.fxExplanation}</p>
     </section>
@@ -144,10 +152,11 @@
   label :global(.picker) { margin-top: 5px; }
   input, .purchase { width: 100%; min-width: 0; min-height: 44px; margin-top: 5px; padding: 0 10px; font-size: 1rem; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface); }
   [role=alert] { color: var(--fall); margin: 0; }
-  section { scroll-margin-top: 76px; margin-top: 18px; border-radius: 12px; overflow-wrap: anywhere; }
-  .proceeds { background: var(--tint); border-radius: 12px; padding: 14px 18px; }
+  section { margin-top: 18px; border-radius: 12px; overflow-wrap: anywhere; }
+  .proceeds { container-type: inline-size; background: var(--tint); border-radius: 12px; padding: 14px 18px; }
   h3, b { font-size: .9rem; margin: 0; }
-  strong { display: block; font-size: 1.8rem; letter-spacing: -.04em; }
+  b span { display: inline-block; max-width: 100%; vertical-align: top; }
+  strong { display: block; font-size: clamp(1rem, 13cqi, 1.8rem); letter-spacing: -.04em; }
   dl { font-size: .87rem; }
   dl div { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; border-bottom: 1px solid var(--hair); padding: 8px 0; }
   dd { margin-left: auto; font-weight: 750; }
