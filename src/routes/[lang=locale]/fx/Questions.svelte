@@ -86,12 +86,12 @@
     <button aria-haspopup="dialog" onclick={openConverter}>
       <span class="category"><Icon name="swap" />{t.converter.title}</span>
       <b>{t.converter.question}</b>
-      <span>{t.converter.reference} · {date(days.at(-1)!)}</span>
+      <span>{t.converter.reference} · {date(sessions.at(-1)!.date)}</span>
       <span class="action">{t.converter.open} <Icon name="next" size={15} /></span>
     </button>
   </div>
   {#key conversion}
-    {#if conversion}<Converter {days} {sessions} pair={conversion} onclose={() => conversion = undefined} />{/if}
+    {#if conversion}<Converter {sessions} pair={conversion} onclose={() => conversion = undefined} />{/if}
   {/key}
   {#if episode !== undefined}
     <ReadingDialog title={t.events} onclose={() => episode = undefined}>

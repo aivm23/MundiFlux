@@ -9,8 +9,8 @@
   import DatePicker from './DatePicker.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
 
-  let { pair, days, sessions, onclose }: {
-    pair: Pair; days: string[]; sessions: Session[]; onclose: () => void;
+  let { pair, sessions, onclose }: {
+    pair: Pair; sessions: Session[]; onclose: () => void;
   } = $props();
   const { t, date, locale, price } = $derived(ui());
   const { from, to } = $derived(pair);
@@ -21,9 +21,9 @@
   let session = $derived(sessions.at(-1)!);
 
   function preview(day: string) {
-    const index = days.indexOf(day);
-    if (index < 0) return { error: t.converter.noRate };
-    return { summary: date(day), apply: () => session = sessions[index] };
+    const match = sessions.find(row => row.date === day);
+    if (!match) return { error: t.converter.noRate };
+    return { summary: date(match.date), apply: () => session = match };
   }
 
   const result = $derived(convert(amount, session.quotes, from, to));
@@ -41,7 +41,7 @@
         <Icon name="calendar" size={16} />{t.converter.changeDate}
       </button>
     </div>
-    <DatePicker bind:this={picker} min={days[0]} max={days.at(-1)!} start={session.date} label={t.converter.date} {preview} />
+    <DatePicker bind:this={picker} min={sessions[0].date} max={sessions.at(-1)!.date} start={session.date} label={t.converter.date} {preview} />
     <CurrencyPair {pair} onchange={next => pair = next} />
     <label>{t.converter.amount} {from}
       <input inputmode="decimal" autocomplete="off" bind:this={input} bind:value={amount}

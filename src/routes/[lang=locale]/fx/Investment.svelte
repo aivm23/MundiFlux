@@ -35,15 +35,17 @@
 
   // Use the full verified edition, not the chart's selected pair or cursor.
   const latest = $derived(sessions.at(-1)!);
+  const purchaseDate = $derived(entry ? date(entry.requested) : t.chooseDate);
   const dateError = $derived(t.purchaseError(date(days[0]), date(latest.date)));
 
   function preview(requested: string) {
     const index = purchaseSession(days, requested);
-    if (index === null) return { error: dateError };
+    if (index === null || sessions[index]?.date !== days[index]) return { error: dateError };
     const day = sessions[index];
     return {
       summary: requested === day.date ? date(requested) : t.previousRate(date(requested), date(day.date)),
       apply() {
+        if (entry?.requested === requested) return;
         entry = { requested, session: day };
         submitted = false;
       }
@@ -88,8 +90,9 @@
   <form method="dialog" autocomplete="off" novalidate onsubmit={calculate}
     oninput={e => { if (e.target instanceof HTMLInputElement) submitted = false; }}>
     <label>{t.purchased}
-      <button class="purchase" type="button" aria-haspopup="dialog" bind:this={purchase} onclick={() => picker.open()}>
-        {entry ? date(entry.requested) : t.chooseDate} <Icon name="calendar" size={17} />
+      <button class="purchase" type="button" aria-haspopup="dialog" aria-label="{t.purchased}: {purchaseDate}"
+        bind:this={purchase} onclick={() => picker.open()}>
+        {purchaseDate} <Icon name="calendar" size={17} />
       </button>
     </label>
     <label>{t.referenceCurrency}

@@ -26,6 +26,7 @@ test('the reference currency changes the valuation, never the USD inputs or the 
   await expect(picker.getByRole('status')).toContainText('6 ene 2023');
   await picker.getByRole('button', { name: 'Aplicar fecha' }).click();
   await expect(date).toBeFocused();
+  await expect(date).toHaveAccessibleName('Fecha de compra: 8 ene 2023');
   await initial.fill('10000,00');
   await current.fill('12000');
   await currency.selectOption('CHF');
@@ -106,6 +107,19 @@ test('a weekend purchase uses the dated previous reference, never the cursor or 
   await current.press('Enter');
   await expect(result).toBeFocused();
   await expect(result).toContainText('0,48 €');
+  const valuation = await result.innerText();
+  await purchase.press('Enter');
+  await picker.getByRole('button', { name: 'Aplicar fecha' }).press('Enter');
+  await expect(purchase).toBeFocused();
+  await expect(result).toHaveText(valuation, { useInnerText: true });
+  await purchase.press('Enter');
+  await picker.getByLabel('Fecha de compra').fill('2023-01-09');
+  await picker.getByRole('button', { name: 'Aplicar fecha' }).press('Enter');
+  await expect(result).toHaveCount(0);
+  await expect(initial).toHaveValue(',50');
+  await expect(current).toHaveValue('.50');
+  await current.press('Enter');
+  await expect(result).toContainText('9 ene 2023');
   await initial.fill('1.234,56');
   await expect(result).toHaveCount(0);
   await current.press('Enter');
@@ -117,7 +131,7 @@ test('a weekend purchase uses the dated previous reference, never the cursor or 
   await expect(picker.getByRole('button', { name: 'Aplicar fecha' })).toBeDisabled();
   await page.mouse.click(2, 2);
   await expect(purchase).toBeFocused();
-  await expect(purchase).toHaveText('8 ene 2023');
+  await expect(purchase).toHaveText('9 ene 2023');
   await expect(initial).toHaveValue('1.234,56');
   await page.keyboard.press('Escape');
   await expect(launch).toBeFocused();
