@@ -164,6 +164,15 @@ https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_min
 
 Fuente de los extractos: Eurostat, [primeras publicaciones del IPCA](https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_fpd/default/table?lang=en), IPCA mensual y tipos de cambio, consultas del 19 y 20/12/2026. [Condiciones de reutilización](https://ec.europa.eu/eurostat/help/copyright-notice). MundiFlux selecciona los datos y calcula las variaciones; Eurostat no es responsable de estos cálculos ni de su interpretación.
 
+### Contraste mensual del euro
+
+Para reproducir la [comparación de agosto y septiembre de 2026](07-financial-methodology.md#cómo-pudo-subir-el-euro-frente-a-la-corona-sueca-y-bajar-frente-a-dos-cestas), la [prueba del explorador](../e2e/prices.spec.ts) usa la descarga local que ya recibe el navegador. No consulta al BCE en directo ni depende de la última sesión diaria.
+
+1. **Cobertura.** En el [ZIP del BCE](#bce-fuente-candidata) del 17/12/2026 (SHA-256 `99dded810d7bd34480b8bdef89dd15d4a3df3060b277e33053b67cd921eaa553`) constaban las diez cotizaciones por euro en todas las sesiones TARGET de ambos meses: 21 del 3 al 31 de agosto y 22 del 1 al 30 de septiembre. El euro vale uno por definición. No se rellenaron huecos.
+2. **MF11 nominal.** Con el 3 de agosto como base común (100), la media geométrica de los niveles diarios del euro fue 100,133536 en agosto y 99,958088 en septiembre. Dividir la segunda por la primera y restar uno da −0,175214 % sin redondear los niveles intermedios. Reiniciar el índice al principio de cada mes rompería la comparación.
+3. **Contraste independiente.** Con aritmética decimal de 55 cifras, calcular para cada divisa la media geométrica mensual de sus cotizaciones por euro. Dividir la de septiembre por la de agosto y tomar la raíz undécima del producto de esos once cocientes. El factor resultante, 0,998247855768628, coincide con el obtenido a partir del índice diario. Para [EUR/SEK](#eurostat-del-tipo-nominal-al-real-bilateral) se mantienen los promedios aritméticos publicados por Eurostat, no los geométricos de este ensayo.
+4. **BIS.** En la [captura del 19/12](#bis-tipos-efectivos-y-precios-de-las-once-economías), la zona euro (`XM`) pasó de 109,38 a 109,10 en `M.N.B.XM` y de 103,30 a 103,23 en `M.R.B.XM`. Se contrastaron los porcentajes de la tabla del explorador con los cocientes del CSV original del BIS. MundiFlux no reconstruye el índice real del BIS con los dos IPCA de Eurostat.
+
 ## Posiciones y títulos
 
 ```text

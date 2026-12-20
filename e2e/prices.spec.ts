@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { readHistory } from '../src/lib/ecb.ts';
+import { eurSek, eurSekChange } from '../src/lib/eurostat.ts';
+import { currencies, exchange, levels } from '../src/lib/fx.ts';
+import { dueDates } from '../src/lib/updates.ts';
 
 test('EUR/SEK starts the next row of questions without an extra shortcut above the chart', async ({ page }) => {
   await page.goto('/en/fx/');
@@ -55,6 +59,45 @@ test('EUR/SEK shows how relative prices change the result without changing the d
   await expect(launch).toBeFocused();
   await expect(page).toHaveURL(url);
   await expect(cursor).toHaveValue(day);
+});
+
+test('the euro rose against SEK but fell in MF11 and the BIS basket in the same months', async ({ page }) => {
+  const archive = page.waitForResponse(/\/eurofxref-hist\./);
+  await page.goto('/es/fx/');
+  const response = await archive;
+  const hash = await page.locator('.archive-hash').first().innerText();
+  const history = await readHistory(await response.body(), hash.replace('SHA-256: ', ''));
+  const sessions = history.filter(({ date }) => date >= '2026-08-01' && date <= '2026-09-30');
+  expect(sessions.map(row => row.date)).toEqual(dueDates('2026-07-31', '2026-09-30'));
+
+  // Eurostat publishes arithmetic means. For MF11, keep a single daily base across both months.
+  const months = eurSek.fx.map(({ month, level }, i) => {
+    const rows = sessions.filter(row => row.date.startsWith(month));
+    expect(rows).toHaveLength([21, 22][i]);
+    const sum = rows.reduce((total, row) => total + exchange(row.quotes, 'EUR', 'SEK'), 0);
+    expect(sum / rows.length).toBeCloseTo(level, 4);
+    return rows.map(row => levels(sessions[0].quotes, row.quotes));
+  });
+  expect(eurSekChange?.nominal).toBeGreaterThan(0);
+  expect(eurSekChange?.real).toBeGreaterThan(0);
+
+  const changes = currencies.map(code => {
+    const [start, end] = months.map(days =>
+      Math.exp(days.reduce((sum, day) => sum + Math.log(day[code]), 0) / days.length));
+    return { code, change: end / start - 1 };
+  });
+  const euro = changes.find(row => row.code === 'EUR')!.change;
+  expect(euro).toBeCloseTo(-0.0017521442313719115, 12);
+  expect(changes.filter(row => row.change < euro)).toHaveLength(4);
+  expect(changes.filter(row => row.change > euro)).toHaveLength(6);
+
+  await page.getByRole('button', { name: 'Tipos efectivos' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'Desde' }).selectOption(eurSek.fx[0].month);
+  await dialog.getByRole('combobox', { name: 'Hasta' }).selectOption(eurSek.fx[1].month);
+  await expect(dialog.getByRole('row', { name: /^EUR/ }).getByRole('cell')).toHaveText([
+    /−0,26\s%.*109,38.*109,10/, /−0,07\s%.*103,30.*103,23/
+  ]);
 });
 
 test('the price comparison fits a phone and needs neither the ECB archive nor an external request', async ({ page }) => {

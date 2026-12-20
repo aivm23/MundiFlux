@@ -83,6 +83,20 @@ En el [ejemplo sintético de febrero a marzo](../tests/prices.test.ts), el IPC i
 
 El ensayo usa dos meses cerrados en UTC. Consulta los seis niveles (cambio e IPC de ambos lados, al inicio y al final) y devuelve el instante más tardío de disponibilidad. Si falta uno, no hay cálculo. Una revisión del mes inicial solo afecta a los cortes que ya la conocen. No es un índice efectivo, una estimación de la rentabilidad del inversor ni una serie publicada en el explorador.
 
+### ¿Cómo pudo subir el euro frente a la corona sueca y bajar frente a dos cestas?
+
+Entre agosto y septiembre de 2026, un euro compró más coronas suecas. Eso no significa que ganara valor frente al conjunto de divisas de MF11 ni frente a los socios comerciales de la zona euro:
+
+| Referencia del euro | Variación nominal | Variación real | Qué se compara |
+|---|---:|---:|---|
+| EUR/SEK · Eurostat | +1,90 % | +1,56 % | Coronas por euro. El ajuste usa el IPCA de la zona euro y de Suecia. |
+| MF11 · MundiFlux | −0,18 % | No calculada | Once divisas con el mismo peso, incluido el euro. |
+| Cesta amplia · BIS | −0,26 % | −0,07 % | Índices oficiales de la zona euro frente a sus socios comerciales, con sus propios pesos y precios. |
+
+En MF11 el euro se apreció frente a cuatro divisas, incluida la corona sueca. Las caídas frente a las otras seis pesaron más en conjunto. **Importa la magnitud de cada movimiento**, no solo cuántos fueron positivos. El BIS utiliza otros socios y ponderaciones. La diferencia entre MF11 y el índice nominal del BIS no es un ajuste por inflación.
+
+El [contraste reproducible](05a-api-evidence.md#contraste-mensual-del-euro) compara los mismos meses completos, no dos cierres. Es retrospectivo: no demuestra qué cifras se conocían en septiembre ni permite concluir si el euro estaba caro o barato.
+
 ## 6. Muestras y estadística
 
 Para el retorno logarítmico diario de fuerza $z_{i,d}=\ln(I_i(d)/I_i(d-1))$, considerar **sesiones previstas consecutivas**. Fin de semana entre dos sesiones válidas no es un hueco. Si falta una sesión esperada, romper el tramo diario y no introducir ceros. Un cambio acumulado entre extremos observados sigue siendo calculable con cesta fija; rotular la discontinuidad.
