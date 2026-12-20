@@ -23,6 +23,12 @@ test('only the target amount is rounded, including half cents and whole yen', ()
   expect(display('1', { ...rates, JPY: '201' }, 'USD', 'JPY')).toBe('JP¥101');
 });
 
+test('sub-cent quote differences survive until the final rounding', () => {
+  const rates = { ...quotes, CHF: '2', SEK: '1.00000001', NOK: '0.99999999' };
+  expect(convert('.01', rates, 'CHF', 'SEK')).toBe('1e-2');
+  expect(convert('.01', rates, 'CHF', 'NOK')).toBe('0e-2');
+});
+
 test('zero is an amount, not an empty, malformed or out-of-range input', () => {
   expect(display('0', quotes, 'USD', 'EUR')).toBe('€0.00');
   expect(display('90071992547409.91', quotes, 'USD', 'EUR')).toBe('€90,071,992,547,409.91');

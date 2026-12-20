@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { decode, encode, inEdition, normalizeEnd, rangeIssue, resolveRange, startOf } from '../src/lib/view.ts';
+import { decode, encode, inEdition, normalizeEnd, rangeIssue, resolveRange, startOf, withCurrency } from '../src/lib/view.ts';
 
 const days = ['2016-12-15', '2016-12-16', '2016-12-19', '2026-12-17'];
 
@@ -24,6 +24,22 @@ test('invalid civil dates cannot fall back to a previous market session', () => 
     expect(resolveRange(days, invalid, days[3])).toBeNull();
   }
   expect(resolveRange(days, days[0], '2024-02-29')).toEqual({ base: 0, end: 2 });
+});
+
+test('selecting the opposite currency swaps only the pair', () => {
+  const selected = Object.freeze({
+    from: 'CHF', to: 'EUR', base: 0, end: 2, at: 1, crosses: true
+  } as const);
+  const before = encode(selected, days, 'demo');
+  for (const next of [
+    withCurrency(selected, 'from', 'EUR'),
+    withCurrency(selected, 'to', 'CHF')
+  ]) {
+    expect(next).toStrictEqual({ from: 'EUR', to: 'CHF' });
+    const link = encode({ ...selected, ...next }, days, 'demo');
+    expect(decode(link, days, 'demo')).toStrictEqual({ ...selected, ...next });
+  }
+  expect(encode(selected, days, 'demo')).toBe(before);
 });
 
 test('selecting the last day has the same state and v1 link as omitting the end', () => {
