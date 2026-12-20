@@ -2,6 +2,7 @@
   import { correlationWindows, type correlations, type CorrelationWindow } from '../../../lib/analysis.ts';
   import { currencies, type Currency } from '../../../lib/fx.ts';
   import { ui } from '../../../lib/i18n.ts';
+  import CurrencySelect from './CurrencySelect.svelte';
   import Flag from '../../../lib/Flag.svelte';
 
   let { sample, size = $bindable() }: {
@@ -71,9 +72,7 @@
     </div>
     <div class="controls">
       {#if !full}
-        <select aria-label={t.correlationRow} bind:value={currency}>
-          {#each currencies as code}<option value={code}>{code} · {names.of(code)}</option>{/each}
-        </select>
+        <CurrencySelect label={t.correlationRow} value={currency} onchange={code => currency = code} />
       {/if}
       <button aria-expanded={full} onclick={() => full = !full}>{full ? t.byRow : t.matrix}</button>
     </div>
@@ -149,9 +148,9 @@
   @container (width < 44rem) {
     .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-block: 10px; }
     .controls button { min-height: 44px; font-size: .87rem; color: var(--violet); }
-    select { min-height: 44px; max-width: 100%; padding: 0 8px; border: 1px solid var(--hair); border-radius: 7px; background: var(--raised); font-size: .88rem; }
     .single { display: table; }
     .single th { padding: 6px 0; }
+    .single thead th { white-space: normal; }
     .single :global(svg) { vertical-align: middle; margin-right: 8px; }
     .single td { width: 54%; }
     .grid:not(.full) { display: none; }

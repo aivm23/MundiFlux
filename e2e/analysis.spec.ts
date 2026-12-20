@@ -243,6 +243,9 @@ test('MF11 correlations default to the last 60 changes inside the selection up t
   await panel.getByLabel('Correlation row').selectOption('USD');
   const row = panel.getByRole('table', { name: 'Correlations for USD' });
   await expect(row.getByRole('row').filter({ hasText: 'SEK' })).toContainText('−0.67');
+  await page.evaluate(() => document.documentElement.style.fontSize = '200%');
+  expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
   const expand = panel.getByRole('button', { name: 'Full matrix' });
   // Tab may arrive before the browser delivers its next resize notification.
   await expect(panel.locator('.scroll')).toHaveAttribute('tabindex', '-1');

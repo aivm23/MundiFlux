@@ -1,16 +1,17 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { Session } from '../../../lib/ecb.ts';
-  import { currencies, exchange, type Currency } from '../../../lib/fx.ts';
+  import { exchange, type Currency } from '../../../lib/fx.ts';
   import { liquidation, purchaseSession } from '../../../lib/investment.ts';
   import { currencyPlaces } from '../../../lib/money.ts';
   import { ui } from '../../../lib/i18n.ts';
   import { dismissOnBackdrop } from './dismissOnBackdrop.ts';
   import Icon from '../../../lib/Icon.svelte';
+  import CurrencySelect from './CurrencySelect.svelte';
   import DatePicker from './DatePicker.svelte';
 
   let { sessions, days }: { sessions: Session[]; days: string[] } = $props();
-  const { t, date, price, locale, names } = $derived(ui());
+  const { t, date, price, locale } = $derived(ui());
   let reference = $state<Currency>('EUR');
   const places = $derived(currencyPlaces(reference));
   const money = $derived({
@@ -96,9 +97,7 @@
       </button>
     </label>
     <label>{t.referenceCurrency}
-      <select bind:value={reference}>
-        {#each currencies as code}<option value={code}>{code} · {names.of(code)}</option>{/each}
-      </select>
+      <CurrencySelect label={t.referenceCurrency} value={reference} onchange={code => reference = code} />
     </label>
     <label>{t.initialUSD}<input inputmode="decimal" required bind:value={initial} /></label>
     <label>{t.currentUSD}<input inputmode="decimal" required bind:value={current} /></label>
@@ -148,7 +147,8 @@
   form > :is(button, p) { grid-column: 1 / -1; }
   label { font-weight: 700; font-size: .86rem; min-width: 0; }
   .purchase { justify-content: space-between; }
-  input, select, .purchase { width: 100%; min-width: 0; min-height: 44px; margin-top: 5px; padding: 0 10px; font-size: 1rem; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface); }
+  label :global(.picker) { margin-top: 5px; }
+  input, .purchase { width: 100%; min-width: 0; min-height: 44px; margin-top: 5px; padding: 0 10px; font-size: 1rem; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface); }
   [role=alert] { color: var(--fall); margin: 0; }
   section { scroll-margin-top: 76px; margin-top: 18px; border-radius: 12px; overflow-wrap: anywhere; }
   .proceeds { background: var(--tint); border-radius: 12px; padding: 14px 18px; }

@@ -110,6 +110,34 @@ for (const lang of ['es', 'en']) {
   });
 }
 
+test('the currency menu shows the selected row and closes before its dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/es/fx/');
+  const source = page.getByLabel('Divisa de origen');
+  await expect(source).toBeVisible();
+  const original = await source.inputValue();
+  await page.getByRole('button', { name: /Convertir divisas/ }).click();
+  const dialog = page.getByRole('dialog');
+  const field = dialog.getByLabel('Divisa de origen');
+  await field.press('Space');
+  const selected = field.locator('option:checked');
+  await expect(selected).toBeVisible();
+  await expect(selected).toContainText(/EUR.*euro/);
+  const bounds = (await selected.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  await page.keyboard.press('Escape');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('EUR');
+  await field.click();
+  await field.getByRole('option', { name: /GBP.*libra esterlina/ }).click();
+  await expect(field).toHaveValue('GBP');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(source).toHaveValue(original);
+});
+
 test('enlarged calendar years stay on one line and arrow keys follow the visible rows', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/es/fx/');

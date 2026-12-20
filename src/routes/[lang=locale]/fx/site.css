@@ -19,7 +19,7 @@ body { font: 500 1rem/1.5 'Manrope Variable', sans-serif; }
 .wrap { width: min(1380px, 91%); margin-inline: auto; }
 a, button, input, select { font: inherit; color: inherit; }
 a { text-underline-offset: 3px; }
-button, .picker, .brand { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+button, .brand { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 button { padding: 0; border: none; background: transparent; cursor: pointer; font-weight: 700; }
 button:hover:not(:disabled), nav a:hover, footer a:hover { color: var(--violet); }
 button:disabled { opacity: .4; cursor: default; }
@@ -65,10 +65,6 @@ h2 { font-size: 1.4rem; font-weight: 780; letter-spacing: -.04em; }
 .studio { min-width: 0; }
 .pair, .pickers, .quote { gap: 16px; }
 .pair { flex-wrap: wrap; gap: 20px; min-height: 46px; }
-.picker { position: relative; gap: 10px; border-radius: 6px; min-height: 44px; }
-.picker b { font-size: 1.56rem; letter-spacing: -.03em; font-weight: 780; }
-.picker select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-.picker:hover { color: var(--violet); }
 .swap { border: 1px solid var(--hair); border-radius: 50%; height: 37px; width: 37px; }
 .quote { gap: 12px; padding-left: 22px; border-left: 1px solid var(--hair); }
 .quote strong { font-size: 1.14rem; letter-spacing: -.025em; }
@@ -173,7 +169,6 @@ dialog small, .snapshot small, .archive-hash { overflow-wrap: anywhere; color: v
   .pair { gap: 10px; }
   .quote { gap: 8px; padding-left: 12px; }
   .quote strong { font-size: 1rem; }
-  .picker { gap: 6px; }
 }
 @media (max-width: 1010px) {
   .board { grid-template-columns: minmax(0, 1fr); gap: 28px; }

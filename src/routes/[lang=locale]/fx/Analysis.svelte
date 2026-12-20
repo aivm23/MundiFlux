@@ -104,10 +104,11 @@
   p, small { color: var(--muted); font-size: .86rem; line-height: 1.6; }
   p { margin-top: 8px; }
   table { margin-block: 12px; }
-  th { white-space: normal; padding-left: 0; }
+  th { white-space: normal; overflow-wrap: anywhere; padding-left: 0; }
   small { display: block; font-weight: 500; }
   td { font-weight: 800; padding-right: 0; }
-  .volatility :is(th, td) { padding-block: 6px; white-space: nowrap; }
+  .volatility :is(th, td) { padding-block: 6px; }
+  .volatility tbody th { white-space: nowrap; }
   .volatility :is(th, td):first-child { color: var(--muted); width: 10%; text-align: left; font-size: .78rem; }
   .volatility th:nth-child(2) { text-align: left; }
   .volatility :global(th svg) { vertical-align: middle; margin-right: 7px; }
