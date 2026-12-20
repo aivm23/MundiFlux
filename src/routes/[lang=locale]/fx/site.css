@@ -28,6 +28,7 @@ button:disabled { opacity: .4; cursor: default; }
 header { border-bottom: 1px solid var(--hair); }
 .topbar, nav, .actions, .between, .heading, .pair, .pickers, .quote, .tools, .legend, .ruler, .steppers, footer { display: flex; align-items: center; }
 .topbar { min-height: 80px; }
+.topbar, .readings, .legend, .quote, .pickers { flex-wrap: wrap; }
 .brand { font-size: 1.72rem; font-weight: 800; letter-spacing: -.055em; text-decoration: none; }
 nav { gap: 32px; align-self: stretch; margin-left: clamp(48px, 6vw, 96px); font-size: .93rem; }
 nav a { display: grid; place-items: center; text-decoration: none; font-weight: 800; color: var(--violet); height: 100%; box-shadow: inset 0 -3px; }
@@ -55,7 +56,12 @@ h1 { font-size: clamp(2rem, 2.9vw, 2.7rem); font-weight: 750; letter-spacing: -.
 h2 { font-size: 1.4rem; font-weight: 780; letter-spacing: -.04em; }
 .asof, .date, .legend span { display: flex; align-items: center; gap: 9px; }
 .asof, .help, .legend button, footer { font-size: .84rem; font-weight: 600; color: var(--muted); }
-.board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(348px, 32%); gap: clamp(25px, 3vw, 48px); }
+.board {
+  container: board / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(min-content, max(348px, 32%));
+  gap: clamp(25px, 3vw, 48px);
+}
 .studio { min-width: 0; }
 .pair, .pickers, .quote { gap: 16px; }
 .pair { flex-wrap: wrap; gap: 20px; min-height: 46px; }
@@ -132,6 +138,7 @@ th:first-child { text-align: left; }
 .ranks thead th { height: 37px; }
 .ranks td { font-weight: 700; }
 .ranks td:last-child { color: var(--muted); font-size: .84rem; font-weight: 600; }
+.ranks td:last-child span { display: none; }
 .ranks button { height: clamp(42px, 5.6vh, 54px); gap: 9px; font-size: .93rem; font-weight: 800; }
 .ranks tbody tr:last-child > * { border-bottom: none; }
 .ranks .first { --series: var(--jade); }
@@ -198,7 +205,7 @@ dialog small, .snapshot small, .archive-hash { overflow-wrap: anywhere; color: v
   .tools { margin: 21px 0 16px; padding-bottom: 13px; }
   .periods { gap: 0; }
   .periods button { min-width: 37px; padding-inline: 7px; font-size: .8rem; }
-  .legend { font-size: .83rem; gap: 17px; flex-wrap: wrap; }
+  .legend { font-size: .83rem; gap: 17px; }
   .legend span { gap: 5px; }
   .legend b { font-size: .85rem; }
   .legend button { font-size: .73rem; }
@@ -227,7 +234,23 @@ dialog small, .snapshot small, .archive-hash { overflow-wrap: anywhere; color: v
   .ruler { font-size: .78rem; }
   .quote { gap: 8px; }
   .quote strong { font-size: .99rem; }
-  .quote, .pickers { flex-wrap: wrap; }
   .pickers { gap: 10px; }
   .change { padding-inline: 6px; }
+}
+
+/* At large text sizes, put the win count on its own line without splitting numbers. */
+@container board (width < 14rem) {
+  .ranks thead { position: absolute; overflow: hidden; clip-path: inset(50%); width: 1px; height: 1px; }
+  .ranks .mini { display: none; }
+  .ranks tbody tr {
+    display: grid;
+    grid-template-columns: 2.5ch 1fr auto;
+    align-items: center;
+    padding-block: 6px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .ranks :is(td, th) { padding-inline: 2px; border: none; }
+  .ranks td:first-child { padding-left: 4px; width: auto; }
+  .ranks td:last-child { grid-column: 2 / -1; }
+  .ranks td:last-child span { display: inline; }
 }

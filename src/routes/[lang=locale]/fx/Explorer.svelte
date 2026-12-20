@@ -274,7 +274,7 @@
                 <svg aria-hidden="true" viewBox="-1 0 65 22"><path d={sparks[code]} fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/></svg>
               </td>
               <td class:gain={row.level > 100} class:loss={row.level < 100}>{change(row.level / 100)}</td>
-              <td>{row.wins}/10</td>
+              <td><span aria-hidden="true">{t.beats} </span>{row.wins}/10</td>
             </tr>
           {/each}
         </tbody>

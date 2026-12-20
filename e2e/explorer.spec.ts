@@ -193,6 +193,29 @@ test.describe('dialog backdrop', () => {
   });
 });
 
+test('enlarged text keeps the header and all eleven rankings inside the page', async ({ page }) => {
+  for (const lang of ['es', 'en']) {
+    await page.goto(`/${lang}/fx/`);
+    await expect(page.getByRole('slider')).toBeVisible();
+    await page.evaluate(async () => {
+      document.documentElement.style.fontSize = '200%';
+      await document.fonts.ready;
+    });
+    const wins = page.locator('.ranks tbody tr td:last-child');
+    await expect(wins).toHaveCount(11);
+    for (const width of [1280, 1011, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 720 });
+      await expect(page.locator('.ranks').getByRole('rowheader')).toHaveCount(11);
+      await expect(page.locator('.ranks').getByRole('columnheader', { name: lang === 'es' ? 'Supera a' : 'Beats' })).toHaveCount(1);
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), `${lang} ${width}`).toBe(width);
+      expect.soft(await wins.evaluateAll(cells => cells.every(cell => {
+        const rect = cell.getBoundingClientRect();
+        return rect.width > 0 && rect.right <= innerWidth && cell.scrollWidth <= cell.clientWidth;
+      })), `${lang} ${width}`).toBe(true);
+    }
+  }
+});
+
 test('narrow display keeps both series, theme and method reachable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/es/fx/');
