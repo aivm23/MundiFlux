@@ -102,7 +102,7 @@ Este ensayo usa un único proceso, respuestas locales interceptadas y copias en 
 
 ### Ensayo aislado en GitHub Actions
 
-El flujo [Ensayo sin publicación](../.github/workflows/ensayo.yml) solo se activa al enviar cambios a la rama `ensayo/acciones-sin-publicar` de `aivm23/MundiFlux`. El trabajo no se ejecuta al borrar la rama. No lo activan `main`, otras ramas, etiquetas, solicitudes de cambios ni horarios. En **Actions → Ensayo sin publicación**, comprueba que la ejecución corresponde al commit enviado y que termina correctamente.
+El flujo [Ensayo sin publicación](../.github/workflows/ensayo.yml) solo escucha los eventos `push` de la rama `ensayo/acciones-sin-publicar`. El trabajo se ejecuta únicamente en `aivm23/MundiFlux` y se omite si se borra la rama o si el evento corresponde a un fork. No lo activan `main`, otras ramas, etiquetas, solicitudes de cambios ni horarios. En **Actions → Ensayo sin publicación**, comprueba que la ejecución corresponde al commit enviado y que termina correctamente.
 
 El trabajo usa Ubuntu 24.04, Node 24.16.0 y la versión de pnpm de `package.json`. Instala con el bloqueo congelado, ejecuta `pnpm test` y prepara dos sesiones sintéticas en el clon desechable. Después comprueba los tipos, compila y ejecuta `pnpm exec playwright test --project=chromium e2e/pilot.spec.ts` con el Chromium de Playwright. Si ya hay un ZIP de desarrollo, el ensayo falla en vez de sobrescribirlo.
 
