@@ -1,4 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Response } from '@playwright/test';
+import { digest, readHistory } from '../src/lib/ecb.ts';
+import { units } from '../src/lib/fx.ts';
+import { readUpdates } from '../src/lib/updates.ts';
 import { compareFranc } from './franc';
 
 function saleLayout(el: Element) {
@@ -22,10 +25,36 @@ function saleLayout(el: Element) {
 
 test('settlement recalculates the valuation but changing the asset clears only the amounts', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
+  const archive = page.waitForResponse(/\/eurofxref-hist\./);
+  let updates: Response | undefined;
+  page.on('response', response => {
+    if (/\/updates-[a-f0-9]{64}\.zip$/.test(response.url())) updates = response;
+  });
   await page.goto('/es/fx/');
   const launch = page.getByRole('button', { name: /¿Cuánto recibiría en otra moneda al vender mi inversión/ });
   const chart = page.locator('.plot svg');
   await expect(chart).toBeVisible();
+
+  // The purchase is fixed in 2023, but the sale uses the last close in the served originals.
+  const hashes = await page.locator('dialog[aria-labelledby="method-title"] .archive-hash').allTextContents();
+  const [baseHash, updatesHash] = hashes.map(text => text.replace('SHA-256: ', ''));
+  const history = await readHistory(await (await archive).body(), baseHash);
+  let close = history.at(-1)!;
+  if (updates) {
+    const bytes = await updates.body();
+    expect(await digest(bytes)).toBe(updatesHash);
+    close = (await readUpdates(bytes, close)).at(-1)!;
+  }
+  await expect(page.locator('.asof time')).toHaveAttribute('datetime', close.date);
+
+  // Round positive proceeds once in cents, independently of the investment calculator.
+  const gbp = units(close.quotes.GBP);
+  function sale(pence: bigint, target: 'SEK' | 'EUR') {
+    const cents = (pence * units(close.quotes[target]) + gbp / 2n) / gbp;
+    return (cents / 100n).toLocaleString('es-ES', { useGrouping: true }) + ',' +
+      String(cents % 100n).padStart(2, '0');
+  }
+
   const reading = await chart.textContent();
   await launch.click();
   const dialog = page.getByRole('dialog');
@@ -82,21 +111,22 @@ test('settlement recalculates the valuation but changing the asset clears only t
   await expect(result).toContainText('1 GBP = 12,724 SEK');
   await expect(result).toContainText('127.244,98 SEK');
   const proceeds = result.locator('strong');
-  await expect(proceeds).toHaveText('161.864,00 SEK');
+  const kronor = sale(1_200_000n, 'SEK');
+  await expect(proceeds).toHaveText(`${kronor} SEK`);
   await expect(proceeds).toBeInViewport({ ratio: 1 });
-  expect(await proceeds.evaluate(saleLayout)).toEqual({ visible: true, lines: ['161.864,00'] });
+  expect(await proceeds.evaluate(saleLayout)).toEqual({ visible: true, lines: [kronor] });
   await expect(result).toContainText('Rendimiento en GBP para recuperar el coste');
   await expect(result).toContainText('Efecto total de la divisa');
   await expect(result).toContainText('No hay sesión el 8 ene 2023');
   await currency.selectOption('EUR');
   await expect(result).toContainText('11.302,63 €');
-  await expect(proceeds).toHaveText('14.345,83 €');
+  await expect(proceeds).toHaveText(`${sale(1_200_000n, 'EUR')} €`);
   await expect(paid).toHaveValue('10000');
   await expect(held).toHaveValue('12000');
   await currency.selectOption('SEK');
   await held.fill('90071992547409,91');
   await held.press('Enter');
-  await expect(proceeds).toHaveText('1.214.951.094.960.340,97 SEK');
+  await expect(proceeds).toHaveText(`${sale(9_007_199_254_740_991n, 'SEK')} SEK`);
   const large = await proceeds.evaluate(saleLayout);
   expect(large.visible).toBe(true);
   for (const line of large.lines.slice(0, -1)) expect(line).toMatch(/\.$/);
