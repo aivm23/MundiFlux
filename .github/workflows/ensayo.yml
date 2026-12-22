@@ -1,0 +1,43 @@
+name: Ensayo sin publicación
+
+on:
+  push:
+    branches: [ensayo/acciones-sin-publicar]
+
+permissions: {}
+
+jobs:
+  piloto:
+    if: github.repository == 'aivm23/MundiFlux' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.16.0'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1, versión de packageManager
+        with:
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - name: Preparar un histórico sintético para la vista previa
+        run: |
+          node --input-type=module <<'JS'
+          import { writeFileSync } from 'node:fs';
+          import { syntheticZip } from './tests/pilot-fixture.ts';
+          const zip = syntheticZip(['2025-04-15', '2025-04-16']);
+          writeFileSync('src/lib/eurofxref-hist.zip', zip, { flag: 'wx' });
+          JS
+      - run: pnpm check
+      - run: pnpm build
+      - name: Instalar el Chromium de Playwright
+        run: |
+          pnpm exec playwright install chromium
+          browser=$(node --input-type=module -e "import { chromium } from '@playwright/test'; console.log(chromium.executablePath())")
+          echo "MUNDIFLUX_CHROMIUM=$browser" >> "$GITHUB_ENV"
+      - run: pnpm exec playwright test --project=chromium e2e/pilot.spec.ts

@@ -100,6 +100,14 @@ El recorrido de Chromium también compila tres sitios temporales con datos de pr
 
 Este ensayo usa un único proceso, respuestas locales interceptadas y copias en disco temporal. No comprueba propagación por CDN, concurrencia entre máquinas, conservación en un archivo externo ni cinco días reales de operación.
 
+### Ensayo aislado en GitHub Actions
+
+El flujo [Ensayo sin publicación](../.github/workflows/ensayo.yml) solo se activa al enviar cambios a la rama `ensayo/acciones-sin-publicar` de `aivm23/MundiFlux`. El trabajo no se ejecuta al borrar la rama. No lo activan `main`, otras ramas, etiquetas, solicitudes de cambios ni horarios. En **Actions → Ensayo sin publicación**, comprueba que la ejecución corresponde al commit enviado y que termina correctamente.
+
+El trabajo usa Ubuntu 24.04, Node 24.16.0 y la versión de pnpm de `package.json`. Instala con el bloqueo congelado, ejecuta `pnpm test` y prepara dos sesiones sintéticas en el clon desechable. Después comprueba los tipos, compila y ejecuta `pnpm exec playwright test --project=chromium e2e/pilot.spec.ts` con el Chromium de Playwright. Si ya hay un ZIP de desarrollo, el ensayo falla en vez de sobrescribirlo.
+
+Solo pide lectura del código. No necesita secretos del proyecto, datos del BCE ni un almacén remoto. No llama a `daily` ni a `release`, no sube archivos y no reemplaza al publicador. El resultado acredita el piloto sintético, no la recuperación de una edición real ni el funcionamiento de Pages. Para probar una edición real usa los originales verificados en una copia aparte y ejecuta `pnpm run verify` como se indica abajo.
+
 ## Versiones
 
 [Auditoría local de Divisas 1.0.0](auditoria-divisas-1.0.0.md): originales, sello reproducible, pruebas y límites de las mediciones.
