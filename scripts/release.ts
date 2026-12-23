@@ -308,6 +308,14 @@ async function equivalentSoftware(backup: string, matches: string[], history: Pa
   return first.url;
 }
 
+// Direct Upload may add a suffix when the project's original subdomain is taken.
+const pagesHost = /^mundiflux(?:-[a-z0-9]+)?\.pages\.dev$/;
+function isDeployment(url: unknown) {
+  const host = process.env.MUNDIFLUX_PAGES_HOST ?? 'mundiflux.pages.dev';
+  return pagesHost.test(host) && typeof url === 'string' &&
+    /^https:\/\/[a-z0-9-]+\.([a-z0-9-]+\.pages\.dev)$/.exec(url)?.[1] === host;
+}
+
 async function liveProduction(backup: string, cwd = tmpdir(), candidate?: Candidate,
     cold?: { deployment: Published; remote: Archive }) {
   const list = (): PagesRow[] => JSON.parse(execFileSync('wrangler',
@@ -327,7 +335,7 @@ async function liveProduction(backup: string, cwd = tmpdir(), candidate?: Candid
   let existing: { url: string; id: string } | undefined;
   const unavailable = new Set<string>();
   for (const { Deployment, Id } of history) {
-    if (!/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(Deployment)) throw Error('Proyecto de Pages no confirmado.');
+    if (!isDeployment(Deployment)) throw Error('Proyecto de Pages no confirmado.');
     let html: Buffer;
     try {
       html = await page(Deployment);
@@ -428,7 +436,7 @@ async function latest(backup: string, remote?: Archive) {
     if (!status || status.state === 'failure' || status.state === 'error') continue;
     if (status.state !== 'success') break;
     const data = record.payload;
-    if (!/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(status.log_url) ||
+    if (!isDeployment(status.log_url) ||
         typeof data?.version !== 'string' || !tagPattern.test(data.version) || !/^[a-f0-9]{64}$/.test(data.archive_sha256) ||
         (data.cutoff !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(data.cutoff))) break;
     const confirmed: Published = { id: record.id, url: status.log_url, sha: record.sha, tag: data.version,
@@ -548,7 +556,7 @@ export async function publishFromActions(root: string, operation: string, now = 
       (operation !== 'daily' && operation !== 'release') ||
       (env.GITHUB_EVENT_NAME !== 'workflow_dispatch' && !(operation === 'daily' && env.GITHUB_EVENT_NAME === 'schedule')) ||
       !env.GH_TOKEN || !env.CLOUDFLARE_API_TOKEN || !/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? '') ||
-      checkedCommit(root, version(root)) !== env.GITHUB_SHA) {
+      !pagesHost.test(env.MUNDIFLUX_PAGES_HOST ?? '') || checkedCommit(root, version(root)) !== env.GITHUB_SHA) {
     throw Error('La ejecución de producción de GitHub Actions no está autorizada.');
   }
   const remote = await openArchive(env);
@@ -666,7 +674,7 @@ async function publish(root: string, backup: string, bundle: ReturnType<typeof s
       });
       const event = readFileSync(output, 'utf8').trim().split('\n').map(line => JSON.parse(line))
         .find(item => item.type === 'pages-deploy' && item.pages_project === 'mundiflux');
-      if (!/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(event?.url)) throw Error('Entrega de Pages no confirmada.');
+      if (!isDeployment(event?.url)) throw Error('Entrega de Pages no confirmada.');
       url = event.url;
       console.log(url);
       // Pages can acknowledge the upload before the domain serves the new CSP.

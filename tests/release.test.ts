@@ -31,6 +31,7 @@ let reconciliations: number;
 let payload: Record<string, string>;
 let state: string;
 let production: string;
+let uploadHost: string;
 let interrupted: string;
 let changeAfterStart: boolean;
 let loseStartResponse: boolean;
@@ -83,6 +84,8 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'mundiflux-test-'));
   onRun = undefined;
   onLookup = undefined;
+  vi.stubEnv('MUNDIFLUX_PAGES_HOST', undefined);
+  uploadHost = 'mundiflux.pages.dev';
   production = url;
   reconciliations = 0;
   recent = recentXml([...dates, '2026-12-18']);
@@ -179,7 +182,7 @@ beforeEach(() => {
     expect(args).toContain(sha);
     expect(readFileSync(join(opts.cwd, 'build/es/fx/index.html'), 'utf8')).toContain(payload.edition ?? id);
     events.push('upload');
-    production = 'https://upload-' + deployId + '.mundiflux.pages.dev';
+    production = 'https://upload-' + deployId + '.' + uploadHost;
     assets.clear();
     const dir = join(opts.cwd, 'build');
     for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
@@ -394,7 +397,8 @@ function actions() {
     GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'aivm23/MundiFlux', GITHUB_REF: 'refs/heads/main',
     GITHUB_SHA: sha, GITHUB_EVENT_NAME: 'workflow_dispatch', GH_TOKEN: 'gh-example',
     CLOUDFLARE_API_TOKEN: 'pages-example', CLOUDFLARE_ACCOUNT_ID: '1'.repeat(32),
-    MUNDIFLUX_KV_ACCOUNT_ID: '2'.repeat(32), MUNDIFLUX_KV_TOKEN: 'kv-example',
+    MUNDIFLUX_PAGES_HOST: 'mundiflux.pages.dev',
+    MUNDIFLUX_KV_ACCOUNT_ID: '1'.repeat(32), MUNDIFLUX_KV_TOKEN: 'kv-example',
     MUNDIFLUX_STORAGE_EMAIL: 'test@example.invalid', MUNDIFLUX_STORAGE_PASSWORD: 'fake',
     MUNDIFLUX_ARCHIVE_TARGET: 'test-target', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fake'
   };
@@ -415,6 +419,40 @@ function actions() {
   vi.mocked(openArchive).mockReset().mockResolvedValue({ read, save });
   return { store, read, save, env };
 }
+
+it('publishes only to the exact Pages host assigned after migration', async () => {
+  actions();
+  uploadHost = 'mundiflux-abc.pages.dev';
+  vi.stubEnv('MUNDIFLUX_PAGES_HOST', uploadHost);
+  confirmed = production = 'https://1234abcd.' + uploadHost;
+  published.set(confirmed, published.get(url)!);
+  published.delete(url);
+  await publishFromActions(root, 'release', friday);
+  expect(confirmed).toBe('https://upload-43.mundiflux-abc.pages.dev');
+  expect(events.filter(e => !e.startsWith('/'))).toEqual(['archive', 'create', 'in_progress', 'upload', 'success']);
+});
+
+it.each(['old record', 'foreign project', 'empty project'])('does not bootstrap Pages from an unconfirmed origin: %s', async fault => {
+  const { read, save } = actions();
+  if (fault === 'old record') vi.stubEnv('MUNDIFLUX_PAGES_HOST', 'mundiflux-abc.pages.dev');
+  if (fault === 'foreign project') published.set('https://1.mundiflux-xyz.pages.dev', published.get(url)!);
+  if (fault === 'empty project') published.clear();
+  const message = fault === 'old record' ? 'Verifica la producción anterior en GitHub.' :
+    fault === 'foreign project' ? 'Proyecto de Pages no confirmado.' : 'La producción de Pages ha cambiado.';
+  await expect(publishFromActions(root, 'release', friday)).rejects.toThrow(message);
+  expect(read).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect(events).toEqual([]);
+  expect(deployId).toBe(42);
+});
+
+it('does not attest an upload from another Pages host', async () => {
+  actions();
+  uploadHost = 'mundiflux-xyz.pages.dev';
+  await expect(publishFromActions(root, 'release', friday)).rejects.toThrow('Entrega de Pages no confirmada.');
+  expect(events).toEqual(['archive', 'create', 'in_progress', 'upload', 'failure']);
+  expect(lastSuccess).toBe(42);
+});
 
 it('publishes verified software and then a daily edition from remote archives alone', async () => {
   const { store, read, env } = actions();
@@ -464,7 +502,8 @@ it('does not register a deployment or upload if either archive fails', async () 
 it.each([
   ['GITHUB_REPOSITORY', 'other/MundiFlux'], ['GITHUB_REF', 'refs/heads/other'],
   ['GITHUB_SHA', '9'.repeat(40)], ['GITHUB_EVENT_NAME', 'push'], ['GITHUB_EVENT_NAME', 'schedule'],
-  ['CLOUDFLARE_API_TOKEN', ''], ['GH_TOKEN', '']
+  ['CLOUDFLARE_API_TOKEN', ''], ['GH_TOKEN', ''],
+  ['MUNDIFLUX_PAGES_HOST', ''], ['MUNDIFLUX_PAGES_HOST', 'mundiflux.pages.dev.example.org']
 ])('rejects an unauthorized software release before obtaining archive access: %s %s', async (key, value) => {
   actions();
   vi.stubEnv(key, value);

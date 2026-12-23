@@ -7,7 +7,7 @@ const env = {
   MUNDIFLUX_ARCHIVE_TARGET: ['a'.repeat(20), 'c'.repeat(32), 'd'.repeat(32)].join(':'),
   SUPABASE_PROJECT_REF: 'a'.repeat(20), SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_example',
   MUNDIFLUX_STORAGE_EMAIL: 'archivo@example.invalid', MUNDIFLUX_STORAGE_PASSWORD: 'test-only',
-  CLOUDFLARE_ACCOUNT_ID: 'b'.repeat(32), MUNDIFLUX_KV_ACCOUNT_ID: 'c'.repeat(32),
+  CLOUDFLARE_ACCOUNT_ID: 'c'.repeat(32), MUNDIFLUX_KV_ACCOUNT_ID: 'c'.repeat(32),
   CLOUDFLARE_KV_NAMESPACE_ID: 'd'.repeat(32), MUNDIFLUX_KV_TOKEN: 'kv-example'
 };
 const name = 'mundiflux-ensayo';
@@ -204,7 +204,8 @@ it('admite la importación directa del publicador con Node sin transformar tipos
 it.each([
   { MUNDIFLUX_ARCHIVE_TARGET: undefined }, { SUPABASE_PROJECT_REF: 'z'.repeat(20) },
   { MUNDIFLUX_KV_ACCOUNT_ID: 'f'.repeat(32) }, { CLOUDFLARE_KV_NAMESPACE_ID: 'e'.repeat(32) },
-  { MUNDIFLUX_KV_ACCOUNT_ID: undefined }, { MUNDIFLUX_KV_ACCOUNT_ID: env.CLOUDFLARE_ACCOUNT_ID },
+  { MUNDIFLUX_KV_ACCOUNT_ID: undefined }, { CLOUDFLARE_ACCOUNT_ID: 'b'.repeat(32) },
+  { CLOUDFLARE_API_TOKEN: env.MUNDIFLUX_KV_TOKEN },
   { MUNDIFLUX_KV_TOKEN: '' }, { MUNDIFLUX_KV_TOKEN: 'token\ninvalid' }, { SUPABASE_PROJECT_REF: 'example.invalid/' },
   { CLOUDFLARE_KV_NAMESPACE_ID: '../otro' }, { SUPABASE_PUBLISHABLE_KEY: 'sb_secret_example' },
   { MUNDIFLUX_STORAGE_EMAIL: '' }, { MUNDIFLUX_STORAGE_PASSWORD: '' }
@@ -212,6 +213,12 @@ it.each([
   const { calls } = stores();
   await expect(openArchive({ ...env, ...change })).rejects.toThrow('Configuración incompleta o inválida para el archivo de producción.');
   expect(calls).toEqual([]);
+});
+
+it('permite Pages en la cuenta exclusiva confirmada de KV con permisos separados', async () => {
+  const { calls } = stores();
+  await openArchive({ ...env, CLOUDFLARE_ACCOUNT_ID: env.MUNDIFLUX_KV_ACCOUNT_ID, CLOUDFLARE_API_TOKEN: 'pages-example' });
+  expect(calls).toEqual(preflight);
 });
 
 it('usa la cuenta de KV exclusiva aunque no se configure Pages', async () => {

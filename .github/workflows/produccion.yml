@@ -54,6 +54,7 @@ jobs:
           OPERATION: ${{ inputs.operation || 'daily' }}
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          MUNDIFLUX_PAGES_HOST: ${{ vars.MUNDIFLUX_PAGES_HOST }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           MUNDIFLUX_KV_ACCOUNT_ID: ${{ vars.MUNDIFLUX_KV_ACCOUNT_ID }}
           CLOUDFLARE_KV_NAMESPACE_ID: ${{ vars.CLOUDFLARE_KV_NAMESPACE_ID }}
