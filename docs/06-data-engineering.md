@@ -132,6 +132,8 @@ Restauración: conservar también HTML, lector y dependencias compiladas, no sol
 
 El [publicador](desarrollo-y-publicacion.md#trasladar-el-publicador-a-otra-máquina) ejecuta un ciclo con `pnpm run daily` y termina. El programador y el almacén de copias pueden cambiar de máquina. Cloudflare Pages sirve el sitio estático; solo recibe una nueva edición de datos cuando hay sesiones pendientes y los datos superan las comprobaciones.
 
+En `v1.0.1`, el [publicador de Actions](desarrollo-y-publicacion.md#publicador-de-github-actions) reconstruye el estado en cada ejecución desde el [archivo privado](archivo-de-produccion.md). La base de software se identifica por su SHA-256 en GitHub Deployments. La diferencia de un día se identifica por su propio registro e incluye la huella de la base en `BASE.sha256`. Se verifican ambos almacenes antes de desplegar. Conserva las copias históricas previas al traslado: iniciar el archivo remoto con la versión activa no las migra.
+
 Desde `v0.1.0`, la [configuración local](desarrollo-y-publicacion.md#programación-de-usuario-en-linux) utiliza un temporizador de usuario de `systemd` a las **17:30 de Berlín** y una carpeta privada de Nextcloud. Son elecciones del operador, no dependencias del programa. Con `Persistent=true` y sin sesión permanente, una cita perdida mientras el equipo está apagado o la sesión cerrada se recupera al volver a activar el temporizador. Esto no reintenta un servicio que sí arrancó y falló.
 
 ```mermaid
@@ -180,6 +182,8 @@ sequenceDiagram
 ```
 
 ### Registro y avisos
+
+La [vigilancia de producción](vigilancia.md) comprueba el horario y las páginas servidas sin consultar datos privados. Usa las notificaciones de GitHub, no un canal independiente de ese proveedor.
 
 En la configuración local, GitHub Deployments registra las entregas y el servicio de usuario registra sus ejecuciones. El aviso de fallo depende de que el servicio arranque. Los siguientes criterios de supervisión son objetivos, no garantías del temporizador.
 

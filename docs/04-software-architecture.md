@@ -2,7 +2,7 @@
 
 **Un sitio prerenderizado y un lote independiente del tráfico.** El lote produce ediciones verificadas; el navegador solo necesita archivos de su origen. Todo funciona sin un servicio propio siempre encendido. Los diagramas y el árbol de directorios recogen el diseño del 17/12/2026, no la distribución literal de la versión 1.0.0.
 
-En **Divisas 1.0.0**, las vistas están en `src/routes/[lang=locale]/fx/`; el dominio, los lectores y las traducciones, en `src/lib/`. Los procesos de `scripts/` preparan y publican el [sitio estático](desarrollo-y-publicacion.md#entrega-estática). Las pruebas se reparten entre `tests/` y `e2e/`. No se necesita una API de consultas ni un flujo de GitHub Actions.
+En **Divisas 1.0.0**, las vistas están en `src/routes/[lang=locale]/fx/`; el dominio, los lectores y las traducciones, en `src/lib/`. Los procesos de `scripts/` preparan y publican el [sitio estático](desarrollo-y-publicacion.md#entrega-estática). Las pruebas se reparten entre `tests/` y `e2e/`. La navegación no necesita una API de consultas. En 1.0.1, [GitHub Actions](desarrollo-y-publicacion.md#publicador-de-github-actions) ejecuta el lote de publicación, no interviene en las visitas.
 
 ## Cuatro alternativas ante la misma pregunta
 
