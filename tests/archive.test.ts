@@ -221,9 +221,9 @@ it('permite Pages en la cuenta exclusiva confirmada de KV con permisos separados
   expect(calls).toEqual(preflight);
 });
 
-it('usa la cuenta de KV exclusiva aunque no se configure Pages', async () => {
+it.each([undefined, ''])('usa la cuenta de KV exclusiva aunque no se configure Pages: %j', async pages => {
   const { calls } = stores();
-  await expect(openArchive({ ...env, CLOUDFLARE_ACCOUNT_ID: undefined })).resolves.toMatchObject({ read: expect.any(Function), save: expect.any(Function) });
+  await expect(openArchive({ ...env, CLOUDFLARE_ACCOUNT_ID: pages })).resolves.toMatchObject({ read: expect.any(Function), save: expect.any(Function) });
   expect(calls).toEqual(preflight);
 });
 
