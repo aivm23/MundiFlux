@@ -106,6 +106,17 @@ Este ensayo usa un único proceso, respuestas locales interceptadas y copias en 
 
 El pie muestra la versión de MundiFlux definida en `package.json`. Cada lanzamiento tiene una etiqueta Git `v<versión>`. Desde `v0.1.0` se utiliza `vMAYOR.MENOR.PARCHE` para el programa. Una nueva sesión del BCE no incrementa la versión. La versión de la aplicación no sustituye a la del método MF-FX ni a la huella de la edición. En la metodología (botón de versión o desplegable sin JavaScript) están las descargas y sus SHA-256. Sin novedades, la huella de edición sigue siendo la del histórico. Con novedades, se calcula el SHA-256 del texto UTF-8 formado por las dos huellas hexadecimales en minúsculas, primero la base y después el paquete, separadas por un salto de línea `LF` sin salto final. Los enlaces compartidos identifican esa edición, no solo la fecha.
 
+## Publicador de GitHub Actions
+
+Solo en `aivm23/MundiFlux`, desde `main` y con la etiqueta anotada del commit activo. Estos comandos **publican en el Pages real**; no son simulaciones ni requieren los ZIP de desarrollo:
+
+- `node scripts/release.ts production release`: lanzamiento manual de software. En una copia limpia obtiene los originales de la edición activa, verifica y compila antes de publicar la nueva versión. No adelanta el cierre del BCE.
+- `node scripts/release.ts production daily`: actualización manual o programada. Recupera la versión y el cierre activos. Si no hay sesiones pendientes termina sin crear un despliegue. Si hay novedades, prepara y verifica la edición con los datos del BCE.
+
+La ejecución necesita `GH_TOKEN`, el par `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` de Pages, y los [accesos al archivo privado](archivo-de-produccion.md). El publicador localiza la entrega de GitHub que coincide con el dominio. Descarga de ambos proveedores el ZIP identificado por `payload.archive_sha256` y, para una edición diaria, la base identificada por `BASE.sha256`. Si no puede conciliarlos o detecta una reversión, no publica. Antes de registrar una nueva entrega exige guardar y volver a leer las dos copias. Una interrupción tras una escritura de KV puede dejar una copia aún no visible: comprueba su propagación antes de reanudar; un 404 inmediato no demuestra su ausencia.
+
+Solo GitHub CLI recibe `GH_TOKEN` y solo Wrangler recibe el token de Pages. Git, las pruebas y la compilación no heredan estos tokens ni las credenciales del archivo en su entorno. Esto no aísla procesos hostiles del mismo ejecutor: revisa el código de `main` y sus dependencias antes de autorizar una entrega. Nunca incluyas el directorio privado temporal, los inventarios o los respaldos en Pages ni en artefactos de Actions.
+
 ## Publicar una versión
 
 La publicación es manual: un push no despliega el sitio. No hay integración Git de Pages ni credenciales en GitHub Actions. Antes de adelantar `main`, [detén el programador](#programación-de-usuario-en-linux) y espera a que termine cualquier ejecución activa. Conserva la última edición publicada y sube únicamente los bytes verificados.

@@ -9,7 +9,10 @@ import { digest } from '../src/lib/ecb.ts';
 import { editionId } from '../src/lib/updates.ts';
 import * as differences from '../scripts/difference.ts';
 import { dailyZip, quotes, recentXml } from './updates-fixture.ts';
-import { daily, prepare, release } from '../scripts/release.ts';
+import { daily, prepare, publishFromActions, release } from '../scripts/release.ts';
+import { openArchive } from '../scripts/archive.ts';
+
+vi.mock('../scripts/archive.ts', () => ({ openArchive: vi.fn() }));
 
 const cli = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', () => ({ execFileSync: cli }));
@@ -385,6 +388,90 @@ async function initial() {
 }
 
 const friday = new Date('2026-12-18T16:30Z');
+
+function actions() {
+  const env = {
+    GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'aivm23/MundiFlux', GITHUB_REF: 'refs/heads/main',
+    GITHUB_SHA: sha, GITHUB_EVENT_NAME: 'workflow_dispatch', GH_TOKEN: 'gh-example',
+    CLOUDFLARE_API_TOKEN: 'pages-example', CLOUDFLARE_ACCOUNT_ID: '1'.repeat(32),
+    MUNDIFLUX_KV_ACCOUNT_ID: '2'.repeat(32), MUNDIFLUX_KV_TOKEN: 'kv-example',
+    MUNDIFLUX_STORAGE_EMAIL: 'test@example.invalid', MUNDIFLUX_STORAGE_PASSWORD: 'fake',
+    MUNDIFLUX_ARCHIVE_TARGET: 'test-target', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fake'
+  };
+  for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+  const zip = readFileSync(join(root, 'backup', payload.version, `MundiFlux-${payload.version}.zip`));
+  const store = new Map([[payload.archive_sha256, zip]]);
+  rmSync(join(root, 'backup'), { recursive: true });
+  rmSync(join(root, 'src/lib/eurofxref-hist.zip'));
+  rmSync(join(root, 'build'), { recursive: true });
+  const read = vi.fn(async (key: string) => {
+    if (!store.has(key)) throw Error('Falta el respaldo.');
+    return store.get(key)!;
+  });
+  const save = vi.fn(async (bytes: Buffer) => {
+    store.set(hash('sha256', bytes), Buffer.from(bytes));
+    events.push('archive');
+  });
+  vi.mocked(openArchive).mockReset().mockResolvedValue({ read, save });
+  return { store, read, save, env };
+}
+
+it('publishes verified software and then a daily edition from remote archives alone', async () => {
+  const { store, read, env } = actions();
+  await publishFromActions(root, 'release', friday);
+  expect(events.filter(e => !e.startsWith('/'))).toEqual(['archive', 'create', 'in_progress', 'upload', 'success']);
+  expect(payload.edition).toBe(id);
+  const base = payload.archive_sha256;
+  expect(store.has(base)).toBe(true);
+  vi.stubEnv('GITHUB_EVENT_NAME', 'schedule');
+  events.length = 0;
+  await publishFromActions(root, 'daily', friday);
+  expect(events.filter(e => !e.startsWith('/'))).toEqual(['BCE', 'archive', 'create', 'in_progress', 'upload', 'success']);
+  expect(payload.cutoff).toBe('2026-12-18');
+  expect(differences.restoreDaily(store.get(payload.archive_sha256)!, store.get(base)!).size).toBe(assets.size);
+  read.mockClear();
+  events.length = 0;
+  await publishFromActions(root, 'daily', friday);
+  expect(events).toEqual([]);
+  expect(read.mock.calls).toEqual([[payload.archive_sha256], [base]]);
+  for (const [tool, , opts] of cli.mock.calls) {
+    const child = opts.env ?? process.env;
+    for (const key of ['MUNDIFLUX_STORAGE_EMAIL', 'MUNDIFLUX_STORAGE_PASSWORD', 'MUNDIFLUX_KV_TOKEN',
+      'MUNDIFLUX_ARCHIVE_TARGET', 'SUPABASE_PUBLISHABLE_KEY']) expect(child[key]).toBeUndefined();
+    expect(child.GH_TOKEN).toBe(tool === 'gh' ? env.GH_TOKEN : undefined);
+    expect(child.CLOUDFLARE_API_TOKEN).toBe(tool === 'wrangler' ? env.CLOUDFLARE_API_TOKEN : undefined);
+  }
+});
+
+it('rejects a stale job if main advanced while the remote copies were being checked', async () => {
+  const { save } = actions();
+  save.mockImplementationOnce(async () => { remote = 'b'.repeat(40); });
+  await expect(publishFromActions(root, 'release', friday)).rejects.toThrow(/main/);
+  expect(save).toHaveBeenCalledOnce();
+  expect(events).toEqual([]);
+  expect(deployId).toBe(42);
+});
+
+it('does not register a deployment or upload if either archive fails', async () => {
+  const { save, store } = actions();
+  save.mockRejectedValueOnce(Error('KV sin confirmar.'));
+  await expect(publishFromActions(root, 'release', friday)).rejects.toThrow('KV sin confirmar.');
+  expect(store.size).toBe(1);
+  expect(events).toEqual([]);
+  expect(deployId).toBe(42);
+});
+
+it.each([
+  ['GITHUB_REPOSITORY', 'other/MundiFlux'], ['GITHUB_REF', 'refs/heads/other'],
+  ['GITHUB_SHA', '9'.repeat(40)], ['GITHUB_EVENT_NAME', 'push'], ['GITHUB_EVENT_NAME', 'schedule'],
+  ['CLOUDFLARE_API_TOKEN', ''], ['GH_TOKEN', '']
+])('rejects an unauthorized software release before obtaining archive access: %s %s', async (key, value) => {
+  actions();
+  vi.stubEnv(key, value);
+  await expect(publishFromActions(root, 'release', friday)).rejects.toThrow(/Actions/);
+  expect(openArchive).not.toHaveBeenCalled();
+  expect(events).toEqual([]);
+});
 
 it('moves the publisher and its recovery pair without a development ZIP or a scheduler', async () => {
   const store = join(root, 'private backups');

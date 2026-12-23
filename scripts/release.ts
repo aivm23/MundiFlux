@@ -9,6 +9,9 @@ import { identifyHistory, type Session } from '../src/lib/ecb.ts';
 import { readUpdates } from '../src/lib/updates.ts';
 import { packDaily, restoreDaily } from './difference.ts';
 import { confirmClose, nextEdition } from './daily.ts';
+import { openArchive } from './archive.ts';
+
+type Archive = Awaited<ReturnType<typeof openArchive>>;
 
 const repo = 'aivm23/MundiFlux';
 const site = 'https://mundiflux.com';
@@ -17,8 +20,18 @@ const stamp = '.svelte-kit/mundiflux-verified.json';
 const required = ['index.html', 'es/fx/index.html', 'en/fx/index.html', '404.html', '_headers',
   'licencia.txt', 'avisos-terceros.txt', 'manrope-OFL.txt', 'mundiflux.svg', 'aivm23-logo.svg', 'aivm23-logo-fondo-claro.svg'];
 
+// Do not pass the publishing step's credentials to the build or to another provider's CLI.
+function childEnv(client?: 'gh' | 'wrangler') {
+  const env = { ...process.env };
+  for (const name of ['MUNDIFLUX_STORAGE_EMAIL', 'MUNDIFLUX_STORAGE_PASSWORD', 'MUNDIFLUX_ARCHIVE_TARGET',
+    'MUNDIFLUX_KV_TOKEN', 'SUPABASE_PUBLISHABLE_KEY']) delete env[name];
+  if (client !== 'gh') delete env.GH_TOKEN;
+  if (client !== 'wrangler') delete env.CLOUDFLARE_API_TOKEN;
+  return env;
+}
+
 function git(root: string, ...args: string[]) {
-  return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  return execFileSync('git', args, { cwd: root, encoding: 'utf8', env: childEnv() }).trim();
 }
 
 function stagedTree(root: string) {
@@ -103,6 +116,7 @@ export function prepare(root: string, data?: DailyBuild) {
   const work = mkdtempSync(join(tmpdir(), 'mundiflux-verify-'));
   try {
     // Read the immutable index snapshot, not the checkout or a later state of the index.
+    const env = childEnv();
     const entries = git(root, 'ls-tree', '-rz', tree);
     for (const entry of entries.split('\0').filter(Boolean)) {
       const match = /^(100644|100755) blob ([a-f0-9]+)\t(.+)$/s.exec(entry);
@@ -110,7 +124,7 @@ export function prepare(root: string, data?: DailyBuild) {
       const [, mode, oid, name] = match;
       const file = join(work, name);
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, execFileSync('git', ['cat-file', 'blob', oid], { cwd: root }),
+      writeFileSync(file, execFileSync('git', ['cat-file', 'blob', oid], { cwd: root, env }),
         { mode: mode === '100755' ? 0o755 : 0o644, flag: 'wx' });
     }
     cpSync(join(root, 'node_modules'), join(work, 'node_modules'), { recursive: true, verbatimSymlinks: true });
@@ -124,12 +138,12 @@ export function prepare(root: string, data?: DailyBuild) {
       mkdirSync(join(work, 'static'), { recursive: true });
       writeFileSync(join(work, 'static/updates.zip'), pack, { flag: 'wx' });
     }
-    const run = (...args: string[]) => execFileSync('pnpm', args, { cwd: work, stdio: 'inherit' });
+    const run = (...args: string[]) => execFileSync('pnpm', args, { cwd: work, stdio: 'inherit', env });
     run('test');
     run('check');
     if (data) {
       execFileSync('pnpm', ['build'], { cwd: work, stdio: 'inherit',
-        env: { ...process.env, MUNDIFLUX_ENDPOINTS_SHA256: hash('sha256', JSON.stringify(data.base)) } });
+        env: { ...env, MUNDIFLUX_ENDPOINTS_SHA256: hash('sha256', JSON.stringify(data.base)) } });
     } else run('build');
     const bundle = snapshot(work);
     const { tag, seal } = bundle;
@@ -206,7 +220,7 @@ function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snap
         return `${dev}:${ino}:${size}:${ctimeNs}`;
       }).join('/');
   }
-  return { digest, verify, revision };
+  return { digest, verify, revision, archive };
 }
 
 class PolicyMismatch extends Error {}
@@ -297,7 +311,7 @@ async function equivalentSoftware(backup: string, matches: string[], history: Pa
 async function liveProduction(backup: string, cwd = tmpdir(), candidate?: Candidate) {
   const list = (): PagesRow[] => JSON.parse(execFileSync('wrangler',
     ['pages', 'deployment', 'list', '--project-name', 'mundiflux', '--environment', 'production', '--json'],
-    { cwd, encoding: 'utf8', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
+    { cwd, encoding: 'utf8', env: { ...childEnv('wrangler'), CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
   const history = list();
   // A rollback need not reorder the production deployments.
   async function page(origin: string) {
@@ -354,7 +368,7 @@ async function assertProduction(backup: string, previous: string, cwd: string, c
 
 function production(path: string) {
   return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com',
-    `repos/${repo}/deployments${path}`], { encoding: 'utf8' }));
+    `repos/${repo}/deployments${path}`], { encoding: 'utf8', env: childEnv('gh') }));
 }
 
 const deployments = () => production('?environment=production&per_page=100');
@@ -499,7 +513,59 @@ async function reactivation(backup: string, active: Published, last: string, tar
     'comprueba que la activa no cambió y usa Workers & Pages → mundiflux → Deployments → All deployments → ⋯ → Rollback to this deployment. Después ejecuta pnpm run daily.');
 }
 
-export async function daily(root: string, backup = backupDirectory(), now = new Date()) {
+// Populate the existing publisher's private disk layout from a trusted GitHub digest.
+// A dated archive authenticates its own base, not the previous daily edition.
+async function retrieve(backup: string, previous: Published, remote: Archive) {
+  const { tag, cutoff, digest } = previous;
+  async function download(sha: string, date?: string) {
+    const bytes = await remote.read(sha);
+    const { dir, name } = backupPath(backup, tag, date, sha);
+    mkdirSync(dir, { mode: 0o700 });
+    writeFileSync(join(dir, name), bytes, { flag: 'wx', mode: 0o600 });
+    writeFileSync(join(dir, name + '.sha256'), `${sha}  ${name}\n`, { flag: 'wx', mode: 0o600 });
+    return bytes;
+  }
+  const stored = await download(digest, cutoff);
+  if (!cutoff) return;
+  const marker = unzipSync(stored, { filter: f => f.name === 'BASE.sha256' })['BASE.sha256'];
+  if (!marker || !/^[a-f0-9]{64}\n$/.test(Buffer.from(marker).toString())) {
+    throw Error('No coincide la base del respaldo diario.');
+  }
+  await download(Buffer.from(marker).toString().slice(0, 64));
+}
+
+export async function publishFromActions(root: string, operation: string, now = new Date()) {
+  const env = process.env;
+  if (env.GITHUB_ACTIONS !== 'true' || env.GITHUB_REPOSITORY !== repo || env.GITHUB_REF !== 'refs/heads/main' ||
+      (operation !== 'daily' && operation !== 'release') ||
+      (env.GITHUB_EVENT_NAME !== 'workflow_dispatch' && !(operation === 'daily' && env.GITHUB_EVENT_NAME === 'schedule')) ||
+      !env.GH_TOKEN || !env.CLOUDFLARE_API_TOKEN || !/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? '') ||
+      checkedCommit(root, version(root)) !== env.GITHUB_SHA) {
+    throw Error('La ejecución de producción de GitHub Actions no está autorizada.');
+  }
+  const remote = await openArchive(env);
+  const backup = mkdtempSync(join(tmpdir(), 'mundiflux-archive-'));
+  try {
+    const previous = await latest(backup);
+    if (previous.newer) throw Error('Pages sirve una versión anterior. Concilia la reversión antes de publicar.');
+    await retrieve(backup, previous, remote);
+    if (operation === 'daily') {
+      await daily(root, backup, now, remote);
+      return;
+    }
+    // Only software releases need input files in the clean Actions checkout.
+    if (previous.tag === version(root)) throw Error('La versión de software ya está publicada. Usa daily.');
+    const active = await restored(backup, previous);
+    writeFileSync(join(root, 'src/lib/eurofxref-hist.zip'), active.original, { flag: 'wx' });
+    if (active.pack) writeFileSync(join(root, 'static/updates.zip'), active.pack, { flag: 'wx' });
+    prepare(root);
+    await release(root, backup, remote);
+  } finally {
+    rmSync(backup, { recursive: true, force: true });
+  }
+}
+
+export async function daily(root: string, backup = backupDirectory(), now = new Date(), remote?: Archive) {
   await exclusive(backup, async () => {
     const tag = version(root);
     const sha = checkedCommit(root, tag);
@@ -524,11 +590,11 @@ export async function daily(root: string, backup = backupDirectory(), now = new 
     if (current.id !== previous.id || current.newer) {
       throw Error('La versión o el despliegue cambió durante las pruebas.');
     }
-    await publish(backup, bundle, sha, previous.url, active.software, cutoff);
+    await publish(root, backup, bundle, sha, previous.url, active.software, remote, cutoff);
   });
 }
 
-export async function release(root: string, backup = backupDirectory()) {
+export async function release(root: string, backup = backupDirectory(), remote?: Archive) {
   const bundle = snapshot(root);
   const proof = JSON.parse(readFileSync(join(root, stamp), 'utf8'));
   if (proof.tree !== git(root, 'rev-parse', 'HEAD^{tree}') || proof.seal !== bundle.seal || proof.tag !== bundle.tag) {
@@ -547,18 +613,18 @@ export async function release(root: string, backup = backupDirectory()) {
       console.log(`La versión ${bundle.tag} ya está publicada.`);
       return;
     }
-    await publish(backup, bundle, sha, previous.url, active.base);
+    await publish(root, backup, bundle, sha, previous.url, active.base, remote);
   });
 }
 
-async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha: string,
-  previous: string, source: Base | Buffer, cutoff?: string) {
+async function publish(root: string, backup: string, bundle: ReturnType<typeof snapshot>, sha: string,
+  previous: string, source: Base | Buffer, remote?: Archive, cutoff?: string) {
   const { tag, files } = bundle;
   const label = cutoff ? `${tag} · BCE ${cutoff}` : tag;
   const temp = mkdtempSync(join(tmpdir(), 'mundiflux-release-'));
   function post(path: string, data: object) {
     return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com', '--method', 'POST',
-      `repos/${repo}/deployments${path}`, '--input', '-'], { cwd: temp, input: JSON.stringify(data), encoding: 'utf8' }));
+      `repos/${repo}/deployments${path}`, '--input', '-'], { cwd: temp, input: JSON.stringify(data), encoding: 'utf8', env: childEnv('gh') }));
   }
   try {
     // Upload only the checked bytes, never the live working tree or its Functions directory.
@@ -568,7 +634,11 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
       writeFileSync(file, bytes);
     }
     await assertProduction(backup, previous, temp, bundle);
-    const { digest: archive, verify, revision } = backupSite(backup, bundle, source, cutoff);
+    const { digest: archive, verify, revision, archive: bytes } = backupSite(backup, bundle, source, cutoff);
+    if (remote) {
+      await remote.save(Buffer.from(bytes));
+      if (checkedCommit(root, tag) !== sha) throw Error('La versión cambió durante el respaldo.');
+    }
     const { id, sha: recorded } = post('', { ref: sha, environment: 'production', auto_merge: false,
       production_environment: true, description: `MundiFlux ${label}`,
       payload: { version: tag, archive_sha256: archive, cutoff, edition: bundle.edition } });
@@ -585,7 +655,7 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
       const output = join(temp, 'wrangler.ndjson');
       execFileSync('wrangler', ['pages', 'deploy', 'build', '--project-name', 'mundiflux', '--branch', 'main',
         '--commit-hash', sha, '--commit-message', `MundiFlux ${label}`], {
-        cwd: temp, stdio: 'inherit', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', WRANGLER_OUTPUT_FILE_PATH: output }
+        cwd: temp, stdio: 'inherit', env: { ...childEnv('wrangler'), CI: '1', WRANGLER_SEND_METRICS: 'false', WRANGLER_OUTPUT_FILE_PATH: output }
       });
       const event = readFileSync(output, 'utf8').trim().split('\n').map(line => JSON.parse(line))
         .find(item => item.type === 'pages-deploy' && item.pages_project === 'mundiflux');
@@ -620,8 +690,11 @@ async function publish(backup: string, bundle: ReturnType<typeof snapshot>, sha:
 
 if (import.meta.main) {
   const usage = 'Usa pnpm run verify, pnpm run release o pnpm run daily sin argumentos adicionales.';
-  if (process.argv.length !== 3) throw Error(usage);
-  if (process.argv[2] === 'verify') prepare(process.cwd());
+  if (process.argv[2] === 'production') {
+    if (process.argv.length !== 4) throw Error('Solo en GitHub Actions: node scripts/release.ts production release|daily.');
+    await publishFromActions(process.cwd(), process.argv[3]);
+  } else if (process.argv.length !== 3) throw Error(usage);
+  else if (process.argv[2] === 'verify') prepare(process.cwd());
   else if (process.argv[2] === 'release') await release(process.cwd());
   else if (process.argv[2] === 'daily') await daily(process.cwd());
   else throw Error(usage);
