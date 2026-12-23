@@ -6,7 +6,9 @@
 
 1. En los [ajustes de notificaciones de GitHub](https://github.com/settings/notifications), activa **Actions** para las ejecuciones fallidas en la cuenta responsable de la programación. Los avisos nativos no se envían sin suscripción; para una cita programada, GitHub notifica a la cuenta que modificó por última vez el cron.
 2. Si falla la vigilancia, abre el registro del paso **Verificar la cita diaria y el sitio**. Si falta una ejecución válida o acabó tarde, revisa [Producción](https://github.com/aivm23/MundiFlux/actions/workflows/produccion.yml). Si el registro indica un cierre atrasado o una página inaccesible, revisa el despliegue activo en Pages y la URL señalada.
-3. Puedes lanzar **Run workflow** en `main` para volver a comprobar. Es de solo lectura: no recupera datos ni publica. Antes de retirar los cron del Dell, confirma una publicación automática con datos nuevos y verifica la recepción del aviso.
+3. Para repetir la comprobación de solo lectura, elige **Vigilancia de producción → Run workflow** en `main`. No uses **Producción de MundiFlux** como prueba: puede publicar.
+
+Tras el [relevo a Actions](desarrollo-y-publicacion.md#configurar-el-relevo-una-vez), conserva las unidades del Dell con el temporizador deshabilitado. No las elimines hasta confirmar una publicación programada con datos nuevos, la restauración desde cada proveedor y la recepción del aviso.
 
 ## Qué cuenta como correcto
 
