@@ -308,7 +308,8 @@ async function equivalentSoftware(backup: string, matches: string[], history: Pa
   return first.url;
 }
 
-async function liveProduction(backup: string, cwd = tmpdir(), candidate?: Candidate) {
+async function liveProduction(backup: string, cwd = tmpdir(), candidate?: Candidate,
+    cold?: { deployment: Published; remote: Archive }) {
   const list = (): PagesRow[] => JSON.parse(execFileSync('wrangler',
     ['pages', 'deployment', 'list', '--project-name', 'mundiflux', '--environment', 'production', '--json'],
     { cwd, encoding: 'utf8', env: { ...childEnv('wrangler'), CI: '1', WRANGLER_SEND_METRICS: 'false' } }));
@@ -343,6 +344,9 @@ async function liveProduction(backup: string, cwd = tmpdir(), candidate?: Candid
     if (live.equals(html)) matches.add(Deployment);
   }
   if (!matches.size) throw Error('La producción de Pages ha cambiado.');
+  // A distinct rollback must be diagnosed without the newest ZIP. A matching
+  // release needs that ZIP before we can prove equivalent Pages origins.
+  if (cold && matches.has(cold.deployment.url)) await retrieve(backup, cold.deployment, cold.remote);
   const origins = [...matches].sort();
   let match = origins[0];
   if (origins.length > 1) {
@@ -429,10 +433,8 @@ async function latest(backup: string, remote?: Archive) {
         (data.cutoff !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(data.cutoff))) break;
     const confirmed: Published = { id: record.id, url: status.log_url, sha: record.sha, tag: data.version,
       cutoff: data.cutoff, digest: data.archive_sha256, edition: data.edition };
-    // A cold runner needs the ZIP to prove equivalent Pages origins. Only the
-    // newest success is eligible for automation, and Pages must still confirm it.
-    if (remote && !newer) await retrieve(backup, confirmed, remote);
-    live ??= (await liveProduction(backup)).url;
+    live ??= (await liveProduction(backup, tmpdir(), undefined,
+      remote && { deployment: confirmed, remote })).url;
     if (confirmed.url === live) return { ...confirmed, newer };
     newer ??= confirmed;
   }

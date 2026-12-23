@@ -922,6 +922,18 @@ it.each(['newest', 'restored'])('can release new software over proven legacy cop
   expect(assets.get('/es/fx/')).toEqual(new Uint8Array(readFileSync(join(root, 'build/es/fx/index.html'))));
 });
 
+it('reports a Pages rollback before reading an unavailable archive from the newer deployment', async () => {
+  await initial();
+  selectProduction(url);
+  const { read, save } = actions();
+  read.mockRejectedValue(Error('Archivo inaccesible.'));
+  await expect(publishFromActions(root, 'daily', friday)).rejects.toThrow(
+    'Pages sirve una versión anterior. Concilia la reversión antes de publicar.');
+  expect(read).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect(events).toEqual([]);
+});
+
 it('restores an equivalent software archive on a clean Actions runner before comparing every origin', async () => {
   const earlier = await repeatedSoftware();
   const previous = payload.archive_sha256;
