@@ -1,8 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import { hash } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openArchive } from '../scripts/archive.ts';
 
 const env = {
+  MUNDIFLUX_ARCHIVE_TARGET: ['a'.repeat(20), 'c'.repeat(32), 'd'.repeat(32)].join(':'),
   SUPABASE_PROJECT_REF: 'a'.repeat(20), SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_example',
   MUNDIFLUX_STORAGE_EMAIL: 'archivo@example.invalid', MUNDIFLUX_STORAGE_PASSWORD: 'test-only',
   CLOUDFLARE_ACCOUNT_ID: 'b'.repeat(32), MUNDIFLUX_KV_ACCOUNT_ID: 'c'.repeat(32),
@@ -193,7 +195,15 @@ it('no escribe ni expone detalles ante un fallo de conexión en una consulta pre
   expect(primary.size + replica.size).toBe(0);
 });
 
+it('admite la importación directa del publicador con Node sin transformar tipos', () => {
+  const url = new URL('../scripts/archive.ts', import.meta.url).href;
+  expect(execFileSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(url)})`],
+    { encoding: 'utf8', stdio: 'pipe' })).toBe('');
+});
+
 it.each([
+  { MUNDIFLUX_ARCHIVE_TARGET: undefined }, { SUPABASE_PROJECT_REF: 'z'.repeat(20) },
+  { MUNDIFLUX_KV_ACCOUNT_ID: 'f'.repeat(32) }, { CLOUDFLARE_KV_NAMESPACE_ID: 'e'.repeat(32) },
   { MUNDIFLUX_KV_ACCOUNT_ID: undefined }, { MUNDIFLUX_KV_ACCOUNT_ID: env.CLOUDFLARE_ACCOUNT_ID },
   { MUNDIFLUX_KV_TOKEN: '' }, { MUNDIFLUX_KV_TOKEN: 'token\ninvalid' }, { SUPABASE_PROJECT_REF: 'example.invalid/' },
   { CLOUDFLARE_KV_NAMESPACE_ID: '../otro' }, { SUPABASE_PUBLISHABLE_KEY: 'sb_secret_example' },

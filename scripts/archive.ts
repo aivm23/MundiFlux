@@ -10,8 +10,10 @@ type Provider = 'Supabase' | 'Cloudflare KV';
 
 class ArchiveError extends Error {}
 class HttpError extends ArchiveError {
-  constructor(provider: Provider, readonly status: number) {
+  readonly status: number;
+  constructor(provider: Provider, status: number) {
     super(`${provider}: HTTP ${status}.`);
+    this.status = status;
   }
 }
 
@@ -73,7 +75,7 @@ export async function openArchive(env: NodeJS.ProcessEnv) {
   if (!ref || !/^[a-z0-9]{20}$/.test(ref) || !apikey || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(apikey) ||
       !email?.trim() || !password || !account || !/^[a-f0-9]{32}$/.test(account) ||
       account === env.CLOUDFLARE_ACCOUNT_ID?.trim().toLowerCase() || !namespace || !/^[a-f0-9]{32}$/.test(namespace) ||
-      !token || !bearer.test(token)) {
+      !token || !bearer.test(token) || env.MUNDIFLUX_ARCHIVE_TARGET !== `${ref}:${account}:${namespace}`) {
     throw new ArchiveError('Configuración incompleta o inválida para el archivo de producción.');
   }
 
