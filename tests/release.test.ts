@@ -663,6 +663,30 @@ it('does not turn a full dated archive into the fixed software base for the next
   expect(readdirSync(backup).sort()).toEqual(['v0.1.0-beta.2', tag, key]);
 });
 
+it('uses a complete legacy dated ZIP for an Actions software release, not as a delta base', async () => {
+  await initial();
+  const { store, read } = actions();
+  const entries = unzipSync(store.get(payload.archive_sha256)!);
+  delete entries['MF11.json'];
+  const dated = Buffer.from(zipSync(entries));
+  const digest = hash('sha256', dated);
+  store.clear();
+  store.set(digest, dated);
+  payload = { ...payload, cutoff: dates[1], archive_sha256: digest };
+  await expect(publishFromActions(root, 'daily', friday)).rejects.toThrow('Publica primero una versión de software con la edición diaria completa.');
+  expect(events).toEqual(['BCE']);
+  expect(store.size).toBe(1);
+  events.length = 0;
+  tag = 'v0.1.0-beta.4';
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: tag.slice(1) }));
+  await publishFromActions(root, 'release', friday);
+  expect(read.mock.calls).toEqual([[digest], [digest]]);
+  expect(events.filter(e => !e.startsWith('/'))).toEqual(['archive', 'create', 'in_progress', 'upload', 'success']);
+  expect(payload).toMatchObject({ version: tag, edition: id });
+  expect(store.get(digest)).toEqual(dated);
+  expect(unzipSync(store.get(payload.archive_sha256)!)['BASE.sha256']).toBeUndefined();
+});
+
 it('prevents a software release from restoring stale data after a daily update', async () => {
   await initial();
   const backup = join(root, 'backup');
@@ -896,6 +920,21 @@ it.each(['newest', 'restored'])('can release new software over proven legacy cop
   expect(payload).toMatchObject({ version: tag, edition: id });
   expect(readFileSync(archive)).toEqual(Buffer.from(saved));
   expect(assets.get('/es/fx/')).toEqual(new Uint8Array(readFileSync(join(root, 'build/es/fx/index.html'))));
+});
+
+it('restores an equivalent software archive on a clean Actions runner before comparing every origin', async () => {
+  const earlier = await repeatedSoftware();
+  const previous = payload.archive_sha256;
+  const { read, store } = actions();
+  const checked = new Set<string>();
+  onLookup = origin => { checked.add(origin); };
+  const duplicate = production;
+  await publishFromActions(root, 'daily', friday);
+  expect(read.mock.calls).toEqual([[previous]]);
+  expect(checked.has(earlier) && checked.has(duplicate)).toBe(true);
+  expect(events.filter(e => !e.startsWith('/'))).toEqual(['BCE', 'archive', 'create', 'in_progress', 'upload', 'success']);
+  expect(payload.cutoff).toBe('2026-12-18');
+  expect(differences.restoreDaily(store.get(payload.archive_sha256)!, store.get(previous)!).size).toBe(assets.size);
 });
 
 it('keeps a repeated software release idempotent and permits the next distinct daily update', async () => {

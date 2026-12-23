@@ -414,7 +414,7 @@ type Published = {
   id: number; url: string; sha: string; tag: string; digest: string; cutoff?: string; edition?: string;
 };
 
-async function latest(backup: string) {
+async function latest(backup: string, remote?: Archive) {
   // GitHub can mark earlier successes inactive. A Pages rollback restores their URL.
   let live: string | undefined;
   let newer: Published | undefined;
@@ -423,13 +423,16 @@ async function latest(backup: string) {
     const status = deploymentStatus(record.id);
     if (!status || status.state === 'failure' || status.state === 'error') continue;
     if (status.state !== 'success') break;
-    live ??= (await liveProduction(backup)).url;
     const data = record.payload;
     if (!/^https:\/\/[a-z0-9-]+\.mundiflux\.pages\.dev$/.test(status.log_url) ||
         typeof data?.version !== 'string' || !tagPattern.test(data.version) || !/^[a-f0-9]{64}$/.test(data.archive_sha256) ||
         (data.cutoff !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(data.cutoff))) break;
     const confirmed: Published = { id: record.id, url: status.log_url, sha: record.sha, tag: data.version,
       cutoff: data.cutoff, digest: data.archive_sha256, edition: data.edition };
+    // A cold runner needs the ZIP to prove equivalent Pages origins. Only the
+    // newest success is eligible for automation, and Pages must still confirm it.
+    if (remote && !newer) await retrieve(backup, confirmed, remote);
+    live ??= (await liveProduction(backup)).url;
     if (confirmed.url === live) return { ...confirmed, newer };
     newer ??= confirmed;
   }
@@ -528,7 +531,10 @@ async function retrieve(backup: string, previous: Published, remote: Archive) {
   const stored = await download(digest, cutoff);
   if (!cutoff) return;
   const marker = unzipSync(stored, { filter: f => f.name === 'BASE.sha256' })['BASE.sha256'];
-  if (!marker || !/^[a-f0-9]{64}\n$/.test(Buffer.from(marker).toString())) {
+  // A complete dated ZIP has no separate base. restored() validates its
+  // edition and only permits it as input to a new software release.
+  if (!marker) return;
+  if (!/^[a-f0-9]{64}\n$/.test(Buffer.from(marker).toString())) {
     throw Error('No coincide la base del respaldo diario.');
   }
   await download(Buffer.from(marker).toString().slice(0, 64));
@@ -546,9 +552,8 @@ export async function publishFromActions(root: string, operation: string, now = 
   const remote = await openArchive(env);
   const backup = mkdtempSync(join(tmpdir(), 'mundiflux-archive-'));
   try {
-    const previous = await latest(backup);
+    const previous = await latest(backup, remote);
     if (previous.newer) throw Error('Pages sirve una versión anterior. Concilia la reversión antes de publicar.');
-    await retrieve(backup, previous, remote);
     if (operation === 'daily') {
       await daily(root, backup, now, remote);
       return;
