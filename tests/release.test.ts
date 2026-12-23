@@ -12,7 +12,9 @@ import { dailyZip, quotes, recentXml } from './updates-fixture.ts';
 import { daily, prepare, publishFromActions, release } from '../scripts/release.ts';
 import { openArchive } from '../scripts/archive.ts';
 
-vi.mock('../scripts/archive.ts', () => ({ openArchive: vi.fn() }));
+vi.mock('../scripts/archive.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../scripts/archive.ts')>(), openArchive: vi.fn()
+}));
 
 const cli = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', () => ({ execFileSync: cli }));
@@ -400,7 +402,9 @@ function actions() {
     MUNDIFLUX_PAGES_HOST: 'mundiflux.pages.dev',
     MUNDIFLUX_KV_ACCOUNT_ID: '1'.repeat(32), MUNDIFLUX_KV_TOKEN: 'kv-example',
     MUNDIFLUX_STORAGE_EMAIL: 'test@example.invalid', MUNDIFLUX_STORAGE_PASSWORD: 'fake',
-    MUNDIFLUX_ARCHIVE_TARGET: 'test-target', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fake'
+    SUPABASE_PROJECT_REF: 's'.repeat(20), CLOUDFLARE_KV_NAMESPACE_ID: '3'.repeat(32),
+    MUNDIFLUX_ARCHIVE_TARGET: ['s'.repeat(20), '1'.repeat(32), '3'.repeat(32)].join(':'),
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fake'
   };
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
   const zip = readFileSync(join(root, 'backup', payload.version, `MundiFlux-${payload.version}.zip`));
@@ -419,6 +423,26 @@ function actions() {
   vi.mocked(openArchive).mockReset().mockResolvedValue({ read, save });
   return { store, read, save, env };
 }
+
+it.each([
+  ['CLOUDFLARE_ACCOUNT_ID', '9'.repeat(32)], ['CLOUDFLARE_API_TOKEN', 'kv-example'],
+  ['CLOUDFLARE_KV_NAMESPACE_ID', '8'.repeat(32)]
+])('rejects an unconfirmed %s before any remote command', async (key, value) => {
+  actions();
+  vi.stubEnv(key, value);
+  const actual = await vi.importActual<typeof import('../scripts/archive.ts')>('../scripts/archive.ts');
+  vi.mocked(openArchive).mockImplementation(actual.openArchive);
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  cli.mockClear();
+  await expect(publishFromActions(root, 'release', friday)).rejects.toThrow(
+    'Configuración incompleta o inválida para el archivo de producción.');
+  expect(fetch).not.toHaveBeenCalled();
+  const remoteCalls = cli.mock.calls.filter(([tool, args]) => tool === 'gh' || tool === 'wrangler' ||
+    (tool === 'git' && args[0] === 'ls-remote'));
+  expect(remoteCalls.map(([tool, args]) => [tool, args[0]])).toEqual([]);
+  expect(events).toEqual([]);
+});
 
 it('publishes only to the exact Pages host assigned after migration', async () => {
   actions();
@@ -456,6 +480,7 @@ it('does not attest an upload from another Pages host', async () => {
 
 it('publishes verified software and then a daily edition from remote archives alone', async () => {
   const { store, read, env } = actions();
+  vi.stubEnv('GITHUB_PERSONAL_ACCESS_TOKEN', 'synthetic-ambient-token');
   await publishFromActions(root, 'release', friday);
   expect(events.filter(e => !e.startsWith('/'))).toEqual(['archive', 'create', 'in_progress', 'upload', 'success']);
   expect(payload.edition).toBe(id);
@@ -476,6 +501,7 @@ it('publishes verified software and then a daily edition from remote archives al
     const child = opts.env ?? process.env;
     for (const key of ['MUNDIFLUX_STORAGE_EMAIL', 'MUNDIFLUX_STORAGE_PASSWORD', 'MUNDIFLUX_KV_TOKEN',
       'MUNDIFLUX_ARCHIVE_TARGET', 'SUPABASE_PUBLISHABLE_KEY']) expect(child[key]).toBeUndefined();
+    expect('GITHUB_PERSONAL_ACCESS_TOKEN' in child).toBe(false);
     expect(child.GH_TOKEN).toBe(tool === 'gh' ? env.GH_TOKEN : undefined);
     expect(child.CLOUDFLARE_API_TOKEN).toBe(tool === 'wrangler' ? env.CLOUDFLARE_API_TOKEN : undefined);
   }

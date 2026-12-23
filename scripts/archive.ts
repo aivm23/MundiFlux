@@ -64,7 +64,7 @@ async function metadata(provider: Provider, url: string, options: RequestInit) {
   catch { throw new ArchiveError(`${provider}: metadatos inválidos.`); }
 }
 
-export async function openArchive(env: NodeJS.ProcessEnv) {
+export function archiveConfig(env: NodeJS.ProcessEnv) {
   const ref = env.SUPABASE_PROJECT_REF;
   const apikey = env.SUPABASE_PUBLISHABLE_KEY;
   const email = env.MUNDIFLUX_STORAGE_EMAIL;
@@ -81,6 +81,11 @@ export async function openArchive(env: NodeJS.ProcessEnv) {
     throw new ArchiveError('Configuración incompleta o inválida para el archivo de producción.');
   }
 
+  return { ref, apikey, email, password, account, namespace, token };
+}
+
+export async function openArchive(env: NodeJS.ProcessEnv) {
+  const { ref, apikey, email, password, account, namespace, token } = archiveConfig(env);
   const sb = `https://${ref}.supabase.co`;
   const kv = `https://api.cloudflare.com/client/v4/accounts/${account}/storage/kv/namespaces/${namespace}`;
   const session = await metadata('Supabase', `${sb}/auth/v1/token?grant_type=password`, {

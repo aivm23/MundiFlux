@@ -9,7 +9,7 @@ import { identifyHistory, type Session } from '../src/lib/ecb.ts';
 import { readUpdates } from '../src/lib/updates.ts';
 import { packDaily, restoreDaily } from './difference.ts';
 import { confirmClose, nextEdition } from './daily.ts';
-import { openArchive } from './archive.ts';
+import { archiveConfig, openArchive } from './archive.ts';
 
 type Archive = Awaited<ReturnType<typeof openArchive>>;
 
@@ -23,7 +23,7 @@ const required = ['index.html', 'es/fx/index.html', 'en/fx/index.html', '404.htm
 // Do not pass the publishing step's credentials to the build or to another provider's CLI.
 function childEnv(client?: 'gh' | 'wrangler') {
   const env = { ...process.env };
-  for (const name of ['MUNDIFLUX_STORAGE_EMAIL', 'MUNDIFLUX_STORAGE_PASSWORD', 'MUNDIFLUX_ARCHIVE_TARGET',
+  for (const name of ['GITHUB_PERSONAL_ACCESS_TOKEN', 'MUNDIFLUX_STORAGE_EMAIL', 'MUNDIFLUX_STORAGE_PASSWORD', 'MUNDIFLUX_ARCHIVE_TARGET',
     'MUNDIFLUX_KV_TOKEN', 'SUPABASE_PUBLISHABLE_KEY']) delete env[name];
   if (client !== 'gh') delete env.GH_TOKEN;
   if (client !== 'wrangler') delete env.CLOUDFLARE_API_TOKEN;
@@ -556,7 +556,12 @@ export async function publishFromActions(root: string, operation: string, now = 
       (operation !== 'daily' && operation !== 'release') ||
       (env.GITHUB_EVENT_NAME !== 'workflow_dispatch' && !(operation === 'daily' && env.GITHUB_EVENT_NAME === 'schedule')) ||
       !env.GH_TOKEN || !env.CLOUDFLARE_API_TOKEN || !/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? '') ||
-      !pagesHost.test(env.MUNDIFLUX_PAGES_HOST ?? '') || checkedCommit(root, version(root)) !== env.GITHUB_SHA) {
+      !pagesHost.test(env.MUNDIFLUX_PAGES_HOST ?? '')) {
+    throw Error('La ejecución de producción de GitHub Actions no está autorizada.');
+  }
+  // Fail before git ls-remote; openArchive revalidates at the authentication boundary.
+  archiveConfig(env);
+  if (checkedCommit(root, version(root)) !== env.GITHUB_SHA) {
     throw Error('La ejecución de producción de GitHub Actions no está autorizada.');
   }
   const remote = await openArchive(env);
