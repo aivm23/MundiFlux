@@ -270,6 +270,8 @@ function inventory(files: Map<string, Buffer>) {
   return [...files].map(([name, bytes]) => `${hash('sha256', bytes)}  build/${name}\n`).join('');
 }
 
+export { checkSite, identity, inventory, packName, required, updates };
+
 type PagesRow = { Deployment: string; Id: string; Branch: string; Source: string };
 
 // Older publishers could upload the same software more than once. Reconcile
