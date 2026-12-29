@@ -19,8 +19,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  authorize:
+    if: github.repository == 'aivm23/MundiFlux' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Comprobar main y la etiqueta anotada sin ejecutar el código del proyecto
+        shell: bash
+        run: |
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          tag=v$(git show HEAD:package.json | jq -er .version)
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
+          refs=$(git ls-remote https://github.com/aivm23/MundiFlux.git refs/heads/main "refs/tags/$tag^{}")
+          grep -Fxq "$GITHUB_SHA"$'\trefs/heads/main' <<< "$refs"
+          grep -Fxq "$GITHUB_SHA"$'\t'"refs/tags/$tag^{}" <<< "$refs"
+
   publish:
-    if: github.repository == 'aivm23/MundiFlux' && github.ref == 'refs/heads/main'
+    needs: authorize
+    if: github.run_attempt == '1' && github.repository == 'aivm23/MundiFlux' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -32,6 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -49,6 +71,16 @@ jobs:
           echo "MUNDIFLUX_CHROMIUM=$browser" >> "$GITHUB_ENV"
           npm install --prefix "$RUNNER_TEMP/pages" --no-audit --no-fund --ignore-scripts wrangler@4.157.0
           echo "$RUNNER_TEMP/pages/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Permitir una sola creación de despliegue en Pages
+        shell: bash
+        run: |
+          # Wrangler 4.157.0 reintenta el POST con 8000000. Solo se modifica la copia efímera comprobada.
+          package="$RUNNER_TEMP/pages/node_modules/wrangler"
+          test "$(realpath "$(command -v wrangler)")" = "$package/bin/wrangler.js"
+          cli="$package/wrangler-dist/cli.js"
+          echo "2c42bd42760a75b9c57042a0b6d88170c31fc9ea7d154a18a8a8b328bfaeea55  $cli" | sha256sum --check --status
+          sed -i 's/MAX_DEPLOYMENT_ATTEMPTS = 3;/MAX_DEPLOYMENT_ATTEMPTS = 1;/' "$cli"
+          echo "5454f7723d45df33eeb0f46940a9c9de4abd378103823dd0f6cdce7e1c4b8799  $cli" | sha256sum --check --status
       - name: Recuperar, verificar, respaldar y publicar solo si procede
         env:
           OPERATION: ${{ inputs.operation || 'daily' }}

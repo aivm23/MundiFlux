@@ -115,6 +115,8 @@ Solo en `aivm23/MundiFlux`, desde `main` y con la etiqueta anotada del commit ac
 
 La ejecución necesita `GH_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `MUNDIFLUX_PAGES_HOST` y `CLOUDFLARE_API_TOKEN` de Pages, y los [accesos al archivo privado](archivo-de-produccion.md). El publicador localiza la entrega de GitHub que coincide con el dominio. Descarga de ambos proveedores el ZIP identificado por `payload.archive_sha256` y, para una edición diaria, la base identificada por `BASE.sha256`. Si no puede conciliarlos o detecta una reversión, no publica. Antes de registrar una nueva entrega exige guardar y volver a leer las dos copias. Una interrupción tras una escritura de KV puede dejar una copia aún no visible: comprueba su propagación antes de reanudar; un 404 inmediato no demuestra su ausencia.
 
+Antes de habilitar `production`, el trabajo de solo lectura `authorize` comprueba que el flujo, el commit, `main` y la etiqueta anotada coinciden. No se admiten repeticiones desde **Re-run jobs**, tampoco de un trabajo fallido aislado. Si hay un fallo, concilia primero GitHub y Pages. Solo si no hubo despliegue ni hay una operación pendiente, inicia una ejecución nueva desde `main`.
+
 Solo GitHub CLI recibe `GH_TOKEN` y solo Wrangler recibe el token de Pages. Git, las pruebas y la compilación no heredan estos tokens ni las credenciales del archivo en su entorno. Esto no aísla procesos hostiles del mismo ejecutor: revisa el código de `main` y sus dependencias antes de autorizar una entrega. Nunca incluyas el directorio privado temporal, los inventarios o los respaldos en Pages ni en artefactos de Actions.
 
 ## Publicar una versión
@@ -171,6 +173,8 @@ La publicación exige que `HEAD`, `main` en GitHub y el commit de la etiqueta an
 Después de cada carga nueva, tanto `release` como `daily` comprueban el sitio en el dominio público. Si aparece «Cabecera distinta: Content-Security-Policy», el mensaje identifica la ruta afectada. Pages puede haber aceptado la carga antes de que el dominio sirva la política de esa versión. Se repite solo la verificación HTTPS completa, hasta tres veces más, con cinco segundos de espera entre intentos. Nunca se vuelve a subir el sitio. Si la política sigue sin coincidir, se registra un fallo; no se acepta la política anterior. Los demás errores interrumpen la verificación sin esperar.
 
 Si la misma entrega de software ya está activa (misma versión, commit y respaldo verificado, sin una edición diaria posterior), `pnpm run release` comprueba el sitio por HTTPS sin subirlo de nuevo. Si el HTML candidato coincide con otra entrega de Pages, el publicador se detiene con «La entrega ya existe en Pages» o avisa de una ambigüedad. No activa esa copia.
+
+Wrangler 4.157.0 puede repetir la creación ante el error `8000000`. En Actions, antes de entregar credenciales, el flujo verifica el ejecutable y limita a uno los intentos de creación en la copia temporal. Comprueba el SHA-256 del código del cliente antes y después. Si cambia, la preparación falla: revisa el comportamiento de la nueva versión antes de actualizar las huellas. Si la respuesta se pierde, comprueba el estado en Pages sin repetir la carga.
 
 **Si Pages aceptó la carga y falló la comprobación o el registro final**, conserva el ID y la URL impresos. Contrasta el respaldo con el dominio y la URL de la entrega. Solo si coinciden, corrige el estado de ese despliegue en GitHub, sin repetir la subida. El fallo no revierte automáticamente la publicación. Nunca muevas una etiqueta publicada.
 
