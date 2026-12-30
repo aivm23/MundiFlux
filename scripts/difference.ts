@@ -90,9 +90,9 @@ function requireMarkets(markets?: Buffer) {
   return markets;
 }
 
-function readBase(base: Uint8Array): { files: Map<string, Buffer>; markets?: Buffer } {
+function readBase(base: Uint8Array, includeMarkets = true): { files: Map<string, Buffer>; markets?: Buffer } {
   const entries = readZip(base, name =>
-    name === 'SHA256SUMS' || name === 'BASE.sha256' || name === marketsEntry || name.startsWith(prefix));
+    name === 'SHA256SUMS' || name === 'BASE.sha256' || (includeMarkets && name === marketsEntry) || name.startsWith(prefix));
   if (entries.has('BASE.sha256')) throw Error('La base no es un respaldo completo.');
   const sums = inventory(entries.get('SHA256SUMS'));
   const markets = entries.get(marketsEntry);
@@ -104,7 +104,9 @@ function readBase(base: Uint8Array): { files: Map<string, Buffer>; markets?: Buf
 }
 
 export function packDaily(files: Map<string, Buffer>, sums: string, base: Uint8Array, markets?: Buffer): Uint8Array {
-  const original = readBase(base);
+  // Legacy callers pack only public files. The edition publisher always supplies
+  // a fourth argument, even when its current projection is missing.
+  const original = readBase(base, arguments.length > 3);
   const seal = Buffer.from(sums);
   const listed = inventory(seal);
   for (const name of files.keys()) requireListed(prefix + name, listed);
@@ -124,10 +126,14 @@ export function packDaily(files: Map<string, Buffer>, sums: string, base: Uint8A
 }
 
 export function restoreEdition(archive: Uint8Array, base?: Uint8Array): { files: Map<string, Buffer>; markets?: Buffer } {
-  if (base === undefined) return readBase(archive);
+  return base === undefined ? readBase(archive) : restoreDelta(archive, base, true);
+}
+
+function restoreDelta(archive: Uint8Array, base: Uint8Array, includeMarkets: boolean) {
   const delta = readZip(archive);
   if (!delta.get('BASE.sha256')?.equals(baseSeal(base))) throw Error('No coincide la base del respaldo diario.');
-  const original = readBase(base);
+  // A private update always needs a valid private base, even for public-only reads.
+  const original = readBase(base, includeMarkets || delta.has(marketsEntry));
   const sums = inventory(delta.get('SHA256SUMS'));
   const changedMarkets = delta.get(marketsEntry);
   delta.delete('BASE.sha256');
@@ -152,5 +158,5 @@ export function restoreEdition(archive: Uint8Array, base?: Uint8Array): { files:
 
 export function restoreDaily(archive: Uint8Array, base: Uint8Array): Map<string, Buffer> {
   if (base === undefined) throw Error('No coincide la base del respaldo diario.');
-  return restoreEdition(archive, base).files;
+  return restoreDelta(archive, base, false).files;
 }

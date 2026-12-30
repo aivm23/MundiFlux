@@ -140,9 +140,25 @@ it('stores changed private bytes separately and restores another day without ove
   expect(restoreEdition(archive, mixedBase)).toStrictEqual({ files: day, markets: nextMarkets });
 });
 
-it('requires a nonempty current value and a full base that already includes private bytes', () => {
+it('keeps the three-argument public packer compatible with private base metadata', () => {
+  const delta = packDaily(day, inventory(day), mixedBase);
+  expect(delta).toEqual(zipSync(mixedDelta, { mtime }));
+  expect(restoreDaily(delta, mixedBase)).toStrictEqual(day);
+  expect(restoreEdition(delta, mixedBase)).toStrictEqual({ files: day, markets: firstMarkets });
+});
+
+it('restores a legacy public delta even if the sealed base has empty private metadata', () => {
+  const empty = zip({ ...mixedEntries, [marketsName]: Buffer.alloc(0) });
+  const bound = zip({ ...deltaEntries, 'BASE.sha256': Buffer.from(`${sha(empty)}\n`) });
+  expect(restoreDaily(bound, empty)).toStrictEqual(day);
+  expect(restoreDaily(packDaily(day, inventory(day), empty), empty)).toStrictEqual(day);
+  expect(() => restoreDaily(bound, mixedBase)).toThrow('No coincide la base del respaldo diario.');
+  expect(() => restoreEdition(bound, empty)).toThrow('Falta markets.json o está vacío.');
+});
+
+it('requires a nonempty current value and a full base for the four-argument edition packer', () => {
   const sums = inventory(day);
-  expect(() => packDaily(day, sums, mixedBase)).toThrow('Falta markets.json o está vacío.');
+  expect(() => packDaily(day, sums, mixedBase, undefined)).toThrow('Falta markets.json o está vacío.');
   expect(() => packDaily(day, sums, mixedBase, Buffer.alloc(0))).toThrow('Falta markets.json o está vacío.');
   expect(() => packDaily(day, sums, base, nextMarkets)).toThrow('Entrada inesperada: markets.json.');
   expect(() => packDaily(day, sums, zip(mixedDelta), nextMarkets)).toThrow('La base no es un respaldo completo.');
