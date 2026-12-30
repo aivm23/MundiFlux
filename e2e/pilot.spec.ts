@@ -380,6 +380,7 @@ async function verify(page: Page, site: PilotSite, edition: Edition, [es, en]: [
 }
 
 test('local pilot: overlapping releases and full restoration from an independently verified copy', async ({ page, baseURL }) => {
+  test.slow(); // Four builds and five bilingual walkthroughs share one release history.
   const root = await mkdtemp(join(tmpdir(), 'mundiflux-pilot-'));
   try {
     const app = await workspace(root);
@@ -549,6 +550,7 @@ const additions = ['2026-12-18', '2026-12-21', '2026-12-22'];
 const cutoff = additions[2];
 
 test('each imported financial snapshot contributes to the Kit version', async () => {
+  test.slow(); // Build the baseline and then change each of the six inputs in isolation.
   const root = await mkdtemp(join(tmpdir(), 'mundiflux-snapshots-'));
   try {
     const cwd = await workspace(root);
