@@ -1,24 +1,33 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFile } from 'node:child_process';
 import { hash } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { unzipSync, zipSync } from 'fflate';
-import { reconcile, type Edition } from '../scripts/pilot.ts';
+import { createServer, type ViteDevServer } from 'vite';
+import { checkCutoff, reconcile, type Edition } from '../scripts/pilot.ts';
 import { archiveSite, PilotSite } from '../scripts/pilot-site.ts';
 import { digest, identifyHistory } from '../src/lib/ecb.ts';
 import { editionId } from '../src/lib/updates.ts';
 import { encode } from '../src/lib/view.ts';
 import { syntheticZip } from '../tests/pilot-fixture.ts';
+import { marketFixture } from '../tests/market-fixture.ts';
+import { readMarketFiles, writeMarketFiles } from '../scripts/marketFiles.ts';
+import { marketKeys } from '../scripts/markets.ts';
 import { dailyZip, recentXml } from '../tests/updates-fixture.ts';
+import { chooseObservation } from './observation.ts';
 
 // Build in a disposable copy with the project's installed dependencies, never the live ZIP.
-async function workspace(root: string) {
+async function workspace(root: string, dependencies = 'node_modules') {
   const app = join(root, 'app');
   await mkdir(app);
-  for (const name of ['package.json', 'tsconfig.json', 'vite.config.ts', 'LICENSE', 'scripts/pages.ts']) {
+  for (const name of ['package.json', 'tsconfig.json', 'vite.config.ts', 'LICENSE']) {
+    await cp(name, join(app, name));
+  }
+  for (const script of ['pages', 'edition', 'marketFiles', 'markets', 'capital', 'credit', 'eurosystem', 'treasury', 'sourceCsv']) {
+    const name = `scripts/${script}.ts`;
     await cp(name, join(app, name));
   }
   await cp('static', join(app, 'static'), {
@@ -27,12 +36,237 @@ async function workspace(root: string) {
   });
   await cp('src', join(app, 'src'), {
     recursive: true,
-    filter: file => ['src', 'src/lib', 'src/routes', 'src/routes/[lang=locale]', 'src/routes/[lang=locale]/fx'].includes(file)
+    filter: file => ['src', 'src/lib', 'src/routes', 'src/routes/[lang=locale]',
+      'src/routes/[lang=locale]/fx', 'src/routes/[lang=locale]/capital', 'src/routes/[lang=locale]/liquidity'].includes(file)
       || /\.(ts|svelte|html|css)$/.test(file)
   });
-  await symlink(resolve('node_modules'), join(app, 'node_modules'), 'dir');
+  // The same three months and balance session in every rehearsal, even after provider revisions.
+  const markets = marketFixture();
+  const flow = (assetsTenths: number, liabilitiesTenths: number) => ({ assetsTenths, liabilitiesTenths });
+  markets.portfolio.data = JSON.stringify([
+    { month: '2026-08', total: flow(491948, 0), equity: flow(491948, 0), debt: flow(0, 0) },
+    { month: '2026-09', total: flow(0, 281474), equity: flow(0, 281474), debt: flow(0, 0) },
+    { month: '2026-10', total: flow(558524, 1049858), equity: flow(435787, 450927), debt: flow(122736, 598931) }
+  ]);
+  const date = '2026-12-23';
+  markets.balances.through = markets.rates.through = date;
+  markets.balances.data = JSON.stringify([{ date, currentAccounts: 437111, reserveRequirements: 177218,
+    depositFacility: 1798372, marginalLendingFacility: 215, excessLiquidity: 2058050 }]);
+  markets.rates.data = JSON.stringify({ depositFacility: [[date, '2.75']], estr: [[date, '2.697']] });
+  writeMarketFiles(app, Buffer.from(JSON.stringify(markets)));
+  if (!(await lstat(dependencies)).isDirectory()) throw new Error('Expected a physical node_modules directory');
+  // Only relative links inside the dependency tree are safe to reproduce in another workspace.
+  const modules = await realpath(dependencies);
+  await cp(modules, join(app, 'node_modules'), {
+    recursive: true,
+    verbatimSymlinks: true,
+    async filter(file) {
+      if (['$app', '.vite', '.vite-temp', '.vitest-cache'].includes(basename(file))) return false;
+      if (!(await lstat(file)).isSymbolicLink()) return true;
+      const target = await readlink(file);
+      if (isAbsolute(target) || !resolve(dirname(file), target).startsWith(modules + sep)
+          || !(await realpath(file)).startsWith(modules + sep)) {
+        throw new Error(`External dependency link: ${relative(modules, file)}.`);
+      }
+      return true;
+    }
+  });
   return app;
 }
+
+for (const absolute of [true, false]) {
+  test(`workspace rejects an ${absolute ? 'absolute' : 'outward relative'} dependency link`, async () => {
+    const root = await mkdtemp(join(tmpdir(), 'mundiflux-link-'));
+    try {
+      const modules = join(root, 'node_modules');
+      const sibling = join(root, 'node_modules-other');
+      await mkdir(modules);
+      await mkdir(sibling);
+      const marker = join(sibling, 'package.json');
+      const original = '{"name":"local-link-probe"}';
+      await writeFile(marker, original);
+      await symlink(absolute ? sibling : '../node_modules-other', join(modules, 'local-link-probe'), 'dir');
+      await expect(workspace(root, modules)).rejects.toThrow(/^External dependency link: local-link-probe\.$/);
+      expect(await readFile(marker, 'utf8')).toBe(original);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+}
+
+type TicAmounts = readonly [number, number, number, number];
+type TicRow = { name: string; code: string; month: string; buys: TicAmounts; sells: TicAmounts };
+
+async function writeTicTables(app: string, rows: TicRow[]) {
+  const local = join(app, 'tic-local');
+  await mkdir(local);
+  const columns = (field: string) => ['total', 'treas', 'agcy', 'corp', 'eqty'].map(k => `for_lt_${k}_${field}`);
+  const withTotal = (values: readonly number[]) => [values.reduce((sum, value) => sum + value, 0), ...values];
+  const table = (id: 1 | 4, fields: string[]) => [
+    `Table ${id}: Test`, 'Millions of dollars', '', '', '', '', '', '',
+    ['country', 'country_code', 'date', ...fields].join('\t'),
+    ...rows.map(({ name, code, month, buys, sells }) => [name, code, month, ...(id === 4
+      ? [...withTotal(buys), ...withTotal(sells)] // US sales are foreign purchases.
+      : withTotal(buys.map((value, i) => value - sells[i]))
+    )].join('\t'))
+  ].join('\n');
+  await writeFile(join(local, 'slt_table4.txt'), table(4, [...columns('sale'), ...columns('pur')]));
+  await writeFile(join(local, 'slt_table1.txt'), table(1, columns('net')));
+}
+
+test('a development NODE_ENV never embeds local TIC figures in static output', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mundiflux-tic-'));
+  try {
+    const cwd = await workspace(root);
+    await writeFile(join(cwd, 'src/lib/eurofxref-hist.zip'), syntheticZip(['2025-04-15', '2025-04-16']));
+    await writeTicTables(cwd, [{
+      name: 'Grand Total', code: '99996', month: '2023-02', buys: [9876543, 0, 0, 0], sells: [0, 0, 0, 0]
+    }]);
+    await promisify(execFile)('pnpm', ['build'], { cwd, env: { ...process.env, NODE_ENV: 'development' } });
+    for (const lang of ['es', 'en']) {
+      const dir = join(cwd, 'build', lang, 'capital');
+      const html = await readFile(join(dir, 'index.html'), 'utf8');
+      expect(html).toContain(lang === 'es' ? 'Ejemplo sintético' : 'Synthetic example');
+      expect(await readFile(join(dir, '__data.json'), 'utf8')).not.toContain('9876543');
+    }
+    // A deferred import can leak the fixture even when the prerendered pages are clean.
+    const leaked: string[] = [];
+    const output = join(cwd, 'build');
+    for (const entry of await readdir(output, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const path = join(entry.parentPath, entry.name);
+      if (/9[.,]?876[.,]?543/.test(await readFile(path, 'utf8'))) leaked.push(path);
+    }
+    expect(leaked).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('local TIC selector changes the figures while keeping the Capital filters at 320 px', async ({ page }) => {
+  const root = await mkdtemp(join(tmpdir(), 'mundiflux-tic-dev-'));
+  const previousCwd = process.cwd();
+  const nodeEnv = process.env.NODE_ENV;
+  let server: ViteDevServer | undefined;
+  try {
+    const cwd = await workspace(root);
+    await writeFile(join(cwd, 'src/lib/eurofxref-hist.zip'), syntheticZip(['2025-04-15', '2025-04-16']));
+    await writeTicTables(cwd, Array.from({ length: 8 }, (_, i): TicRow[] => {
+      const month = `2023-0${i + 2}`;
+      // Exercise eight-digit gross amounts without changing the net.
+      const gross = month === '2023-06' ? 12_345_600 : 0;
+      return [
+        { name: 'Grand Total', code: '99996', month, buys: [gross + 100 + i, 0, 0, 40], sells: [gross + 30, 0, 0, 5] },
+        { name: 'Japan', code: '42609', month, buys: [10 + i, 0, 0, 4], sells: [month === '2023-04' ? 6 : 8, 0, 0, 1] },
+        { name: 'Canada', code: '29998', month, buys: [20 + i, 0, 0, 8], sells: [12, 0, 0, 4] },
+        // Reconciles in both tables, but exceeds aggregate sales for equities only.
+        { name: 'Switzerland', code: '12688', month, buys: [1, 0, 0, 7], sells: [1, 0, 0, 6] }
+      ];
+    }).flat());
+
+    // The real loader resolves tic-local relative to the Playwright worker's cwd.
+    process.chdir(cwd);
+    server = await createServer({
+      root: cwd, configLoader: 'native', cacheDir: join(cwd, '.svelte-kit/vite'),
+      server: { host: '127.0.0.1', port: 0, strictPort: true, hmr: false }
+    });
+    await server.listen();
+    const address = server.httpServer?.address();
+    if (!address || typeof address === 'string') throw new Error('Expected a local TCP address');
+    await page.setViewportSize({ width: 320, height: 680 });
+
+    for (const lang of ['es', 'en']) {
+      const es = lang === 'es';
+      const response = await page.goto(`http://127.0.0.1:${address.port}/${lang}/capital/`);
+      expect(response?.status()).toBe(200);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      const select = page.getByRole('combobox', { name: es ? 'Contraparte TIC' : 'TIC counterparty' });
+      await expect(select.locator('option')).toHaveText(es ? ['Total exterior', 'Japón', 'Canadá']
+        : ['Foreign aggregate', 'Japan', 'Canada']);
+      await expect(select).toHaveValue('');
+      const unavailable = es ? 'No se muestran las contrapartes con meses incompletos o discrepancias en las cifras.'
+        : 'Counterparties with missing months or discrepancies between the figures are not shown.';
+      await expect(page.getByText(unavailable, { exact: true })).toBeVisible();
+      await expect(select).toHaveAccessibleDescription(unavailable);
+
+      const period = page.getByRole('button', { name: '6M', exact: true });
+      const instrument = page.getByRole('button', { name: es ? 'Bonos del Tesoro' : 'Treasury bonds and notes', exact: true });
+      const tableButton = page.getByRole('button', { name: es ? 'Tabla' : 'Table', exact: true });
+      await period.click();
+      await instrument.click();
+      await tableButton.click();
+      const slider = page.getByRole('slider');
+      await slider.press('ArrowLeft');
+      await slider.press('ArrowLeft');
+      const table = page.getByRole('table');
+      const july = table.getByRole('row').filter({
+        has: page.getByRole('button', { name: /^jul.*2023$/i, pressed: true })
+      });
+      await expect(july.getByRole('cell')).toHaveText(['105', '30', '+75']);
+
+      const month = page.getByRole('button', { name: es ? /^Mes de comparación/ : /^Comparison month/ });
+      await chooseObservation(month, '2023-04');
+      const comparison = page.getByRole('region', { name: es ? 'Comparación de meses' : 'Monthly comparison' });
+      const figures = comparison.locator('[data-value]:visible');
+      const aggregate = async () => {
+        await expect(comparison).toContainText(es ? 'Total exterior' : 'Foreign aggregate');
+        await expect(figures).toHaveText(['102', '105', '+3', '30', '30', '0', '+72', '+75', '+3']);
+      };
+      await aggregate();
+      await period.press('Shift+Tab');
+      await expect(select).toBeFocused();
+      await select.press('ArrowDown');
+      await expect(select).toHaveValue('JP');
+      const scope = es
+        ? 'La contraparte registrada en el TIC no identifica necesariamente al inversor final ni su residencia.'
+        : 'The counterparty recorded in TIC does not necessarily identify the ultimate investor or their residence.';
+      await expect(select).toHaveAccessibleDescription(`${scope} ${unavailable}`);
+      await expect(page.getByText(scope, { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(july.getByRole('cell')).toHaveText(['15', '8', '+7']);
+      // Japan: purchases +3 and sales +2 between April and July, so the net rose by 1.
+      await expect(comparison).toContainText(es ? 'Japón' : 'Japan');
+      await expect(figures).toHaveText(['12', '15', '+3', '6', '8', '+2', '+6', '+7', '+1']);
+      await expect(period).toHaveAttribute('aria-pressed', 'true');
+      await expect(instrument).toHaveAttribute('aria-pressed', 'true');
+      await expect(tableButton).toHaveAttribute('aria-pressed', 'true');
+      await expect(table.locator('tbody tr')).toHaveCount(6);
+
+      // The source describes the full local file, not the six filtered months.
+      await page.getByText(es ? 'Datos de la fuente' : 'Source details', { exact: true }).press('Enter');
+      const details = page.locator('main details[open]');
+      await expect(details).toContainText(es ? '8 meses de compras y ventas' : '8 months of long-term purchases and sales');
+      await expect(details.locator('time')).toHaveText(es ? ['feb 2023', 'sept 2023'] : ['Feb 2023', 'Sept 2023']);
+      await expect(details).toContainText(es ? 'No se han verificado fechas' : 'Release, update and local capture dates are not verified');
+      await page.evaluate(async () => { await document.fonts.ready; });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+      await select.press('ArrowUp');
+      await expect(select).toHaveValue('');
+      await expect(july.getByRole('cell')).toHaveText(['105', '30', '+75']);
+      await aggregate();
+      await chooseObservation(month, '2023-06');
+      await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      await expect(figures.first()).toHaveText(es ? '12.345.704' : '12,345,704');
+      expect(await figures.evaluateAll(values => values.filter(el => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const [box, ...rest] = text.getClientRects();
+        return rest.length || box.left < 0 || box.right > innerWidth;
+      }).map(el => el.textContent))).toEqual([]);
+      await page.getByRole('button', { name: es ? 'Metodología' : 'Methodology' }).press('Enter');
+      await expect(page.getByRole('dialog')).toContainText(scope);
+    }
+  } finally {
+    try {
+      await server?.close();
+    } finally {
+      process.chdir(previousCwd);
+      if (nodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = nodeEnv;
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+});
 
 test('build options reach Vite and help leaves the prepared site alone', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mundiflux-build-'));
@@ -60,19 +294,88 @@ test('build options reach Vite and help leaves the prepared site alone', async (
 
 async function build(app: string, backup: string, edition: Edition) {
   await writeFile(join(app, 'src/lib/eurofxref-hist.zip'), edition.bytes);
+  const markets = readMarketFiles(app);
   await promisify(execFile)('pnpm', ['build'], { cwd: app });
-  return archiveSite(edition, join(app, 'build'), backup);
+  const archive = archiveSite(edition, join(app, 'build'), backup, markets);
+  expect(archive.edition).toBe(hash('sha256', edition.id + '\n' + hash('sha256', markets)));
+  return archive;
 }
 
-async function verify(page: Page, edition: Edition, es: string, en: string) {
+async function verify(page: Page, site: PilotSite, edition: Edition, [es, en]: [string, string], syntheticPortfolio = false) {
   for (const lang of ['es', 'en']) {
-    await page.goto('/' + lang + '/fx/');
-    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    const spanish = lang === 'es';
+    async function visit(section: 'fx' | 'capital' | 'liquidity') {
+      const path = `/${lang}/${section}/`;
+      await page.goto(path);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      await expect(page.getByRole('navigation').locator('a[aria-current="page"]')).toHaveAttribute('href', path);
+    }
+
+    await visit('fx');
+    await expect(page.locator('meta[name="mundiflux-edition"]')).toHaveAttribute('content', site.state.edition);
     await expect(page.locator('dialog small')).toHaveText('SHA-256: ' + edition.id);
-    await expect(page.locator('dialog a[download]')).toHaveCount(1);
-    await expect(page.getByTestId('change')).toHaveText(lang === 'es' ? es : en);
+    const download = page.locator('dialog a[download]');
+    await expect(download).toHaveCount(1);
+    const zip = new URL((await download.getAttribute('href'))!, page.url());
+    expect(zip.origin).toBe(new URL(page.url()).origin);
+    expect(site.read(zip.pathname)).toEqual(Buffer.from(edition.bytes));
+    const cutoff = page.locator('.asof time');
+    await expect(cutoff).toBeVisible();
+    await expect(cutoff).toHaveAttribute('datetime', edition.sessions.at(-1)!.date);
+    await expect(page.getByTestId('change')).toHaveText(spanish ? es : en);
     // These editions contain 2025 only. No empty event landmark, even without CSS.
     await expect(page.locator('section[aria-labelledby="events-title"], #events-title')).toHaveCount(0);
+
+    const effective = page.getByRole('button', { name: spanish ? 'Tipos efectivos' : 'Effective exchange rates', exact: true });
+    await effective.press('Enter');
+    const bis = page.getByRole('dialog', { name: spanish ? 'Tipos de cambio efectivos del BIS' : 'BIS effective exchange rates' });
+    await expect(bis.getByRole('button', { name: spanish ? /Elegir meses/ : /Choose months/ }))
+      .toContainText(spanish ? 'nov 2025 – nov 2026' : 'Nov 2025 – Nov 2026');
+    await expect(bis.getByRole('row', { name: /^EUR/ })).toContainText(spanish ? /−3,10\s%.*−2,97\s%/ : /−3\.10%.*−2\.97%/);
+    await page.keyboard.press('Escape');
+    await expect(effective).toBeFocused();
+
+    await visit('capital');
+    const portfolioTitle = spanish ? 'Cartera de la eurozona' : 'Euro area portfolio flows';
+    await page.getByRole('button', { name: portfolioTitle, exact: true }).press('Enter');
+    const portfolio = page.getByRole('dialog', { name: portfolioTitle });
+    const endingMonth = portfolio.getByRole('button', { name: spanish ? /^Mes de cierre:/ : /^Ending month:/ });
+    await expect(endingMonth).toHaveText(spanish ? 'oct 2026' : 'Oct 2026');
+    const month = portfolio.getByRole('table', { name: spanish ? 'oct 2026 Millones de euros' : 'Oct 2026 EUR millions' });
+    await expect(month).toBeVisible();
+    // B adds a synthetic EUR 1,000 million to total assets, not liabilities or the other instruments.
+    await expect(month.getByRole('cell')).toHaveText(spanish ? [
+      syntheticPortfolio ? '+56.852,4' : '+55.852,4', '+104.985,8', syntheticPortfolio ? '−48.133,4' : '−49.133,4',
+      '+43.578,7', '+45.092,7', '−1.514,0', '+12.273,6', '+59.893,1', '−47.619,5'
+    ] : [
+      syntheticPortfolio ? '+56,852.4' : '+55,852.4', '+104,985.8', syntheticPortfolio ? '−48,133.4' : '−49,133.4',
+      '+43,578.7', '+45,092.7', '−1,514.0', '+12,273.6', '+59,893.1', '−47,619.5'
+    ]);
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: portfolioTitle, exact: true })).toBeFocused();
+
+    // B changes October, but the earlier episode must still use August and September.
+    const episodeTitle = spanish ? 'Septiembre de 2026' : 'September 2026';
+    await page.getByRole('button', { name: episodeTitle, exact: true }).press('Enter');
+    const episode = page.getByRole('dialog', { name: episodeTitle, exact: true });
+    const balances = episode.getByRole('row', { name: spanish ? /^Saldo neto/ : /^Net balance/ });
+    await expect(balances.getByRole('cell')).toHaveText(spanish
+      ? ['+49.194,8', '−28.147,4'] : ['+49,194.8', '−28,147.4']);
+
+    await visit('liquidity');
+    const bankTitle = spanish ? 'Liquidez bancaria' : 'Bank liquidity';
+    await page.getByRole('button', { name: bankTitle, exact: true }).press('Enter');
+    const bank = page.getByRole('dialog', { name: bankTitle });
+    const session = bank.getByRole('table', { name: spanish ? /23 dic 2026/ : /23 Dec 2026/ });
+    await expect(session).toBeVisible();
+    await expect(session.getByRole('cell')).toHaveText(spanish
+      ? ['2.058.050', '437.111', '177.218', '1.798.372', '215', '2.058.050']
+      : ['2,058,050', '437,111', '177,218', '1,798,372', '215', '2,058,050']);
+    const rates = bank.getByRole('region', { name: spanish ? 'Tipos a un día' : 'Overnight rates' });
+    await expect(rates.locator('time')).toHaveAttribute('datetime', '2026-12-23');
+    await expect(rates.locator('time')).toHaveText(spanish ? '23 dic 2026' : '23 Dec 2026');
+    await expect(rates.locator('dd')).toHaveText(spanish ? ['2,697 %', '2,750 %', '−5,3 pb'] : ['2.697%', '2.750%', '−5.3 bp']);
   }
 }
 
@@ -87,9 +390,10 @@ test('local pilot: overlapping releases and full restoration from an independent
     const a = await reconcile(undefined, prior, async () => syntheticZip(prior));
     const backupA = await build(app, join(root, 'A'), a);
     const site = new PilotSite();
+    const versionPath = '/_app/version.json';
     const activateFirst = site.prepare(backupA);
     activateFirst();
-    const stateA = { generation: 1, edition: a.id, cutoff: prior.at(-1) };
+    const stateA = { generation: 1, edition: backupA.edition, cutoff: prior.at(-1) };
     expect(site.state).toEqual(stateA);
 
     // A cached document must still find its own scripts, styles and ZIP after the switch.
@@ -101,7 +405,7 @@ test('local pilot: overlapping releases and full restoration from an independent
       const document = route.request().isNavigationRequest() ? cached : undefined;
       const body = url.origin === baseURL ? document ?? site.read(path) : undefined;
       if (!body) {
-        errors.push(path);
+        errors.push(url.href);
         return route.abort();
       }
       const types: Record<string, string> = {
@@ -110,14 +414,35 @@ test('local pilot: overlapping releases and full restoration from an independent
       };
       return route.fulfill({ body, contentType: types[path.split('.').at(-1)!] });
     });
-    await verify(page, a, '0,00 %', '0.00%');
+    await verify(page, site, a, ['0,00 %', '0.00%']);
     const htmlA = site.read('/es/fx/index.html')!;
-    await expect(reconcile(a, days, async () => a.bytes)).rejects.toThrow('Falta la sesión prevista');
+    const versionA = site.read(versionPath)!.toString();
+    expect(checkCutoff(a, days)).toEqual({ status: 'late', missing: [days.at(-1)] });
+    const missingSession = `Falta la sesión prevista: ${days.at(-1)}.`;
+    await expect(reconcile(a, days, async () => a.bytes)).rejects.toThrow(missingSession);
+    // A row with no CHF quote cannot advance the common cutoff either.
+    await expect(reconcile(a, days, async () => syntheticZip(days, 'N/A'))).rejects.toThrow(missingSession);
+    await expect(reconcile(a, prior, async () => syntheticZip(prior, '0.9900')))
+      .rejects.toThrow(`Revisión en cuarentena: CHF, ${prior.at(-1)}, 1.0000 → 0.9900.`);
     expect(site.state).toEqual(stateA);
+    expect(site.read(versionPath)!.toString()).toBe(versionA);
     expect(site.read('/es/fx/index.html')!.equals(htmlA)).toBe(true);
 
     const b = await reconcile(a, days, async () => syntheticZip(days, '0.9600'));
+    const backupPreview = await build(app, join(root, 'B-original-portfolio'), b);
+    const portfolioPath = join(app, 'src/lib/markets/portfolio.json');
+    const originalPortfolio = await readFile(portfolioPath);
+    const portfolio = JSON.parse(originalPortfolio.toString());
+    const rows = JSON.parse(portfolio.data);
+    const october = rows.at(-1);
+    expect(october.month).toBe('2026-10');
+    expect(october.total.assetsTenths).toBe(558524);
+    october.total.assetsTenths += 10000; // EUR 1,000 million, in tenths of a million.
+    portfolio.data = JSON.stringify(rows);
+    await writeFile(portfolioPath, JSON.stringify(portfolio));
     const backupB = await build(app, join(root, 'B'), b);
+    expect(backupB.edition).not.toBe(backupPreview.edition);
+    await writeFile(portfolioPath, originalPortfolio);
     const c = await reconcile(a, days, async () => syntheticZip(days, '0.9800'));
     // Observe the public choose callback in C only, before the URL hides implicit endpoints.
     const fx = join(app, 'src/routes/[lang=locale]/fx');
@@ -133,12 +458,12 @@ test('local pilot: overlapping releases and full restoration from an independent
     `);
     const backupC = await build(app, join(root, 'C'), c);
     await rm(app, { recursive: true });
-    const promote = site.prepare(backupB);
+    const promote = site.prepare(backupPreview);
     const stale = site.prepare(backupC);
     expect(site.state).toEqual(stateA);
-    await verify(page, a, '0,00 %', '0.00%');
-    // Preview only B's document: all its subresources must already be on the bridge.
-    cached = await readFile(join(root, 'B/en/fx/index.html'));
+    await verify(page, site, a, ['0,00 %', '0.00%']);
+    // Preview only B's original document: all its subresources must already be on the bridge.
+    cached = await readFile(join(backupPreview.root, 'en/fx/index.html'));
     await page.goto('/en/fx/');
     await expect(page.getByTestId('change')).toHaveText('+4.17%');
     // A preview served before activation must still resolve its assets afterwards.
@@ -156,24 +481,55 @@ test('local pilot: overlapping releases and full restoration from an independent
     expect(site.state).toEqual(stateA);
     promote();
     expect(stale).toThrow('Generación obsoleta');
-    const stateB = { generation: 2, edition: b.id, cutoff: days.at(-1) };
-    expect(site.state).toEqual(stateB);
+    const statePreview = { generation: 2, edition: backupPreview.edition, cutoff: days.at(-1) };
+    expect(site.state).toEqual(statePreview);
     await page.reload();
     await expect(page.locator('dialog small')).toHaveText('SHA-256: ' + c.id);
     await expect(page.getByTestId('change')).toHaveText('+2.04%');
     cached = undefined;
-    await verify(page, b, '+4,17 %', '+4.17%');
+    const previewVersion = site.read(versionPath)!.toString();
+    expect(previewVersion).toContain(b.id);
+    expect(previewVersion).not.toBe(versionA);
+    await verify(page, site, b, ['+4,17 %', '+4.17%']);
+
+    expect(() => site.prepare(backupPreview)).toThrow('El corte no avanza.');
+    expect(() => site.prepare(backupC)).toThrow('El corte no avanza.');
+    expect(site.state).toEqual(statePreview);
+    const revise = site.prepare(backupB);
+    expect(site.state).toEqual(statePreview);
+    expect(site.read(versionPath)!.toString()).toBe(previewVersion);
+    revise();
+    const stateB = { ...statePreview, generation: 3, edition: backupB.edition };
+    expect(site.state).toEqual(stateB);
+    const versionB = site.read(versionPath)!.toString();
+    expect(versionB).toContain(b.id);
+    expect(versionB).not.toBe(previewVersion);
+    await verify(page, site, b, ['+4,17 %', '+4.17%'], true);
+
     cached = htmlA;
     await page.goto('/es/fx/');
     await expect(page.getByTestId('change')).toHaveText('0,00 %');
     cached = undefined;
 
     const htmlB = site.read('/en/fx/index.html')!;
+    // Damage outside FX must also stop a restore before any active document changes.
+    const activePaths = [versionPath, ...['es', 'en'].flatMap(lang =>
+      ['fx', 'capital', 'liquidity'].map(section => `/${lang}/${section}/index.html`))];
+    const before = activePaths.map(path => site.read(path));
+    const liquidity = join(backupA.root, 'en/liquidity/index.html');
+    const original = await readFile(liquidity);
+    await writeFile(liquidity, 'damaged liquidity copy');
+    expect(() => site.restore(backupA)).toThrow(/^Copia no íntegra\.$/);
+    expect(site.state).toEqual(stateB);
+    expect(activePaths.map(path => site.read(path))).toEqual(before);
+    await writeFile(liquidity, original);
+
     const restore = site.restore(backupA);
     expect(site.state).toEqual(stateB);
     restore();
-    expect(site.state).toEqual({ ...stateA, generation: 3 });
-    await verify(page, a, '0,00 %', '0.00%');
+    expect(site.state).toEqual({ ...stateA, generation: 4 });
+    expect(site.read(versionPath)!.toString()).toBe(versionA);
+    await verify(page, site, a, ['0,00 %', '0.00%']);
     cached = htmlB;
     await page.goto('/en/fx/');
     await expect(page.getByTestId('change')).toHaveText('+4.17%');
@@ -181,7 +537,7 @@ test('local pilot: overlapping releases and full restoration from an independent
 
     await writeFile(join(root, 'B/en/fx/index.html'), 'damaged copy');
     expect(() => site.prepare(backupB)).toThrow('Copia no íntegra');
-    expect(site.state).toEqual({ ...stateA, generation: 3 });
+    expect(site.state).toEqual({ ...stateA, generation: 4 });
     expect(site.read('/es/fx/index.html')!.equals(htmlA)).toBe(true);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -191,6 +547,30 @@ test('local pilot: overlapping releases and full restoration from an independent
 const baseDays = ['2026-12-16', '2026-12-17'];
 const additions = ['2026-12-18', '2026-12-21', '2026-12-22'];
 const cutoff = additions[2];
+
+test('each imported financial snapshot contributes to the Kit version', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mundiflux-snapshots-'));
+  try {
+    const cwd = await workspace(root);
+    await writeFile(join(cwd, 'src/lib/eurofxref-hist.zip'), syntheticZip(baseDays));
+    const version = async () => {
+      await promisify(execFile)('pnpm', ['build'], { cwd });
+      return readFile(join(cwd, 'build/_app/version.json'), 'utf8');
+    };
+    const original = await version();
+    for (const key of marketKeys) {
+      const path = join(cwd, 'src/lib/markets', key + '.json');
+      const bytes = await readFile(path);
+      const block = JSON.parse(bytes.toString());
+      block.accessed = '2027-01-04';
+      await writeFile(path, JSON.stringify(block));
+      expect.soft(await version(), key).not.toBe(original);
+      await writeFile(path, bytes);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test('rebuilding the same inputs preserves every file but a daily update changes the Kit version', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mundiflux-rebuild-'));
@@ -237,6 +617,7 @@ test('daily site serves and checks both original downloads and pins comparisons 
     const pack = zipSync({ [xmlName]: xml, [zipName]: daily });
     const packId = await digest(pack);
     const edition = await editionId(base.id, packId);
+    const joint = hash('sha256', edition + '\n' + hash('sha256', readMarketFiles(app)));
     expect(edition).not.toBe(base.id);
     const filename = 'updates-' + packId + '.zip';
     await writeFile(join(app, 'static/updates.zip'), pack);
@@ -316,6 +697,7 @@ test('daily site serves and checks both original downloads and pins comparisons 
         const url = '/' + lang + '/fx/';
         await noJS.goto(url);
         await expect(noJS.locator('html')).toHaveAttribute('lang', lang);
+        await expect(noJS.locator('meta[name="mundiflux-edition"]')).toHaveAttribute('content', joint);
         await expect(noJS.locator('.asof time')).toHaveAttribute('datetime', cutoff);
         await expect(noJS.locator('.snapshot > p')).toContainText(en ? '1.2500 EUR' : '1,2500 EUR');
         await expect(noJS.locator('.snapshot caption')).toHaveText(en

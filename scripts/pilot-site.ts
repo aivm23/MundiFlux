@@ -2,6 +2,7 @@ import { createHash, hash } from 'node:crypto';
 import { cpSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { Edition } from './pilot.ts';
+import { hasEdition, jointEdition } from './edition.ts';
 
 function snapshot(root: string) {
   const files = new Map<string, Buffer>();
@@ -25,19 +26,22 @@ function verified(archive: Archive) {
   return copy.files;
 }
 
-export function archiveSite(edition: Edition, build: string, root: string) {
+export function archiveSite(edition: Edition, build: string, root: string, markets: Uint8Array) {
   const { files, checksum } = snapshot(build);
   const original = [...files].filter(([path]) => path.endsWith('.zip'));
   if (original.length !== 1 || hash('sha256', original[0][1]) !== edition.id) {
     throw new Error('El ZIP de la compilación no corresponde al corte.');
   }
+  const fx = edition.id;
+  const joint = jointEdition(fx, markets);
   for (const lang of ['es', 'en']) {
-    if (!files.get(`/${lang}/fx/index.html`)?.includes(edition.id)) {
+    const html = files.get(`/${lang}/fx/index.html`)?.toString('utf8');
+    if (!html?.includes(fx) || !hasEdition(html, joint)) {
       throw new Error(`El HTML de ${lang} no corresponde al corte.`);
     }
   }
   cpSync(build, root, { recursive: true, force: false, errorOnExist: true });
-  const archive = Object.freeze({ root, checksum, edition: edition.id, cutoff: edition.sessions.at(-1)!.date });
+  const archive = Object.freeze({ root, checksum, fx, edition: joint, cutoff: edition.sessions.at(-1)!.date });
   verified(archive);
   return archive;
 }
@@ -45,10 +49,13 @@ export function archiveSite(edition: Edition, build: string, root: string) {
 // Single-process rehearsal only. The browser reads one in-memory tree, never a live deployment.
 export class PilotSite {
   private files = new Map<string, Buffer>();
-  private current = { generation: 0, edition: '', cutoff: '' };
+  private current = { generation: 0, edition: '', fx: '', cutoff: '' };
   private activated = new Set<string>();
 
-  get state() { return { ...this.current }; }
+  get state() {
+    const { generation, edition, cutoff } = this.current;
+    return { generation, edition, cutoff };
+  }
 
   read(path: string) {
     const bytes = this.files.get(path);
@@ -56,7 +63,10 @@ export class PilotSite {
   }
 
   prepare(archive: Archive) {
-    if (archive.cutoff <= this.current.cutoff) throw new Error('El corte no avanza.');
+    const { cutoff, edition, fx } = this.current;
+    if (archive.cutoff < cutoff || (archive.cutoff === cutoff && archive.fx !== fx) || archive.edition === edition) {
+      throw new Error('El corte no avanza.');
+    }
     return this.stage(archive);
   }
 
@@ -83,7 +93,7 @@ export class PilotSite {
         if (path.startsWith('/_app/immutable/')) next.set(path, bytes);
       }
       this.files = next;
-      this.current = { generation: generation + 1, edition: archive.edition, cutoff: archive.cutoff };
+      this.current = { generation: generation + 1, edition: archive.edition, fx: archive.fx, cutoff: archive.cutoff };
       this.activated.add(archive.checksum);
     };
   }
