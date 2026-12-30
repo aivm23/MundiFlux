@@ -479,6 +479,41 @@ it.each(['release', 'daily'])('waits for the new CSP after %s without uploading 
   expect(events.at(-1)).toBe('success');
 });
 
+const stylesheet = '_app/immutable/assets/DatePicker.D8wYu0Jy.css';
+
+it.each([
+  { operation: 'release', file: stylesheet, misses: 1, attempts: 2, error: '' },
+  { operation: 'daily', file: stylesheet, misses: 1, attempts: 2, error: '' },
+  { operation: 'daily', file: stylesheet, misses: 4, attempts: 4, error: `HTTP 404: /${stylesheet}` },
+  { operation: 'release', file: 'en/fx/', misses: 1, attempts: 1, error: 'HTTP 404: /en/fx/' },
+  { operation: 'release', file: stylesheet, misses: 1, attempts: 2, corrupt: true, error: `Contenido distinto: /${stylesheet}` }
+])('checks $file after $operation: $misses missing responses, $attempts checks, $error',
+  async ({ operation, file, misses, attempts, corrupt, error }) => {
+    onRun = (cmd, cwd) => {
+      if (cmd === 'build') writeFileSync(join(cwd, 'build', stylesheet), '.date { color: inherit; }');
+    };
+    const backup = join(root, 'backup');
+    prepare(root);
+    if (operation === 'daily') await release(root, backup);
+    events.length = 0;
+    const request = fetch;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const response = await request(url, init);
+      if (url !== `https://mundiflux.com/${file}`) return response;
+      if (misses-- > 0) return new Response(null, { status: 404 });
+      return corrupt ? new Response('wrong bytes') : response;
+    });
+    const publication = operation === 'daily' ? daily(root, backup, friday) : release(root, backup);
+    if (error) await expect(publication).rejects.toThrow(new Error(error));
+    else await publication;
+    expect(delay.mock.calls).toEqual(Array(attempts - 1).fill([5000]));
+    expect(events.filter(e => e === '/pagina-inexistente')).toHaveLength(attempts);
+    expect(events.filter(e => e === '/' + file)).toHaveLength(attempts);
+    expect(events.filter(e => !e.startsWith('/'))).toEqual([
+      ...(operation === 'daily' ? ['BCE'] : []), 'create', 'in_progress', 'upload', error ? 'failure' : 'success'
+    ]);
+  });
+
 it('preserves the CSP error when checking an already active release', async () => {
   prepare(root);
   const backup = join(root, 'backup');

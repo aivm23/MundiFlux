@@ -272,7 +272,7 @@ function backupSite(backup: string, { tag, files, sums, markets }: ReturnType<ty
   return { digest, verify, revision, archive };
 }
 
-class PolicyMismatch extends Error {}
+class PendingPropagation extends Error {}
 
 async function checkSite(files: Map<string, Buffer>, origin = site, afterUpload = false) {
   const headers = files.get('_headers')!.toString().trim().split('\n').slice(1);
@@ -282,7 +282,13 @@ async function checkSite(files: Map<string, Buffer>, origin = site, afterUpload 
     const paths = missing ? ['pagina-inexistente', 'es/fx/recurso-ausente.js'] : [name.replace(/index\.html$/, '')];
     for (const path of paths) {
       const response = await fetch(`${origin}/${path}`, { redirect: 'manual' });
-      if (response.status !== (missing ? 404 : 200)) throw Error(`HTTP ${response.status}: /${path}`);
+      if (response.status !== (missing ? 404 : 200)) {
+        const message = `HTTP ${response.status}: /${path}`;
+        if (afterUpload && response.status === 404 && name.startsWith('_app/immutable/')) {
+          throw new PendingPropagation(message);
+        }
+        throw Error(message);
+      }
       if (!bytes.equals(Buffer.from(await response.arrayBuffer()))) throw Error(`Contenido distinto: /${path}`);
       if (name.endsWith('.html')) {
         for (const rule of headers) {
@@ -291,7 +297,7 @@ async function checkSite(files: Map<string, Buffer>, origin = site, afterUpload 
           const expected = missing && key === 'Cache-Control' ? 'no-store' : value;
           if (response.headers.get(key) !== expected) {
             if (afterUpload && key === 'Content-Security-Policy') {
-              throw new PolicyMismatch(`Cabecera distinta: ${key} en /${path}`);
+              throw new PendingPropagation(`Cabecera distinta: ${key} en /${path}`);
             }
             throw Error(`Cabecera distinta: ${key}`);
           }
@@ -770,13 +776,13 @@ async function publish(root: string, backup: string, bundle: ReturnType<typeof s
       if (!isDeployment(event?.url)) throw Error('Entrega de Pages no confirmada.');
       url = event.url;
       console.log(url);
-      // Pages can acknowledge the upload before the domain serves the new CSP.
+      // Pages may acknowledge an upload before the new CSP and immutable assets propagate.
       for (let attempt = 1; ; attempt++) {
         try {
           await checkSite(files, site, true);
           break;
         } catch (error) {
-          if (!(error instanceof PolicyMismatch) || attempt >= 4) throw error;
+          if (!(error instanceof PendingPropagation) || attempt >= 4) throw error;
           console.warn(`${error.message}. Nueva comprobación HTTPS en 5 s.`);
           await delay(5000);
         }
