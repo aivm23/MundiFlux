@@ -7,6 +7,8 @@ const berlin = new Intl.DateTimeFormat('sv-SE', {
 const productionTime = '17:30:00';
 const monitorTime = '20:15:00';
 const api = 'https://api.github.com/repos/aivm23/MundiFlux/actions/workflows/produccion.yml/runs';
+const sections = [['fx', 'MF11'], ['capital', 'TIC'], ['liquidity', 'CMT']] as const;
+const languages = ['es', 'en'] as const;
 
 function isoDay(date: Date) {
   return date.toISOString().slice(0, 10);
@@ -74,25 +76,40 @@ async function checkProduction(day: string) {
   return `Producción (${day}, hora de Berlín): ${reason}. ${inspect}`;
 }
 
-async function checkPage(lang: 'es' | 'en', cutoff: string) {
-  const url = `https://mundiflux.com/${lang}/fx/`;
+type PageCheck = { problem: string } | { url: string; version: string };
+
+async function checkPage(lang: 'es' | 'en', [section, dataset]: typeof sections[number], cutoff: string): Promise<PageCheck> {
+  const url = `https://mundiflux.com/${lang}/${section}/`;
   let html: string;
   try {
     const response = await fetch(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000) });
-    if (!response.ok) return `${url}: HTTP ${response.status}. Revisa la página publicada.`;
+    if (!response.ok) return { problem: `${url}: HTTP ${response.status}. Revisa la página publicada.` };
     html = await response.text();
   } catch {
-    return `${url}: no se pudo consultar el sitio. Revisa la página publicada.`;
+    return { problem: `${url}: no se pudo consultar el sitio. Revisa la página publicada.` };
   }
-  const asOf = html.match(/<div class="asof">([\s\S]*?)<\/div>/)?.[1];
-  const observed = asOf?.match(/<time datetime="(\d{4}-\d{2}-\d{2})">/)?.[1];
-  const parsed = new Date(observed ?? '');
-  if (!observed || !Number.isFinite(+parsed) || isoDay(parsed) !== observed) {
-    return `${url}: no se pudo leer la fecha de cierre en .asof. Revisa la página publicada.`;
+  if (section === 'fx') {
+    const asOf = html.match(/<div class="asof">([\s\S]*?)<\/div>/)?.[1];
+    const observed = asOf?.match(/<time datetime="(\d{4}-\d{2}-\d{2})">/)?.[1];
+    const parsed = new Date(observed ?? '');
+    if (!observed || !Number.isFinite(+parsed) || isoDay(parsed) !== observed) {
+      return { problem: `${url}: no se pudo leer la fecha de cierre en .asof. Revisa la página publicada.` };
+    }
+    if (observed < cutoff) {
+      return { problem: `${url}: cierre ${observed}, se esperaba al menos ${cutoff}. Revisa la publicación en Pages.` };
+    }
   }
-  if (observed < cutoff) {
-    return `${url}: cierre ${observed}, se esperaba al menos ${cutoff}. Revisa la publicación en Pages.`;
+  // app.html and hooks.server.ts set the prerendered document language; Site.svelte labels the footer button.
+  const documentLanguage = html.match(/^\s*<!doctype html>\s*<html lang="(es|en)">/)?.[1];
+  if (documentLanguage !== lang) {
+    return { problem: `${url}: el idioma del documento debe ser «${lang}». Revisa la página publicada.` };
   }
+  const footer = html.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1];
+  const label = footer?.match(/<button\b[^>]*\saria-label="MundiFlux (v\d+\.\d+\.\d+(?:-beta\.\d+)?) · (MF11|TIC|CMT)"/);
+  if (!label || label[2] !== dataset) {
+    return { problem: `${url}: no se pudo leer la versión de MundiFlux en el pie de página (${dataset}). Revisa la página publicada.` };
+  }
+  return { url, version: label[1] };
 }
 
 export async function main(): Promise<0 | 1> {
@@ -108,9 +125,18 @@ export async function main(): Promise<0 | 1> {
     console.error((error as Error).message);
     return 1;
   }
-  const problems = (await Promise.all([
-    checkProduction(day), checkPage('es', cutoff), checkPage('en', cutoff)
-  ])).filter(problem => problem !== undefined);
+  const [production, ...pages] = await Promise.all([
+    checkProduction(day), ...sections.flatMap(section => languages.map(lang => checkPage(lang, section, cutoff)))
+  ]);
+  const problems = production ? [production] : [];
+  const published = pages.filter(page => 'version' in page);
+  for (const page of pages) {
+    if ('problem' in page) problems.push(page.problem);
+  }
+  if (new Set(published.map(page => page.version)).size > 1) {
+    const details = published.map(({ url, version }) => `${url} (${version})`).join(', ');
+    problems.push(`Las páginas publicadas no tienen la misma versión de MundiFlux: ${details}. Revisa la publicación en Pages.`);
+  }
   for (const problem of problems) console.error(problem);
   if (problems.length) return 1;
 
