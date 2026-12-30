@@ -113,7 +113,8 @@ for (const lang of ['es', 'en']) {
 test('currency selection stays local and the customizable menu closes before its dialog', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/es/fx/');
-  const source = page.getByLabel('Divisa de origen');
+  const source = page.getByRole('region', { name: 'Comparador de divisas', exact: true })
+    .getByLabel('Divisa de origen', { exact: true });
   await expect(source).toBeVisible();
   const original = await source.inputValue();
   await page.getByRole('button', { name: /Convertir divisas/ }).click();
