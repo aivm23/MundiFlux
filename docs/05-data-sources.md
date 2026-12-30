@@ -10,6 +10,21 @@
 - «Abierto» se refiere a poder servir determinadas cifras con atribución en el sitio gratuito, **no** a aplicar MIT a los datos. Un adaptador abierto que descarga bajo demanda puede ser viable cuando un volcado público no lo es. Ninguna condición de la aplicación elimina derechos de terceros.
 - Cada sustituto exige contrato de unidades, calendario, origen, derechos y edición nueva. En una caída mantener la última edición verificada; solo se cambia de transporte automáticamente si se acredita equivalencia de contenido, cobertura, fecha y revisión. No hay sustitución silenciosa por otro fabricante de índices.
 
+## Cortes de Capital y Liquidez
+
+La fecha de observación indica cuándo se midió el dato. Un comunicado puede acreditar su difusión para un agregado concreto; la actualización indica cuándo el proveedor marcó el conjunto como actualizado. La captura es la recepción de esos archivos en local y la edición es la selección que muestra MundiFlux. La fecha de un contraste tampoco acredita la de captura ni la de publicación. Si no consta cuándo se difundió un dato, no se usa para reconstruir qué se sabía en una fecha histórica.
+
+| Consulta | Qué acredita el corte y qué no |
+|---|---|
+| [TIC](05a-api-evidence.md#capital--transacciones-tic-25122026) | El ejemplo compilado es sintético y no tiene fechas del proveedor. El contraste local documentado el 25/12/2026 cubre 45 meses de febrero de 2023 a octubre de 2026. El comunicado del 15/12 confirma el último neto agregado tras redondear, no fecha cada registro ni acredita la edición de los archivos SLT cargados en otra sesión local. |
+| [Cartera de la eurozona](05a-api-evidence.md#capital--cartera-de-la-eurozona-25122026) | El comunicado del BCE del 18/12/2026 permite verificar los acumulados de doce meses hasta octubre. El corte de Eurostat lleva la actualización del 21/12/2026; no se usa como fecha de publicación de cada observación ni como fecha de captura. |
+| [Futuros de divisas](05a-api-evidence.md#capital--futuros-de-divisas-25122026) | El CSV de la CFTC acredita fechas de posición, no de difusión. Cambió el calendario en diciembre de 2026; no se calculan fechas de publicación a partir del día de la semana. No constan actualización ni captura de ese CSV. |
+| [Curva nominal](05a-api-evidence.md#liquidez--curva-nominal-del-tesoro-25122026) | El contraste de sesiones y plazos entre CSV y XML está documentado el 25/12/2026. La hora habitual de publicación no acredita la difusión de una sesión concreta. CC0 se refiere al conjunto identificado, no al TIC ni al sitio del Tesoro. |
+| [Curva real](05a-api-evidence.md#liquidez--curva-real-del-tesoro-27122026) | Los rendimientos de los TIPS coinciden con la curva nominal en 246 fechas y cinco plazos: 5, 7, 10, 20 y 30 años. El 27/12/2026 se contrastaron los archivos, no se acreditó la fecha de difusión de cada dato. La ficha `015-DO-036` identifica esta serie de rendimientos reales bajo CC0 1.0. El corte sigue siendo local. |
+| [Liquidez bancaria](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/minimum_reserves/html/index.en.html) | El CSV local del BCE contiene 255 saldos diarios, del 01/01 al 23/12/2026. La fecha de referencia es la del saldo; el corte no acredita fechas de difusión, actualización ni captura. Aplicar la política del SEBC y comprobar por separado las condiciones de redistribución de extractos y de terceros. |
+
+Cada consulta usa su propio corte: al renovar uno, contrasta solo su procedencia, fechas, revisiones y condiciones de uso antes de reemplazarlo. No cambies las fechas de las demás consultas ni uses el actualizador de Divisas. El navegador abre las consultas con los datos incorporados, sin pedir series nuevas a los proveedores.
+
 ## Cobertura y operación
 
 | Fuente / producto | Universo, profundidad y frecuencia | Publicación, revisiones y continuidad | Interfaz, autenticación y cuota | Alternativa razonable |

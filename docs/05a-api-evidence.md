@@ -182,4 +182,157 @@ https://treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table5.
 ```
 
 - CFTC **200**, conjunto `TFF - Futures Only`, `id=240102099741F`, `EURO FX - CHICAGO MERCANTILE EXCHANGE`. Conservar `099741` como texto. Neto de un grupo = contratos largos menos cortos en ese corte; no convertir a USD sin multiplicador y valoración. `report_date` no es el día de difusión.
-- Treasury **200**, `Table 5: Major Foreign Holders of Treasury Securities`, `Holdings at end of time period`, `Billions of dollars`, cabecera `Country`, `2026-10`, `2026-09`… La ruta con `home.treasury.gov` dio 404; se usó el enlace oficial de tabla. Despivotar por mes, multiplicar por 10⁹ si la unidad destino es USD y separar totales de países. Son **saldos**. No se verificó aquí el fichero de transacciones; es condición previa al módulo Capital.
+- Treasury **200**, `Table 5: Major Foreign Holders of Treasury Securities`, `Holdings at end of time period`, `Billions of dollars`, cabecera `Country`, `2026-10`, `2026-09`… La ruta con `home.treasury.gov` dio 404; se usó el enlace oficial de tabla. Despivotar por mes, multiplicar por 10⁹ si la unidad destino es USD y separar totales de países. Son **saldos**. La verificación de transacciones está separada a continuación.
+
+### Capital · transacciones TIC (25/12/2026)
+
+**Corte local:** compras y ventas del exterior de valores estadounidenses a largo plazo, mensuales, en millones de USD. Usamos `Grand Total` (99996), que incluye organismos internacionales y regionales. No son los movimientos de capital del mundo ni el total TIC, que también incluye corto plazo y banca. No identifica beneficiarios finales.
+
+Los tres TXT de [Securities (A) del Tesoro de EE. UU.](https://home.treasury.gov/data/treasury-international-capital-tic-system-home-page/tic-forms-instructions/securities-a-us-transactions-with-foreign-residents-in-long-term-securities) respondieron 200. Son tablas separadas por tabuladores con identificadores en la línea 9; la edición puede revisarse. Huellas SHA-256 de los originales consultados:
+
+| Tabla | Función | SHA-256 |
+|---|---|---|
+| [4](https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table4.txt) | Compras y ventas brutas | `aa99df0286366af3992794c8a97d8ebab65f9e230211fa8cd9b5d83d363e0276` |
+| [1](https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table1.txt) | Control de ventas netas estadounidenses | `a03b86f965c8dd3db3ec037bc451806e9a529bcd893c208d21e23a9a01c1589c` |
+| [2](https://ticdata.treasury.gov/resource-center/data-chart-center/tic/Documents/slt_table2.txt) | Contraste de signo para títulos extranjeros; fuera de la vista | `55168772c2df470513a17c899ea5ebc4c9cc89d9cda0e4430a234dcd5b2fe48b` |
+
+- **Ruptura:** Form S termina en enero de 2023. Desde febrero se usa SLT ampliado: cambian declarantes, perspectiva y, para valores extranjeros, la asignación por país del emisor en lugar de la contraparte. No empalmar ni restar posiciones para inferir transacciones. [Nota de la Reserva Federal](https://www.federalreserve.gov/econres/notes/feds-notes/measuring-u-s-cross-border-securities-flows-new-data-and-a-guide-for-researchers-20231002.html).
+- **Signo:** para `for_lt_{total,treas,agcy,corp,eqty}`, las ventas de EE. UU. son compras del exterior. `sale − pur` de la 4 coincide con `net` de la 1 en los 45 meses de febrero de 2023 a octubre de 2026 y las cinco columnas del agregado. En ambos brutos la suma de los cuatro instrumentos coincide con el total. El último neto coincide al redondear con la línea 3 del [comunicado del 15/12](https://home.treasury.gov/news/press-releases/sb0712). Para `us_lt_total`, en cambio, `pur − sale` coincide con el neto de la 2 los 45 meses.
+- **Cobertura:** la tabla 4 tiene 105 códigos, no 105 países. Hay subtotales, memorandos y desgloses solapados. Entre los 4 590 pares código/mes compartidos con la tabla 1, 164 netos difieren en ±1 millón; no se presupone la causa ni se habilitan esas series. `n.a.` no significa cero.
+- **Uso:** [17 USC §105](https://www.copyright.gov/title17/92chap1.html#105) se refiere a obras federales propias en EE. UU.; [los hechos no están protegidos como su expresión](https://www.copyright.gov/help/faq/faq-protect.html). No se ha acreditado una licencia mundial específica de estos TXT. Se limita el contraste de cifras a desarrollo local. No versionar originales ni extractos, no servirlos en la compilación ni extenderles la licencia del código. Antes de distribuir o monetizar hay que confirmar condiciones, ámbito territorial y posibles derechos de terceros.
+
+#### Contrapartes de la prueba local
+
+De los 102 códigos comunes a las dos tablas, 77 pasan todos los controles en los 45 meses. No son 77 países: también hay agregados. El selector permite contrastar Japón (`42609`), Reino Unido (`13005`), Canadá (`29998`) y Suiza (`12688`) con el total exterior. No se suman estos países para reconstruir el total. España solo cumple todos los controles en 37 meses y no se ofrece. La contraparte de la transacción no identifica necesariamente al inversor final.
+
+Si una revisión rompe la continuidad, el desglose o la conciliación de un país, se excluye su serie completa y se avisa en la vista. Si falla el total, se rechaza la carga.
+
+#### Qué cubre la declaración CC0 del Tesoro
+
+El [catálogo oficial del Tesoro](https://www.treasury.gov/data.json) contiene fichas TIC con [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.es). La consulta del 25/12/2026 no encontró `slt_table1.txt` ni `slt_table4.txt` en el catálogo. Al contrastar `identifier`, `license` y `distribution[].downloadURL`, las fichas más cercanas remiten a las series anteriores:
+
+| Identificador | Serie | Archivos identificados |
+|---|---|---|
+| `015-DO-076` | Compras y ventas brutas, total exterior | `s1_99996.txt` |
+| `015-DO-077` | Compras y ventas brutas, por país | `s1_globl.csv`, `s1_globl.txt`, `s1_globl.tic` |
+| `015-DO-069` | Compras netas mensuales por país | `snetus.txt`, `snetus.csv` |
+
+El aviso del 31/03/2023 en **Securities (A)** explica qué archivos sustituyó el SLT ampliado. La sustitución estadística no demuestra que CC0 se extienda a los archivos sucesores. Tampoco equivale a una prohibición de mostrar cifras agregadas.
+
+**Antes de publicar**, pedir confirmación por escrito mediante el [formulario oficial de TIC](https://forms.treasury.gov/treasuryforms/Form?templateID=a1Qt0000002aSqSEAU), enlazado en [Contact TIC](https://home.treasury.gov/data/treasury-international-capital-tic-system/contact-tic-using-tic). La consulta debe distinguir la visualización de la redistribución: ¿se pueden mostrar en una web gratuita en español e inglés, accesible fuera de EE. UU., las compras, ventas y netos mensuales del agregado `99996` por instrumento, actualizados a partir de las tablas SLT 4 y 1, sin ofrecer los TXT? ¿Qué atribución, límites territoriales o condiciones de terceros se aplican?
+
+### Capital · cartera de la eurozona (25/12/2026)
+
+El [corte mensual del BCE vía Eurostat](https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/bop_eu6_m?geo=EA21&partner=EXT_EA21&bop_item=FA__P__F&bop_item=FA__P__F5&bop_item=FA__P__F3&stk_flow=ASS&stk_flow=LIAB&sector10=S1&sectpart=S1&s_adj=NSA&currency=MIO_EUR) se contrastó en la edición del 21/12/2026 (`bop-ea21.json`, retirado tras automatizar la consulta), SHA-256 `f8a290e065c516677a87f42e0b72e11ef4a7447766e2ecb4e12ec324fabf4d62`. Son transacciones mensuales sin ajustar de todos los sectores, no posiciones. La geografía es fija (`EA21` frente a `EXT_EA21`); no representa la composición de la eurozona en cada fecha histórica ni empalma áreas distintas.
+
+- **Cobertura:** 331 meses de abril de 1999 a octubre de 2026. Los tres primeros meses de 1999 no tienen datos. El primer periodo móvil completo termina en marzo de 2000.
+- **Signo y precisión:** activos adquiridos por residentes menos pasivos contraídos frente al exterior. Se conservan décimas de millón de euros y se suma cada serie por separado: los componentes redondeados no sustituyen a los totales publicados.
+- **Contraste:** los doce meses hasta octubre de 2026 suman 695.909,8 millones en activos y 1.084.571,2 en pasivos. Los totales y los desgloses de renta variable y deuda coinciden al redondear con el [comunicado del BCE](https://www.ecb.europa.eu/press/stats/bop/2026/html/ecb.bp261218~1f96d514d0.en.html). No se presupone equivalencia íntegra con otras series históricas.
+- **Uso local:** consultar [metadatos](https://ec.europa.eu/eurostat/cache/metadata/en/bop_6_esms.htm) y [condiciones de reutilización](https://ec.europa.eu/eurostat/help/copyright-notice) antes de distribuir o monetizar datos atribuidos al BCE. La licencia del código no se extiende a estos datos.
+
+**Evolución y comparación interanual.** Se compara cada mes con el mismo mes del año anterior y cada ventana móvil de doce meses con los doce anteriores. El primer contraste mensual es abril de 2000; el primer contraste anual, marzo de 2001. Si falta el periodo de referencia, no hay variación calculable.
+
+| Cierre · millones de euros | Activos | Pasivos | Saldo |
+|---|---:|---:|---:|
+| Abril de 1999 · mensual | 27.995,2 | 48.027,5 | −20.032,3 |
+| Marzo de 2000 · doce meses | 426.543,4 | 277.486,2 | +149.057,2 |
+| Octubre de 2025 · doce meses | 909.087,9 | 845.984,1 | +63.103,8 |
+| Octubre de 2026 · doce meses | 695.909,8 | 1.084.571,2 | −388.661,4 |
+| Variación interanual de los doce meses | −213.178,1 | +238.587,1 | −451.765,2 |
+
+Los pasivos miden las transacciones netas de no residentes en la eurozona. El aumento anual se concentra en deuda (+272.374,5 millones); la renta variable y las participaciones en fondos, que la fuente agrupa, retroceden (−33.787,7 millones). No se reparte la diferencia de redondeo de 0,3 millones entre instrumentos.
+
+**Giro observado del saldo:** entre tres cierres consecutivos, el saldo pasa de subir a bajar o al revés. El giro corresponde al mes central y solo se confirma en el tercero. Una pausa no cuenta como giro. En el acumulado de doce meses, de julio a septiembre de 2026 se pasa de −321.722,1 a −307.200,1 y después a −384.222,8 millones. Agosto es un máximo local, no una previsión.
+
+### Capital · futuros de divisas (25/12/2026)
+
+El [informe TFF de la CFTC](https://publicreporting.cftc.gov/d/gpe5-46if) distingue posiciones en futuros de las series que también incluyen opciones. El piloto usó solo `FutOnly`: 84 registros de doce cortes entre el 13/10 y el 21/12/2026, con los contratos CME de EUR, GBP, CHF, JPY, AUD, NZD y CAD. La edición automática conserva diez cortes y solo incluye el interés abierto y los netos por grupo. Se retiró el fichero de referencia `tff-futures.csv` con la respuesta a la selección original de columnas y contratos (SHA-256 `762c2d971d2cfdc264ca1cf45f62d1779c62d386b8a2dba10d7cc599d874456a`).
+
+La fecha de corte no es la de publicación. La [CFTC cambió la frecuencia en diciembre](https://www.cftc.gov/PressRoom/PressReleases/9336-26); usa las fechas de los registros, no una regla de días de semana.
+
+En el [corte de EUR del 21/12](https://publicreporting.cftc.gov/resource/gpe5-46if.json?id=261221099741F), los netos de intermediarios, gestores, fondos apalancados, otros declarantes y no declarantes son −195.637, +247.123, −80.125, −12.094 y +40.733 contratos. Los netos suman cero. Las posiciones combinadas (`spreading`) se añaden a ambos lados para conciliar cada uno con el interés abierto de 849.851 contratos; no se añaden al neto.
+
+**Comparación entre cortes.** Para cada grupo y contrato, divide el neto entre el interés abierto de esa fecha y multiplica por 100. Si el denominador es cero, no hay porcentaje. El cambio en contratos es el neto posterior menos el anterior. El cambio en puntos porcentuales se calcula con los porcentajes sin redondear.
+
+Por ejemplo, otros declarantes en EUR pasan de −9.971 contratos sobre 846.693 el 16/12 a −12.094 sobre 849.851 el 21/12. El cambio es de −2.123 contratos y −0,25 puntos porcentuales. Restar las cifras ya redondeadas (−1,42 % y −1,18 %) daría −0,24, una centésima de diferencia.
+
+El catálogo no declara una licencia específica. La [política de la CFTC](https://www.cftc.gov/WebPolicy/index.htm#copyright) distingue información gubernamental y material de terceros. No asumir CC0 ni publicar este corte local sin comprobar los derechos aplicables.
+
+### Liquidez · curva nominal del Tesoro (25/12/2026)
+
+**Corte fijo de 246 sesiones del 2 de enero al 24 de diciembre de 2026.** La [curva nominal a la par](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&field_tdr_date_value=2026) del Tesoro de EE. UU. relaciona el plazo con el rendimiento en USD en una misma sesión. No mide dinero disponible ni liquidez mundial. No se agregan emisores ni se convierten divisas.
+
+- **Uso:** el [catálogo del Tesoro](https://www.treasury.gov/data.json) y [Data.gov](https://catalog.data.gov/dataset/interest-rate-statistics-daily-treasury-yield-curve-rates) identifican *Interest Rate Statistics - Daily Treasury Yield Curve Rates* (`015-DO-020`, Office of Debt Management) con [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.es). La ficha enlaza la antigua vista `data=yield`; la [página de tipos](https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics) enlaza hoy la serie nominal `daily_treasury_yield_curve`. Se conserva y muestra el corte numérico con su procedencia. No se extiende CC0 a los contenidos del sitio ni a TIC.
+- **Unidad:** los [CMT](https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics/interest-rates-frequently-asked-questions) son rendimientos a vencimiento constante, en porcentaje anual simple equivalente al de un bono con pagos semestrales, no tipos efectivos anuales. La [metodología](https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics/treasury-yield-curve-methodology) parte de precios indicativos de compra hacia las 15:30 de Nueva York, no de operaciones ejecutadas. La publicación suele estar disponible hacia las 18:00, sin garantía.
+- **Vencimientos:** la descripción del catálogo no enumera todos los plazos actuales. Se contrastaron 1, 1,5, 2, 3, 4 y 6 meses; 1, 2, 3, 5, 7, 10, 20 y 30 años. La serie de 1,5 meses empieza el 18/02/2025. No se interpola entre observaciones.
+- **Control:** las 3.444 cifras del [CSV anual](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv) coinciden con el [XML anual](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=2026) del mismo proveedor. En el XML se toma la fecha de `NEW_DATE` y cada `BC_*` por nombre, incluido `BC_1_5MONTH`, sin duplicar `BC_30YEARDISPLAY`. Se conservan las 252 cifras del corte anterior, ya contrastadas con el [XML de diciembre](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value_month=202612).
+- **Revisiones:** el Tesoro puede cambiar el método. No se presupone que las cifras sean definitivas. Antes de reemplazar el corte, comparar fechas, columnas y valores con la edición anterior y documentar las diferencias. Sin relleno de ausencias ni actualización automática.
+
+**Huellas de control (SHA-256).** En orden de fecha ascendente, unir la fecha ISO y los 14 rendimientos en el orden anterior, como enteros en puntos básicos separados por comas; separar filas con LF, sin cabecera ni salto final. `tests/treasury.test.ts` comprueba ambas huellas del XML contra el corte local de `src/lib/treasury.ts`, derivado del CSV.
+
+| XML normalizado | Sesiones | SHA-256 |
+|---|---:|---|
+| Del 02/01 al 24/12/2026 | 246 | `bcf4a1a20a7fb3b9d22278de0ac2e53121d380ac5809b4f77f3a9ea2d7f78d8d` |
+| Del 01/12 al 24/12/2026 | 18 | `f194efdd1166dea5f16733814575c6cf30985ecfa19e49a9b05fd37a347de88d` |
+
+**Cómo comprobar los cambios.** El diferencial de cada sesión es el rendimiento a 10 años menos el de 2 años o el de 3 meses. Los cambios por vencimiento y de cada diferencial son el valor de la fecha posterior menos el de la anterior, independientemente del orden de selección. Un punto básico (pb) equivale a 0,01 puntos porcentuales.
+
+| Referencia | 01/12/2026 | 24/12/2026 | Cambio |
+|---|---:|---:|---:|
+| 10 años | 5,06 % | 5,04 % | −2 pb |
+| 10 años − 2 años | 22 pb | 19 pb | −3 pb |
+| 10 años − 3 meses | 74 pb | 58 pb | −16 pb |
+
+### Liquidez · curva real del Tesoro (27/12/2026)
+
+**Corte local del 02/01 al 24/12/2026.** El [CSV de rendimientos reales](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_real_yield_curve&field_tdr_date_value=2026&page&_format=csv) y el [XML anual](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_real_yield_curve&field_tdr_date_value=2026) del mismo productor coincidieron en 246 fechas únicas y 1.230 valores. El 27/12 es la fecha del contraste, no una fecha de publicación de los tipos.
+
+- **Reproducción:** tomar la fecha de `NEW_DATE` y los campos `TC_5YEAR`, `TC_7YEAR`, `TC_10YEAR`, `TC_20YEAR` y `TC_30YEAR` del [formato del Tesoro](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed). Convertir los porcentajes a puntos básicos enteros. Como en [la prueba de las curvas](../tests/treasury.test.ts), ordenar por fecha ascendente y unir la fecha ISO y los cinco valores anteriores con comas, sin espacios. Separar las filas con LF en UTF-8, sin cabecera ni salto final. SHA-256 normalizado: `ba6b52b01d1b0936cf1d0460a35de3a43a66121e87bcb47fa040fa734bd3ab0b`. El CSV de aquel corte local, retirado al automatizar el contraste, tenía SHA-256 `df6c7b226bf0c892fba1c72839372be2d765cf270aeadb7189c4d89621760f44`.
+- **Lectura:** restar el rendimiento real de los títulos protegidos contra la inflación (TIPS) al nominal del mismo día y vencimiento. La [compensación por inflación](https://www.federalreserve.gov/data/tips-yield-curve-and-inflation-compensation.htm) también refleja primas de riesgo y liquidez. No es una previsión exacta. No hay equivalente para los otros nueve plazos nominales.
+- **Uso:** la ficha `015-DO-036` del [catálogo del Tesoro](https://www.treasury.gov/data.json), *Daily Treasury Real Yield Curve Rates*, declara [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). La [ficha de Data.gov](https://catalog.data.gov/dataset/daily-treasury-real-yield-curve-rates) identifica los rendimientos reales diarios a vencimiento constante (R-CMT) de los TIPS a 5, 7, 10, 20 y 30 años. Su enlace histórico de 2014 (`data=realyield`) lleva a una página general, pero la [página de tipos del Tesoro](https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics) enlaza la serie vigente *Daily Treasury PAR Real Yield Curve Rates* (`daily_treasury_real_yield_curve`), la misma del CSV y el XML cotejados. No se traslada el permiso de la curva nominal ni se extiende CC0 a otros datos del Tesoro. El corte sigue siendo local y no se incorpora a las actualizaciones de Divisas.
+
+| A 10 años | 02/01/2026 | 24/12/2026 | Cambio |
+|---|---:|---:|---:|
+| Nominal | 4,19 % | 5,04 % | +85 pb |
+| Real | 1,94 % | 2,87 % | +93 pb |
+| Nominal menos real | 2,25 % | 2,17 % | −8 pb |
+
+### Liquidez · tipos a un día (28/12/2026)
+
+**El saldo y el tipo comparten fecha de referencia, no unidad.** El saldo de la facilidad de depósito está en millones de euros. Su tipo (DFR) y el €STR se expresan en porcentaje anual. El diferencial de MundiFlux en puntos básicos es 100 × (€STR − DFR). Restar primero en milésimas de punto porcentual y dividir por diez evita perder décimas de punto básico.
+
+1. **Tipo vigente.** En la [tabla del BCE](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html), tomar la columna de la facilidad de depósito. Desde el 11/06/2025 rige el 2,00 %; en 2026 cambió al 2,25 % el 17/06, al 2,50 % el 16/09 y al 2,75 % el 23/12. Conservar la última fecha de entrada en vigor anterior o igual a la sesión, no la del [anuncio](https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html). Limitar la consulta a las 255 fechas de los saldos del Eurosistema, del 01/01 al 23/12/2026, ambos inclusive. No prolongar el tipo vigente más allá de ese corte.
+2. **€STR.** El portal EST/FM del BCE respondió con HTML de seguridad, no con observaciones. Source: Deutsche Bundesbank. En [BBMMB.D.EU000A2X2A25.WT](https://www.bundesbank.de/en/statistics/money-and-capital-markets/interest-rates-and-yields/money-market-rates-651538) conservar las 250 cifras de 2026 hasta el 22/12, con tres decimales; excluir las filas sin valor (`.`). El [CSV](https://api.statistiken.bundesbank.de/rest/data/BBMMB/D.EU000A2X2A25.WT?format=csv&lang=en) indica actualización 23/12/2026 10:04:49 y coincide con [SDMX](https://api.statistiken.bundesbank.de/rest/data/BBMMB/D.EU000A2X2A25.WT?format=sdmx&lang=en). El [BCE](https://www.ecb.europa.eu/stats/financial_markets_and_interest_rates/euro_short-term_rate/html/index.en.html) difundió el 24/12 a las 08:00 el 2,697 % **referido al 23/12**. Es la última observación del corte. La página cambia cada día hábil TARGET.
+3. **Contraste.** En [BDE-D-000026](https://datos.bde.es/datos/es/datasets/000/026.html), [ead002.csv](https://www.bde.es/webbe/es/estadisticas/compartido/datos/csv/ead002.csv), coinciden 254 tipos de depósito (`D_DNBCEB72`) y los 250 €STR (`D_DNBAA572`) a la precisión de dos decimales de este archivo. Son otras vías de difusión del mismo origen, no otras estimaciones. Entre los 255 saldos del Eurosistema faltan €STR el 01/01, 03/04, 06/04 y 01/05. Mantener el tipo de depósito sin inventar el diferencial.
+
+**Captura local del 28/12/2026, hora peninsular.** El archivo de contraste `euro-rates-2026.json`, sustituido por la consulta directa al BCE, contenía dos listas de pares fecha ISO y tipo decimal: `depositFacility` por vigencia y `estr` por referencia. Son extractos, no los ficheros íntegros. La [política del SEBC](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html) exige citar las estadísticas y no modificarlas; revisar derechos de terceros y de redistribución del extracto. Véanse las [condiciones del Bundesbank](https://www.bundesbank.de/en/homepage/user-information/terms-of-use-642972?index=2).
+
+| Control | SHA-256 |
+|---|---|
+| Bundesbank, CSV | `bcf25e11127939e895f0c9c0a0c2b060a4eed709861753e266735a81c9e91c86` |
+| Bundesbank, SDMX | `0659b3764835cb55bc2d538f617919882d5884365dbb39d190a7d792b4b6774f` |
+| Banco de España, CSV | `62d440b284791722eec15aff83e0e78b82a56cf6d4567dbdf80a3d8359a8b1bf` |
+| Extracto local JSON | `eab7e646f45fa8230ceabf7f4126769ac0eaa9e0597b1c39c53dfc72ec2c57a7` |
+
+La [prueba de la sesión](../tests/euroRates.test.ts) valida las 251 observaciones que tienen ambos tipos mediante la huella `ced67826712ab71691c77def4f607b2545a7413379861d2d235886031dfdd541`. Ordena por fecha y escribe `AAAA-MM-DD,€STR,DFR` con los tipos en milésimas de punto porcentual enteras. Une las filas con LF, sin cabecera ni salto final. Las cuatro ausencias se comprueban por separado.
+
+### Liquidez · crédito en dólares (28/12/2026)
+
+**Fuente: Banco de Pagos Internacionales (BIS), [GLI E2.1](https://data.bis.org/topics/GLI/tables-and-dashboards/BIS,GLI_E2_1,1.0). Traducción no oficial.** Crédito en USD a prestatarios no bancarios residentes fuera de Estados Unidos. Incluye crédito transfronterizo y local en moneda extranjera. No es el crédito de bancos estadounidenses, un flujo de dinero nuevo ni una estimación de la liquidez mundial total.
+
+En los [datos por columnas](https://data.bis.org/static/bulk/WS_GLI_csv_col.zip) de `WS_GLI`, seleccionar `Q.USD.3P.N` y los ocho trimestres desde 2024-T3 hasta 2026-T2. En el orden prestamista, posición e instrumento, elegir `A.I.B` (total), `B.I.G` (préstamos bancarios) y `A.I.D` (títulos de deuda internacionales). Para cada uno, extraer `USD` (saldo en millones de dólares, multiplicador 6) y `771` (crecimiento interanual en %, multiplicador 0). Las 48 cifras coinciden por clave y trimestre con el [formato plano](https://data.bis.org/static/bulk/WS_GLI_csv_flat.zip). El CSV local transpone las seis series sin redondearlas.
+
+- **Saldo:** conservar el total del BIS. En 2025-T2 los préstamos (6.322.230,253) y los títulos (7.687.769,833) suman 14.010.000,086 millones de USD; el total es 14.010.000,087. No repartir ni corregir la diferencia de mil USD.
+- **Crecimiento:** según la [metodología, apartados 3 y 4](https://www.bis.org/statistics/gli/gli_methodology.pdf), el BIS encadena cuatro variaciones trimestrales ajustadas por tipos de cambio y rupturas de serie. No dividir saldos de dos cierres. En 2026-T2 la tasa del total es +8,052 %.
+- **Fechas:** el [comunicado del 29/10/2026](https://www.bis.org/publications/202610-commentary-ibs-gli) cubre junio de 2026. No fecha cada observación ni las posibles revisiones del archivo capturado el 28/12/2026, hora peninsular. No se acredita la fecha de actualización del extracto por el BIS.
+- **Uso:** las [condiciones estadísticas](https://data.bis.org/help/legal) requieren atribución, indicar traducciones no oficiales, no sugerir aval ni cobrar un suplemento por los datos. El BIS no garantiza las cifras ni ofrece asesoramiento de inversión. La consulta se mantiene local.
+
+| Control | SHA-256 |
+|---|---|
+| ZIP por columnas | `57dad06e3b07759838e6c0b5b6a4537cc24519a335953a45ef96cd4f7b7dab67` |
+| CSV por columnas | `318bd3e20d8ba44da05b20b98f3b1eb71e0daa86a035f9867e9b1f308e68da8f` |
+| ZIP plano | `8c791002adb3cea6f77d09e5204e0de5f3f19e55fea8e49b80727c5333727886` |
+| CSV plano | `b58ca80835a83ba290181328000d688b1c18472165a2235409019b0f46621a55` |
+| Corte piloto de `bis-gli-usd.csv` (retirado) | `a1ba32eb7637e9b9c0209918af215d1b74affa9b39582b11b1477eea654cb6d2` |
+
+Para reproducir el [control de las 48 cifras](../tests/dollarCredit.test.ts), conserva el orden de las filas y columnas del CSV local. Escribe cada trimestre `AAAA-QN` seguido de los seis números multiplicados por mil, expresados como enteros. Separa los campos con comas y las filas con LF, sin cabecera ni salto final. La huella SHA-256 es `7bd0313b0a087b2ed1543be0a6cfc80f293ae75df5dc8b6d3ceb525ff2e3f265`.

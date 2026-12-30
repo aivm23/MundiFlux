@@ -27,7 +27,61 @@ La tabla conserva los criterios de diseño, no certifica que se hayan cumplido t
 | 9 · Capital, condicional | Una serie de compras y ventas TIC con una contraparte y periodo definidos; TFF solo como posicionamiento. | Verificar archivo de transacciones, discontinuidad de 2023, signo y conciliación de totales. Prohibir flechas basadas en diferencias de saldos. No afirmar cobertura mundial. |
 | 10 · Liquidity, condicional | Piloto de una serie de balance o curva oficial, sin «liquidez global» inventada. | Verificar unidades, vencimientos, FX de conversión, consolidación y política de revisiones. Solo agregar con definición defendible y cobertura comparable. |
 
-Los hitos 9 y 10 son propuestas, no compromisos de alcance. Antes de cualquier integración con otro repositorio, presentar una propuesta independiente con versiones, derechos y pruebas, no importar configuraciones ajenas.
+Los hitos 9 y 10 se ensayan en local. No implican una publicación. Antes de cualquier integración con otro repositorio, presentar una propuesta independiente con versiones, derechos y pruebas, no importar configuraciones ajenas.
+
+## Ampliaciones locales de Capital y Liquidez
+
+Se mantienen las tres pestañas. Las consultas usan cortes fijos, no una sincronización automática. Las [instrucciones de prueba](desarrollo-y-publicacion.md#probar-capital-en-local) y las [fuentes y condiciones de uso](05a-api-evidence.md#posiciones-y-títulos) forman parte de la revisión previa a una eventual distribución.
+
+- **11 · Comparación de curvas.** Elegir dos de las 246 sesiones del Tesoro, contrastar 14 variaciones en puntos básicos y comprobar que invertir la selección no cambia el signo cronológico. Verificar también los diferenciales de diez años frente a dos años y tres meses.
+- **12 · Cartera de la eurozona.** Comparar activos y pasivos frente al exterior, distinguiendo deuda de renta variable y participaciones en fondos. La fuente agrupa estas dos últimas. El acumulado exige doce meses completos de la misma área geográfica.
+- **13 · Liquidez bancaria.** Distinguir el exceso diario publicado por el BCE del cálculo con los componentes redondeados y de los rendimientos de la curva estadounidense.
+
+En Capital, el ensayo por contrapartes TIC exige conciliación completa. Los originales no se incluyen en el sitio estático. Los futuros de divisas de la CFTC son una consulta independiente de posiciones por contrato y participante, no una serie de transferencias.
+
+## Segunda hoja de ruta · Entregas locales
+
+### Entrega I · Disponible en local
+
+**14 · Distinguir la vista previa de la entrega.** Cada consulta informa de su fuente, cobertura y fecha de referencia. No deduzcas la fecha de publicación a partir de una observación ni de la fecha de compilación. Una vista previa con Capital y Liquidez puede incorporar datos en el JavaScript de una consulta aunque no estén en el HTML. No es un paquete para distribuir. El control de entrega rechaza el árbol mixto; no basta con retirar enlaces o páginas.
+
+**15 · ¿Qué explica el cambio del rendimiento nominal?** En [Liquidez](desarrollo-y-publicacion.md#probar-liquidez-en-local), selecciona un vencimiento y compara dos sesiones. La curva nominal conserva sus 14 plazos. La real coincide en 5, 7, 10, 20 y 30 años durante las 246 sesiones. El rendimiento nominal menos el real aproxima la compensación por inflación; también incorpora primas de riesgo y liquidez. La [evidencia sobre la curva real](05a-api-evidence.md#liquidez--curva-real-del-tesoro-27122026) vincula la serie vigente con la ficha CC0. Esto no autoriza publicar la beta completa.
+
+**16 · ¿Cómo cambia la inversión del exterior en la eurozona?** En [Capital → Cartera de la eurozona](desarrollo-y-publicacion.md#probar-capital-en-local), el mes de cierre delimita el gráfico, la tabla y la comparación interanual. Se pueden consultar 331 meses y 320 ventanas completas de doce meses. Los pasivos muestran la inversión del exterior y su desglose por instrumento. El saldo es la diferencia entre activos y pasivos. Los giros se señalan solo cuando los confirma un cierre posterior.
+
+### Entrega II · Capital internacional, disponible en local
+
+La entrega II se identificó en el [pie de página](desarrollo-y-publicacion.md#versiones) como **MundiFlux v1.1.0-beta.1**. La versión identifica el programa, no la fecha de las operaciones o las posiciones. Esta vista previa no es una publicación.
+
+**17 · ¿Cambió el neto por las compras o por las ventas?** En [Capital](desarrollo-y-publicacion.md#probar-capital-en-local), elige un mes de comparación. Las dos columnas muestran el mismo instrumento y la misma contraparte. La variación del neto es el cambio de las compras del exterior menos el cambio de sus ventas. El ejemplo estático es ficticio.
+
+**18 · ¿Cómo cambió el posicionamiento de cada grupo?** En **Futuros de divisas**, elige dos fechas del mismo contrato. Compara los netos en contratos y como porcentaje del interés abierto de cada fecha. La [variación en puntos porcentuales](05a-api-evidence.md#capital--futuros-de-divisas-25122026) se calcula antes de redondear. No mide transacciones.
+
+### Entrega III · Liquidez internacional, disponible en local
+
+La entrega III se identificó como **MundiFlux v1.1.0-beta.2**. Las dos preguntas de [Liquidez](desarrollo-y-publicacion.md#probar-liquidez-en-local) tienen fechas independientes: una sesión del Eurosistema y un trimestre del BIS.
+
+**19 · ¿A qué tipo se negoció el dinero a un día?** En **Liquidez bancaria**, compara el €STR con el tipo de depósito vigente en la fecha del saldo. Hay [251 observaciones para 255 sesiones](05a-api-evidence.md#liquidez--tipos-a-un-día-28122026). Cuando falta el €STR, tampoco se calcula la diferencia.
+
+**20 · ¿Cuánto deben en dólares los prestatarios no bancarios fuera de EE. UU.?** En **Crédito en dólares**, consulta el saldo de los préstamos y títulos y el crecimiento interanual ajustado de [ocho trimestres del BIS](05a-api-evidence.md#liquidez--crédito-en-dólares-28122026). El total corresponde a esa cobertura, no a toda la liquidez mundial.
+
+### Entrega IV · Lectura integrada y restauración local
+
+**MundiFlux v1.1.0-beta.3** completa los hitos 21 y 22 de la segunda hoja de ruta en local.
+
+**21 · ¿Qué cambió en septiembre de 2026?** En [Capital → Preguntas](desarrollo-y-publicacion.md#septiembre-de-2026), compara la cotización media del euro frente a la corona sueca, las transacciones de cartera de la eurozona y los tipos a un día. Cada lectura conserva su periodo y su fuente. Es una reconstrucción con datos de diciembre, no una señal disponible en septiembre.
+
+**22 · ¿Se puede recuperar la edición anterior?** El [ensayo local](desarrollo-y-publicacion.md#piloto-local-sin-conexión-al-bce) comprueba qué ve el lector en las tres secciones antes y después de una actualización y al recuperar la copia inicial. No actúa sobre la web pública.
+
+### Límites antes de distribuir
+
+Antes de distribuir Capital, quedan tres comprobaciones independientes:
+
+- **Uso de datos.** Documentar el permiso para los archivos SLT actuales, la reutilización del extracto del BCE vía Eurostat y los posibles derechos de terceros en los futuros. No extender la licencia de un archivo a otro por compartir proveedor. Ver [evidencia y límites](05a-api-evidence.md#posiciones-y-títulos).
+- **Aislamiento de TIC.** El ejemplo estático no debe incluir los datos locales, tampoco en módulos diferidos. La revisión anterior de la protección de TIC quedó detenida por una discrepancia sobre el módulo de entorno de SvelteKit. Mantener esa incidencia separada de las pruebas de la edición actual.
+- **Controles.** La verificación independiente anterior de los selectores quedó incompleta por faltar la salida del servidor en su copia de prueba. La ejecución conjunta de Chromium posterior sí comprobó los selectores; no sustituye aquella revisión.
+
+Antes de distribuir Liquidez, verifica los derechos sobre los extractos del Eurosistema, la continuidad de la licencia de los rendimientos reales del Tesoro y las [condiciones de uso de las estadísticas del BIS](05-data-sources.md#derechos-operativos-decisión-por-producto-no-por-dominio-web). Estos hitos no autorizan la publicación ni cambian el ciclo de actualización de Divisas.
 
 ## Si vendo hoy, ¿cuánto recibo en euros?
 
