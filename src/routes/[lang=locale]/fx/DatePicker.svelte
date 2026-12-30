@@ -4,13 +4,14 @@
   import ReadingDialog from './ReadingDialog.svelte';
 
   type Preview = { error: string } | { summary: string; detail?: string; apply: () => void };
-  type Fields = { label: string; end?: never; monthly?: never } | { end: string; label?: never; monthly?: boolean };
+  type Fields = { label: string; end?: never } | { end: string; label?: never };
 
   let { min, max, start, end, label, help, monthly = false, preview }: Fields & {
-    min: string; max: string; start: string; help?: string;
+    min: string; max: string; start: string; help?: string; monthly?: boolean;
     preview: (first: string, last: string) => Preview;
   } = $props();
   const { t, date, month } = $derived(ui());
+  const title = $derived(label ? (monthly ? t.chooseMonth : t.chooseDate) : (monthly ? t.chooseMonths : t.choose));
   const format = $derived(monthly ? month : date);
   const type = $derived(monthly ? 'month' : 'date');
   const placeholder = $derived(monthly ? t.monthFormat : undefined);
@@ -38,7 +39,7 @@
   {#if draft}
     {@const choice = preview(draft.first, draft.last)}
     {@const active = draft[editing]}
-    <ReadingDialog title={monthly ? t.chooseMonths : label ? t.chooseDate : t.choose} onclose={() => draft = undefined}>
+    <ReadingDialog {title} onclose={() => draft = undefined}>
       <form class="date-editor" method="dialog" onsubmit={() => { if ('apply' in choice) choice.apply(); }}>
         <p>{t.available}: {format(min)} – {format(max)}</p>
         <div class="fields" class:monthly class:range={end !== undefined}>

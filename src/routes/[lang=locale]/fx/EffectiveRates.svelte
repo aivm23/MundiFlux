@@ -5,6 +5,7 @@
   import Icon from '../../../lib/Icon.svelte';
   import { ui } from '../../../lib/i18n.ts';
   import DatePicker from './DatePicker.svelte';
+  import '../reading-reflow.css';
 
   const { t, names, date, month, index, change } = $derived(ui());
   const copy = $derived(t.effective);
@@ -28,7 +29,7 @@
   const extent = $derived(Math.max(...rows.flatMap(row => [Math.abs(row.nominal.factor - 1), Math.abs(row.real.factor - 1)])));
 </script>
 
-<div class="effective">
+<div class="effective reading-reflow">
   <p>{copy.scope}</p>
   <div class="selection">
     <button aria-haspopup="dialog" onclick={() => picker.open()}>
@@ -43,15 +44,19 @@
   </div>
   <table>
     <thead>
-      <tr><th scope="col">{t.currency}</th><th scope="col">{copy.nominal}</th><th scope="col">{copy.real}</th></tr>
+      <tr>
+        <th scope="col">{t.currency}</th>
+        <th scope="col">{copy.nominal}</th>
+        <th scope="col">{copy.real}</th>
+      </tr>
     </thead>
     <tbody>
       {#each rows as row (row.code)}
         <tr>
           <th scope="row"><span class="currency"><Flag code={row.code} size={18} />{row.code}</span><span class="sr">{names.of(row.code)}</span></th>
-          {#each [row.nominal, row.real] as measure}
+          {#each [{ label: copy.nominal, measure: row.nominal }, { label: copy.real, measure: row.real }] as { label, measure }}
             {@const shift = extent ? (measure.factor - 1) / extent * 50 : 0}
-            <td>
+            <td data-reading-label={label}>
               <div class="measurement">
                 <svg aria-hidden="true" viewBox="0 0 100 16" preserveAspectRatio="none">
                   <path d="M0 8H100" stroke="var(--hair)" />
@@ -80,7 +85,6 @@
 
 <style>
   :global(dialog.consultation):has(.effective) { width: min(900px, 94vw); }
-  .effective { container-type: inline-size; }
   p { margin: 4px 0 12px; max-width: 80ch; font-size: .9rem; color: var(--muted); }
   .selection { display: flex; align-items: flex-end; gap: 8px 16px; flex-wrap: wrap; margin-block: 16px 10px; }
   .selection button { min-height: 44px; flex-wrap: wrap; padding: 6px 12px; border: 1px solid var(--hair); border-radius: 8px; font-size: .88rem; color: var(--violet); }
@@ -95,21 +99,39 @@
   thead th { white-space: normal; }
   tbody tr:hover { background: var(--tint); }
   .currency { display: flex; align-items: center; gap: 8px; }
-  .measurement { display: grid; grid-template-columns: minmax(0, 1fr) 108px; align-items: center; gap: 12px; }
+  .measurement { display: grid; grid-template-columns: minmax(0, 1fr) 6.75rem; align-items: center; gap: 12px; }
+  .measurement div { min-width: 0; }
   .measurement strong { font-size: .97rem; }
-  .measurement span { display: block; font-size: .77rem; color: var(--muted); }
+  .measurement span { display: block; font-size: .77rem; color: var(--muted); white-space: normal; overflow-wrap: normal; }
   svg { width: 100%; min-width: 0; height: 16px; fill: var(--jade); }
   td:last-child svg { fill: var(--violet); }
   summary { cursor: pointer; font-weight: 750; padding: 14px 0; font-size: .9rem; }
-  @container (width < 560px) {
+  @container (width < 35rem) {
     .selection button { width: 100%; }
     .selection { gap: 10px; }
     .source { flex: 0 0 100%; text-align: left; }
-    th:first-child { width: 62px; }
+    th:first-child { width: 3.875rem; }
     th, th:not(:first-child), td { padding-inline: 3px; }
     .currency :global(svg) { display: none; }
     .measurement { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-    .measurement span { font-size: .7rem; }
     .measurement svg { height: 10px; grid-row: 2; }
+  }
+  @container (width < 560px) {
+    .measurement span { font-size: .7rem; }
+  }
+  @container (width < 16rem) {
+    table, tbody, thead tr, thead th:first-child { display: block; }
+    thead th:not(:first-child) {
+      position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%);
+    }
+    th:first-child { width: auto; }
+    tbody tr { display: grid; padding-block: 4px; border-bottom: 1px solid var(--hair); }
+    tbody th, td { border: 0; }
+    td { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, 1.25fr); gap: 8px; }
+    td[data-reading-label]::before { content: attr(data-reading-label) / ""; }
+    .measurement span { font-size: .77rem; }
+  }
+  @container (width < 12rem) {
+    tbody td[data-reading-label] { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   }
 </style>
