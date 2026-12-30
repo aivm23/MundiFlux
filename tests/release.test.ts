@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { hash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { unzipSync, zipSync } from 'fflate';
 import { syntheticZip } from './pilot-fixture.ts';
+import { marketFixture } from './market-fixture.ts';
+import { readMarketFiles, writeMarketFiles } from '../scripts/marketFiles.ts';
+import * as sources from '../scripts/data.ts';
 import { digest } from '../src/lib/ecb.ts';
 import { editionId } from '../src/lib/updates.ts';
 import * as differences from '../scripts/difference.ts';
@@ -22,6 +25,20 @@ const delay = vi.hoisted(() => vi.fn());
 vi.mock('node:timers/promises', () => ({ setTimeout: delay }));
 
 const sha = 'a'.repeat(40);
+const fxTree = 'b'.repeat(40);
+const mixedTree = 'c'.repeat(40);
+const jointTree = 'd'.repeat(40);
+const jointInputs = ['src/lib/treasury.ts', 'scripts/marketFiles.ts', 'scripts/edition.ts',
+  ...['capital', 'liquidity'].flatMap(section => ['+page.svelte', '+page.server.ts'].map(name =>
+    `src/routes/[lang=locale]/${section}/${name}`))];
+const markets = Buffer.from(JSON.stringify(marketFixture()));
+const jointId = (fx: string, input: Buffer) => hash('sha256', fx + '\n' + hash('sha256', input));
+const stamp = '.svelte-kit/mundiflux-verified.json';
+const lazyChunk = '_app/immutable/chunks/entry.A1.js';
+const lazySource = 'export default [987654321];';
+let staged: string;
+let committed: string;
+let mixedSource: string;
 let tag: string;
 const url = 'https://1234abcd.mundiflux.pages.dev';
 const dates = ['2026-12-16', '2026-12-17'];
@@ -70,11 +87,17 @@ function build(dir: string, bytes: Uint8Array) {
     mkdirSync(join(dir, 'build'), { recursive: true });
     writeFileSync(join(dir, 'build', 'updates-' + hash('sha256', pack) + '.zip'), pack);
   }
-  for (const file of ['index.html', 'es/fx/index.html', 'en/fx/index.html', '404.html', '_headers',
+  const joint = existsSync(join(dir, 'src/lib/markets'));
+  const marker = joint ? `<meta name="mundiflux-edition" content="${jointId(combined, readMarketFiles(dir))}"/>` : '';
+  const pages = joint ? ['es', 'en'].flatMap(lang => [`${lang}/capital/index.html`, `${lang}/liquidity/index.html`,
+    `${lang}/capital/__data.json`, `${lang}/fx/__data.json`]) : [];
+  for (const file of [...pages, 'index.html', 'es/fx/index.html', 'en/fx/index.html', '404.html', '_headers',
     '_app/immutable/assets/data.zip', 'licencia.txt', 'avisos-terceros.txt', 'manrope-OFL.txt',
     'mundiflux.svg', 'aivm23-logo.svg', 'aivm23-logo-fondo-claro.svg']) {
     const content = file.endsWith('.zip') ? new Uint8Array(bytes) : file === '_headers' ? '/*\n  Content-Security-Policy: test\n'
-      : file + ' MundiFlux ' + tag + ' · MF11 <small>SHA-256: ' + combined + '</small>';
+      : file.includes('/capital/') ? `MundiFlux ${tag} · TIC`
+      : file.includes('/liquidity/') ? `MundiFlux ${tag} · CMT`
+      : marker + file + ' MundiFlux ' + tag + ' · MF11 <small>SHA-256: ' + combined + '</small>';
     const path = join(dir, 'build', file);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
@@ -83,6 +106,8 @@ function build(dir: string, bytes: Uint8Array) {
 
 beforeEach(() => {
   tag = 'v0.1.0-beta.3';
+  staged = committed = fxTree;
+  mixedSource = '';
   root = mkdtempSync(join(tmpdir(), 'mundiflux-test-'));
   onRun = undefined;
   onLookup = undefined;
@@ -123,10 +148,20 @@ beforeEach(() => {
   build(root, original);
   cli.mockImplementation((cmd, args, opts) => {
     if (cmd === 'git') {
-      if (args[0] === 'ls-tree') return '100644 blob aa\tpackage.json\0' + '100644 blob bb\tsrc/lib/main.ts\0';
+      if (args[0] === 'ls-tree') {
+        const tree = args.at(-1);
+        expect([fxTree, mixedTree, jointTree]).toContain(tree);
+        const inputs = tree === jointTree ? jointInputs : [];
+        return '100644 blob aa\tpackage.json\0' + '100644 blob bb\tsrc/lib/main.ts\0' +
+          inputs.map(name => `100644 blob dd\t${name}\0`).join('') +
+          (tree !== fxTree && mixedSource ? '100644 blob cc\t' + mixedSource + '\0' : '');
+      }
+      if (args[0] === 'cat-file' && args[2] === 'cc' && mixedSource.endsWith('.json')) return '{"label":"CHF"}';
       if (args[0] === 'cat-file') return args[2] === 'aa' ? JSON.stringify({ version: tag.slice(1), scripts: { test: 'vitest' } }) : 'staged';
       if (args[0] === 'ls-remote') return remote + '\trefs/heads/main\n' + releasedTag + '\trefs/tags/' + tag + '^{}\n';
-      return ['rev-parse', 'write-tree'].includes(args[0]) ? sha : '';
+      if (args[0] === 'write-tree') return staged;
+      if (args[0] === 'rev-parse') return args[1].endsWith('^{tree}') ? committed : sha;
+      return '';
     }
     if (cmd === 'pnpm') {
       commands.push(args.join(' '));
@@ -196,7 +231,7 @@ beforeEach(() => {
     }));
     return '';
   });
-  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+  vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
     if (init?.cache === 'no-cache') {
       const { origin, pathname } = new URL(input);
       const at = origin === 'https://mundiflux.com' ? production : origin;
@@ -220,10 +255,11 @@ beforeEach(() => {
       status: failed === path ? 522 : seen ? 200 : 404,
       headers: !seen && omitPolicy ? {} : { 'Content-Security-Policy': stale ? 'previous' : 'test' }
     });
-  });
+  }));
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   rmSync(root, { recursive: true, force: true });
@@ -278,6 +314,130 @@ it('a transient edit after the checks cannot enter the staged build', () => {
 it('requires the complete local test sequence to issue the proof', () => {
   prepare(root);
   expect(commands).toEqual(['test', 'check', 'build', 'exec playwright test --project=chromium']);
+});
+
+function watchRejection() {
+  const output = (['log', 'warn', 'error'] as const).map(method =>
+    vi.spyOn(console, method).mockImplementation(() => {}));
+  const backup = join(root, 'backup');
+  const copies = () => existsSync(backup) ? readdirSync(backup, { recursive: true }).sort() : undefined;
+  const before = copies();
+  const beforePayload = payload;
+  cli.mockClear();
+  vi.mocked(fetch).mockClear();
+  commands.length = events.length = 0;
+  return () => {
+    for (const stream of output) expect(stream).not.toHaveBeenCalled();
+    expect(cli.mock.calls.map(([cmd, [op]]) => [cmd, op])
+      .filter(([cmd, op]) => cmd !== 'git' || op === 'ls-remote' || op === 'cat-file')).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(commands).toEqual([]);
+    expect(events).toEqual([]);
+    expect(copies()).toEqual(before);
+    expect(payload).toEqual(beforePayload);
+  };
+}
+
+it.each([
+  'src/routes/[lang=locale]/capital/+page.svelte',
+  'src/routes/[lang=locale]/liquidity/+page.server.ts',
+  'src/lib/tff-futures.csv',
+  'src/lib/bop-ea21.json',
+  'src/lib/liq_daily_2026.csv',
+  'src/lib/treasury.ts',
+  'src/lib/treasury-real-2026.csv',
+  'src/lib/euro-rates-2026.json',
+  'src/lib/bis-gli-usd.csv',
+  'tic-local/slt_table4.txt'
+])('refuses staged local-edition source %s and invalidates the previous verification', source => {
+  prepare(root);
+  const previousBuild = readFileSync(join(root, 'build/index.html'));
+  staged = mixedTree;
+  mixedSource = source;
+  const assertUntouched = watchRejection();
+  expect(() => prepare(root)).toThrow(new Error(`La edición local mixta no es publicable: ${source}.`));
+  assertUntouched();
+  expect(readdirSync(join(root, '.svelte-kit'))).toEqual([]);
+  expect(readFileSync(join(root, 'build/index.html'))).toEqual(previousBuild);
+});
+
+it('allows a plain-text documentation file in an FX-only delivery', () => {
+  staged = committed = mixedTree;
+  mixedSource = 'docs/compatibility-example.txt';
+  const before = readdirSync(join(root, 'backup'), { recursive: true });
+  expect(prepare(root).tree).toBe(mixedTree);
+  expect(commands).toEqual(['test', 'check', 'build', 'exec playwright test --project=chromium']);
+  expect(existsSync(join(root, 'build', mixedSource))).toBe(false);
+  expect(readdirSync(join(root, 'backup'), { recursive: true })).toEqual(before);
+  expect(events).toEqual([]);
+});
+
+it.each(['src/config.json', 'scripts/fixtures/synthetic.json', 'src/lib/translations/en.json'])(
+  'accepts ordinary FX source %s without publishing a standalone JSON file', async path => {
+    staged = committed = mixedTree;
+    mixedSource = path;
+    onRun = (cmd, dir) => {
+      if (cmd !== 'build') return;
+      const input = readFileSync(join(dir, path), 'utf8');
+      expect(JSON.parse(input)).toEqual({ label: 'CHF' });
+      if (path.startsWith('src/')) {
+        emitLazyChunk(cmd, dir);
+        writeFileSync(join(dir, 'build', lazyChunk), `export default ${input};`);
+      }
+    };
+    expect(prepare(root).tree).toBe(mixedTree);
+    await release(root, join(root, 'backup'));
+    expect(events.filter(event => !event.startsWith('/'))).toEqual(['create', 'in_progress', 'upload', 'success']);
+    expect(assets.has('/' + path)).toBe(false);
+    if (path.startsWith('src/')) {
+      expect(Buffer.from(assets.get('/' + lazyChunk)!).toString()).toBe('export default {"label":"CHF"};');
+    } else expect(assets.has('/' + lazyChunk)).toBe(false);
+  });
+
+function emitLazyChunk(cmd: string, dir: string) {
+  if (cmd !== 'build') return;
+  const chunk = join(dir, 'build', lazyChunk);
+  mkdirSync(dirname(chunk), { recursive: true });
+  writeFileSync(chunk, lazySource);
+}
+
+const committedCases = (['release', 'daily'] as const).flatMap(command =>
+  ['src/lib/tff-futures.csv', 'src/lib/euro-rates-2026.json', 'src/lib/bis-gli-usd.csv']
+    .map(source => ({ command, source })));
+
+it.each(committedCases)('blocks $command on committed $source even with an old matching receipt', async ({ command, source }) => {
+  const backup = join(root, 'backup');
+  onRun = emitLazyChunk;
+  prepare(root);
+  if (command === 'daily') await release(root, backup);
+  committed = mixedTree;
+  mixedSource = source;
+  // A previous publisher could accept this generic JS path and seal its bytes.
+  const proofPath = join(root, stamp);
+  const proof = JSON.stringify({ ...JSON.parse(readFileSync(proofPath, 'utf8')), tree: committed });
+  writeFileSync(proofPath, proof);
+  const assertUntouched = watchRejection();
+  const attempt = command === 'release' ? release(root, backup) : daily(root, backup, friday);
+  await expect(attempt).rejects.toMatchObject({ message: `La edición local mixta no es publicable: ${mixedSource}.` });
+  assertUntouched();
+  expect(readFileSync(proofPath, 'utf8')).toBe(proof);
+  expect(readFileSync(join(root, 'build', lazyChunk), 'utf8')).toBe(lazySource);
+});
+
+it('verifies and publishes the same lazy chunk on the FX-only tree, including the daily edition', async () => {
+  const backup = join(root, 'backup');
+  onRun = emitLazyChunk;
+  prepare(root);
+  const proof = readFileSync(join(root, stamp), 'utf8');
+  expect(JSON.parse(proof).tree).toBe(fxTree);
+  await release(root, backup);
+  expect(assets.get('/' + lazyChunk)).toEqual(new Uint8Array(Buffer.from(lazySource)));
+  await daily(root, backup, friday);
+  expect(events.filter(event => !event.startsWith('/'))).toEqual([
+    'create', 'in_progress', 'upload', 'success', 'BCE', 'create', 'in_progress', 'upload', 'success'
+  ]);
+  expect(assets.get('/' + lazyChunk)).toEqual(new Uint8Array(Buffer.from(lazySource)));
+  expect(readFileSync(join(root, stamp), 'utf8')).toBe(proof);
 });
 
 it('does not replace an existing backup or change the hosts', async () => {
@@ -424,6 +584,36 @@ function actions() {
   return { store, read, save, env };
 }
 
+it.each(['release', 'daily'])('blocks mixed Actions %s before Git or any provider can contact the network', async operation => {
+  const { store, read, save } = actions();
+  if (operation === 'daily') vi.stubEnv('GITHUB_EVENT_NAME', 'schedule');
+  vi.stubEnv('GITHUB_PERSONAL_ACCESS_TOKEN', 'synthetic-ambient-token');
+  vi.stubEnv('GITHUB_TOKEN', 'synthetic-github-token');
+  committed = mixedTree;
+  mixedSource = 'src/lib/tff-futures.csv';
+  const assertUntouched = watchRejection();
+  await expect(publishFromActions(root, operation, friday)).rejects.toThrow(
+    new Error(`La edición local mixta no es publicable: ${mixedSource}.`));
+  assertUntouched();
+  expect(cli.mock.calls.some(([, args]) => args[0] === 'rev-parse' && args[1] === `${sha}^{tree}`)).toBe(true);
+  expect(cli.mock.calls.some(([, args]) => args[0] === 'ls-tree' && args.at(-1) === committed)).toBe(true);
+  for (const [, , { env: child }] of cli.mock.calls) {
+    for (const key of ['GITHUB_PERSONAL_ACCESS_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN', 'CLOUDFLARE_API_TOKEN',
+      'MUNDIFLUX_STORAGE_EMAIL', 'MUNDIFLUX_STORAGE_PASSWORD', 'MUNDIFLUX_KV_TOKEN',
+      'MUNDIFLUX_ARCHIVE_TARGET', 'SUPABASE_PUBLISHABLE_KEY']) {
+      expect(child[key]).toBeUndefined();
+    }
+  }
+  expect(openArchive).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect([...store.keys()]).toEqual([payload.archive_sha256]);
+  expect(deployId).toBe(42);
+  expect(existsSync(join(root, 'src/lib/eurofxref-hist.zip'))).toBe(false);
+  expect(existsSync(join(root, 'build'))).toBe(false);
+  expect(existsSync(join(root, stamp))).toBe(false);
+});
+
 it.each([
   ['CLOUDFLARE_ACCOUNT_ID', '9'.repeat(32)], ['CLOUDFLARE_API_TOKEN', 'kv-example'],
   ['CLOUDFLARE_KV_NAMESPACE_ID', '8'.repeat(32)]
@@ -442,6 +632,201 @@ it.each([
     (tool === 'git' && args[0] === 'ls-remote'));
   expect(remoteCalls.map(([tool, args]) => [tool, args[0]])).toEqual([]);
   expect(events).toEqual([]);
+});
+
+function threeSections() {
+  staged = committed = jointTree;
+  tag = 'v1.1.0';
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: tag.slice(1) }));
+  return vi.spyOn(sources, 'acquireMarkets').mockResolvedValue(markets);
+}
+
+it.each(['src/lib/markets/futures.json', 'static/markets.json', 'src/lib/prices.csv', 'tic-local/slt_table1.txt'])(
+  'rejects tracked data even in a complete three-section tree: %s', async file => {
+    const acquire = threeSections();
+    const { read, save } = actions();
+    mixedSource = file;
+    const untouched = watchRejection();
+    await expect(publishFromActions(root, 'release', friday)).rejects.toThrow(
+      new Error(`La edición local mixta no es publicable: ${file}.`));
+    untouched();
+    expect(acquire).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+it('never releases the local integrated beta', async () => {
+  staged = committed = jointTree;
+  const { read, save } = actions();
+  await expect(publishFromActions(root, 'release', friday)).rejects.toThrow('La beta integrada no es publicable.');
+  expect(read).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect(events).toEqual([]);
+});
+
+it('builds all sections from the confirmed FX-only archive and seals private inputs before testing', async () => {
+  const acquire = threeSections();
+  const { store } = actions();
+  onRun = (_cmd, dir) => expect(readMarketFiles(dir)).toEqual(markets);
+  await publishFromActions(root, 'release', friday);
+  expect(acquire.mock.calls).toEqual([[friday]]);
+  const edition = jointId(id, markets);
+  expect(payload).toEqual({ version: tag, edition, archive_sha256: payload.archive_sha256 });
+  expect(JSON.parse(readFileSync(join(root, stamp), 'utf8'))).toMatchObject({ tree: jointTree, edition });
+  expect(events.filter(e => !e.startsWith('/'))).toEqual(['archive', 'create', 'in_progress', 'upload', 'success']);
+  const saved = differences.restoreEdition(store.get(payload.archive_sha256)!);
+  expect(saved.markets).toEqual(markets);
+  expect(saved.files.size).toBe(assets.size);
+  for (const lang of ['es', 'en']) {
+    for (const section of ['fx', 'capital', 'liquidity']) expect(events).toContain(`/${lang}/${section}/`);
+    expect(saved.files.get(`${lang}/fx/index.html`)!.toString()).toContain(`content="${edition}"`);
+  }
+  expect([...assets.keys()].filter(path => /markets|MF11|portfolio|balances/.test(path))).toEqual([]);
+});
+
+it('does not create a partial site when the first acquisition fails', async () => {
+  const acquire = threeSections().mockRejectedValue(new Error('Unavailable market block: credit'));
+  const { save } = actions();
+  await expect(publishFromActions(root, 'release', friday)).rejects.toThrow('Unavailable market block: credit');
+  expect(acquire).toHaveBeenCalledOnce();
+  expect(save).not.toHaveBeenCalled();
+  expect(events).toEqual([]);
+  expect(commands).toEqual([]);
+  expect(existsSync(join(root, 'src/lib/markets'))).toBe(false);
+});
+
+it.each(['en/liquidity/index.html', 'es/capital/__data.json', 'en/fx/index.html'])(
+  'refuses a missing or inconsistent joint build output %s', path => {
+    threeSections();
+    writeMarketFiles(root, markets);
+    onRun = (cmd, dir) => {
+      if (cmd !== 'build') return;
+      const file = join(dir, 'build', path);
+      if (path.includes('/fx/')) writeFileSync(file, readFileSync(file, 'utf8').replace(jointId(id, markets), id));
+      else rmSync(file);
+    };
+    expect(() => prepare(root)).toThrow(new Error(path.includes('/fx/')
+      ? 'La versión o la edición no coincide con el HTML.' : `Falta ${path}.`));
+    expect(existsSync(join(root, stamp))).toBe(false);
+    expect(events).toEqual([]);
+  });
+
+function portfolioRevision() {
+  const revision = marketFixture();
+  revision.portfolio.data = revision.portfolio.data.replace('"assetsTenths":-10', '"assetsTenths":-11');
+  return Buffer.from(JSON.stringify(revision));
+}
+
+it('publishes a market revision with no FX pack, restores it and skips an identical edition', async () => {
+  const acquire = threeSections();
+  const { store, read } = actions();
+  const beforeClose = new Date('2026-12-18T12:00Z');
+  await publishFromActions(root, 'release', beforeClose);
+  const base = payload.archive_sha256;
+  const revised = portfolioRevision();
+  acquire.mockClear().mockResolvedValue(revised);
+  vi.stubEnv('GITHUB_EVENT_NAME', 'schedule');
+  vi.stubEnv('GITHUB_SHA', remote = 'e'.repeat(40));
+  vi.stubEnv('GITHUB_WORKFLOW_SHA', remote);
+  vi.stubEnv('MUNDIFLUX_SOFTWARE_SHA', sha);
+  events.length = 0;
+  await publishFromActions(root, 'daily', beforeClose);
+  expect(acquire.mock.calls).toEqual([[beforeClose, markets]]);
+  expect(payload).toMatchObject({ cutoff: dates[1], edition: jointId(id, revised) });
+  expect(events.filter(e => !e.startsWith('/'))).toEqual(['archive', 'create', 'in_progress', 'upload', 'success']);
+  const delta = payload.archive_sha256;
+  const restored = differences.restoreEdition(store.get(delta)!, store.get(base)!);
+  expect(restored.markets).toEqual(revised);
+  expect(restored.files.get('es/fx/index.html')!.toString()).toContain(`<small>SHA-256: ${id}</small>`);
+  expect([...restored.files.keys()].filter(name => name.endsWith('.zip'))).toEqual(['_app/immutable/assets/data.zip']);
+  const count = deployId;
+  events.length = commands.length = 0;
+  read.mockClear();
+  await publishFromActions(root, 'daily', beforeClose);
+  expect(read.mock.calls).toEqual([[delta], [base]]);
+  expect(acquire.mock.calls.at(-1)).toEqual([beforeClose, revised]);
+  expect([events, commands, deployId, payload.archive_sha256]).toEqual([[], [], count, delta]);
+});
+
+it('keeps a confirmed FX pack byte for byte when only a secondary source changes', async () => {
+  const acquire = threeSections();
+  const { store } = actions();
+  await publishFromActions(root, 'release', friday);
+  const base = store.get(payload.archive_sha256)!;
+  await publishFromActions(root, 'daily', friday);
+  const first = store.get(payload.archive_sha256)!;
+  expect(unzipSync(first)['markets.json']).toBeUndefined();
+  const copy = differences.restoreEdition(first, base);
+  expect(copy.markets).toEqual(markets);
+  const [name, pack] = [...copy.files].find(([path]) => path.startsWith('updates-'))!;
+  const fx = await editionId(id, await digest(pack));
+  expect(payload).toMatchObject({ cutoff: '2026-12-18', edition: jointId(fx, markets) });
+  events.length = 0;
+  const revised = portfolioRevision();
+  acquire.mockResolvedValue(revised);
+  await publishFromActions(root, 'daily', friday);
+  expect(events.filter(e => !e.startsWith('/'))).toEqual(['archive', 'create', 'in_progress', 'upload', 'success']);
+  expect(payload).toMatchObject({ cutoff: '2026-12-18', edition: jointId(fx, revised) });
+  const second = differences.restoreEdition(store.get(payload.archive_sha256)!, base);
+  expect(second.markets).toEqual(revised);
+  expect(second.files.get(name)).toEqual(pack);
+  expect(second.files.get('en/fx/index.html')!.toString()).toContain(`<small>SHA-256: ${fx}</small>`);
+});
+
+it.each(['damaged', 'other edition', 'missing'])('stops before refreshing an invalid archived projection: %s', async fault => {
+  const acquire = threeSections();
+  const { store, save } = actions();
+  await publishFromActions(root, 'release', friday);
+  const files = unzipSync(store.get(payload.archive_sha256)!);
+  if (fault === 'missing') delete files['markets.json'];
+  else files['markets.json'] = fault === 'damaged' ? Buffer.from('{}') : portfolioRevision();
+  const altered = Buffer.from(zipSync(files));
+  payload.archive_sha256 = hash('sha256', altered);
+  store.set(payload.archive_sha256, altered);
+  const count = deployId;
+  acquire.mockClear();
+  save.mockClear();
+  events.length = commands.length = 0;
+  await expect(publishFromActions(root, 'daily', friday)).rejects.toThrow(fault === 'damaged'
+    ? 'Edición de Capital y Liquidez no válida.' : 'La edición archivada no coincide con GitHub.');
+  expect(acquire).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect([events, commands, deployId]).toEqual([[], [], count]);
+});
+
+it('checks the combined identity in the receipt before contacting production', async () => {
+  threeSections();
+  writeMarketFiles(root, markets);
+  prepare(root);
+  const receipt = join(root, stamp);
+  writeFileSync(receipt, JSON.stringify({ ...JSON.parse(readFileSync(receipt, 'utf8')), edition: id }));
+  const untouched = watchRejection();
+  await expect(release(root, join(root, 'backup'))).rejects.toThrow('HEAD, la etiqueta y la entrega verificada deben coincidir.');
+  untouched();
+});
+
+it('identifies the verified market-only revision at the same FX close after a rollback without publishing', async () => {
+  const acquire = threeSections();
+  const backup = join(root, 'backup');
+  writeMarketFiles(root, markets);
+  prepare(root);
+  await release(root, backup);
+  const before = production;
+  acquire.mockResolvedValue(portfolioRevision());
+  const now = new Date('2026-12-18T12:00Z');
+  await daily(root, backup, now);
+  const target = production;
+  expect(before).not.toBe(target);
+  selectProduction(before);
+  const count = deployId;
+  events.length = commands.length = 0;
+  acquire.mockClear();
+  await expect(daily(root, backup, now)).rejects.toThrow(`Para reactivar la edición con cierre BCE ${dates[1]} (${target},`);
+  expect(events).toContain('/en/liquidity/');
+  expect(events).toContain('/es/capital/');
+  expect(events.every(path => path.startsWith('/'))).toBe(true);
+  expect(acquire).not.toHaveBeenCalled();
+  expect([commands, production, deployId]).toEqual([[], before, count]);
 });
 
 it('publishes only to the exact Pages host assigned after migration', async () => {
@@ -507,6 +892,20 @@ it('publishes verified software and then a daily edition from remote archives al
   }
 });
 
+it('rejects an Actions release if the confirmed deployment changes during verification', async () => {
+  const { store, save } = actions();
+  const previous = payload.archive_sha256;
+  onRun = cmd => {
+    if (cmd === 'build') lastSuccess = ++deployId;
+  };
+  await expect(publishFromActions(root, 'release', friday)).rejects.toThrow('La producción de Pages ha cambiado.');
+  expect(save).not.toHaveBeenCalled();
+  expect([...store.keys()]).toEqual([previous]);
+  expect(deployId).toBe(43);
+  expect(confirmed).toBe(url);
+  expect(events).toEqual([]);
+});
+
 it('rejects a stale job if main advanced while the remote copies were being checked', async () => {
   const { save } = actions();
   save.mockImplementationOnce(async () => { remote = 'b'.repeat(40); });
@@ -536,6 +935,26 @@ it.each([
   await expect(publishFromActions(root, 'release', friday)).rejects.toThrow(/Actions/);
   expect(openArchive).not.toHaveBeenCalled();
   expect(events).toEqual([]);
+});
+
+it('rejects a scheduled daily run with a mismatched SHA before remote access', async () => {
+  const { store, read, save } = actions();
+  vi.stubEnv('GITHUB_EVENT_NAME', 'schedule');
+  vi.stubEnv('GITHUB_SHA', '9'.repeat(40));
+  const before = new Map([...store].map(([key, bytes]) => [key, Buffer.from(bytes)]));
+  const assertUntouched = watchRejection();
+
+  await expect(publishFromActions(root, 'daily', friday)).rejects.toMatchObject({
+    message: 'La ejecución de producción de GitHub Actions no está autorizada.'
+  });
+
+  assertUntouched();
+  expect(cli.mock.calls.map(([cmd, [op]]) => [cmd, op])).toEqual([['git', 'rev-parse']]);
+  expect(openArchive).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect(store).toEqual(before);
+  expect(deployId).toBe(42);
 });
 
 it('moves the publisher and its recovery pair without a development ZIP or a scheduler', async () => {
@@ -656,8 +1075,8 @@ it('refuses to upload if the fixed ZIP changes during final confirmation', async
 
 it('does not overwrite a rollback that happens during the final disk recovery', async () => {
   await initial();
-  const real = differences.restoreDaily;
-  const recovery = vi.spyOn(differences, 'restoreDaily').mockImplementation((zip, base) => {
+  const real = differences.restoreEdition;
+  const recovery = vi.spyOn(differences, 'restoreEdition').mockImplementation((zip, base) => {
     const restored = real(zip, base);
     if (state === 'in_progress') production = url;
     return restored;

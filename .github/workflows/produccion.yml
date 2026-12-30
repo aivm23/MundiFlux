@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: 'daily: actualizar el BCE; release: publicar una versión etiquetada sin cambiar el cierre'
+        description: 'daily: actualizar las tres secciones; release: publicar una versión etiquetada sin cambiar el cierre del BCE'
         type: choice
         options: [daily, release]
         required: true
@@ -20,30 +20,69 @@ concurrency:
 
 jobs:
   authorize:
-    if: github.repository == 'aivm23/MundiFlux' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    if: github.repository == 'aivm23/MundiFlux' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    permissions: { contents: read }
+    permissions: { contents: read, deployments: read }
+    outputs:
+      sha: ${{ steps.software.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Comprobar main y la etiqueta anotada sin ejecutar el código del proyecto
+        id: software
+        env:
+          OPERATION: ${{ inputs.operation || 'daily' }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: |
+        run: &verify_production |
           test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "${AUTHORIZED_SOFTWARE-$GITHUB_SHA}"
           tag=v$(git show HEAD:package.json | jq -er .version)
           [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
           refs=$(git ls-remote https://github.com/aivm23/MundiFlux.git refs/heads/main "refs/tags/$tag^{}")
           grep -Fxq "$GITHUB_SHA"$'\trefs/heads/main' <<< "$refs"
-          grep -Fxq "$GITHUB_SHA"$'\t'"refs/tags/$tag^{}" <<< "$refs"
+          software=$GITHUB_SHA
+          if [[ $OPERATION == daily ]]; then
+            # La actualización conserva el programa publicado, aunque main avance sin cambiar la versión.
+            api=repos/aivm23/MundiFlux/deployments
+            records=$(gh api "$api?environment=production&per_page=100" | jq -c '.[]')
+            [[ -n $records ]]
+            software=''
+            while IFS= read -r record; do
+              id=$(jq -er '.id | numbers' <<< "$record")
+              [[ $id =~ ^[0-9]+$ ]]
+              # Una entrega recién creada aún sin estados no equivale a una retirada.
+              statuses=$(gh api "$api/$id/statuses?per_page=100" | jq -c '
+                if type == "array" and length > 0 then [.[] | select(.state != "inactive")] else null end')
+              [[ -n $statuses && $statuses != null ]]
+              if [[ $statuses == '[]' ]]; then continue; fi
+              state=$(jq -r '.[0].state' <<< "$statuses")
+              case "$state" in
+                failure|error) continue ;;
+                success) ;;
+                *) exit 1 ;;
+              esac
+              software=$(jq -r --arg tag "$tag" 'select(.payload.version == $tag) | .sha | strings' <<< "$record")
+              break
+            done <<< "$records"
+            [[ $software =~ ^[0-9a-f]{40}$ ]]
+          else
+            test "$OPERATION" = release
+          fi
+          grep -Fxq "$software"$'\t'"refs/tags/$tag^{}" <<< "$refs"
+          git merge-base --is-ancestor "$software" "$GITHUB_SHA"
+          test "$software" = "${AUTHORIZED_SOFTWARE-$software}"
+          echo "sha=$software" >> "$GITHUB_OUTPUT"
 
   publish:
     needs: authorize
-    if: github.run_attempt == '1' && github.repository == 'aivm23/MundiFlux' && github.ref == 'refs/heads/main'
+    if: github.repository == 'aivm23/MundiFlux' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: read
       deployments: write
     environment:
@@ -51,11 +90,65 @@ jobs:
       # El publicador crea el registro con la huella del respaldo, solo si hay una entrega.
       deployment: false
     steps:
+      # Re-run failed jobs puede reutilizar authorize. Comprueba el historial antes del checkout.
+      - name: Confirmar que ningún intento llegó a publicar
+        id: retry
+        if: github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          [[ $GITHUB_RUN_ATTEMPT =~ ^[1-9][0-9]*$ && $GITHUB_RUN_ATTEMPT -gt 1 ]]
+          for ((n=1; n<GITHUB_RUN_ATTEMPT; n++)); do
+            jobs=$(gh api "repos/aivm23/MundiFlux/actions/runs/$GITHUB_RUN_ID/attempts/$n/jobs?per_page=100")
+            jq -e --arg sha "$GITHUB_SHA" --argjson run "$GITHUB_RUN_ID" --argjson attempt "$n" '
+              .total_count == (.jobs | length) and
+              ([.jobs[] | select(.name == "publish")] |
+                length == 1 and (.[0] |
+                  .run_id == $run and .run_attempt == $attempt and .head_sha == $sha and
+                  .status == "completed" and
+                  ((.conclusion == "skipped" and .steps == []) or
+                   (.conclusion == "failure" and
+                    ([.steps[] | select(.name == "Recuperar, verificar, respaldar y publicar solo si procede")] |
+                      length == 1 and .[0].status == "completed" and .[0].conclusion == "skipped")))))
+            ' <<< "$jobs" >/dev/null
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.authorize.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Revalidar la autorización antes de repetir la preparación
+        if: github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation || 'daily' }}
+          AUTHORIZED_SOFTWARE: ${{ needs.authorize.outputs.sha }}
+        shell: bash
+        run: *verify_production
+      - name: Seleccionar el publicador de la etiqueta antes de instalar dependencias
+        id: publisher
+        env:
+          OPERATION: ${{ inputs.operation || 'daily' }}
+          SOFTWARE: ${{ needs.authorize.outputs.sha }}
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOFTWARE"
+          path=scripts/release.ts
+          # Solo v1.0.1 equiparaba la revisión del evento con la etiqueta desplegada.
+          # Adapta sus dos comparaciones en una copia privada; el árbol que se compila queda intacto.
+          if [[ $OPERATION == daily && $SOFTWARE == b3ea7816576093f9cd3936d8e6ba22a9f7d2b268 && $GITHUB_SHA != "$SOFTWARE" ]]; then
+            dir="$RUNNER_TEMP/publisher"
+            mkdir "$dir"
+            git archive HEAD scripts src/lib package.json | tar -xf - -C "$dir"
+            ln -s "$PWD/node_modules" "$dir/node_modules"
+            path="$dir/scripts/release.ts"
+            echo "fd914df03b7137b6555743cf89b125eba1532f8a7620963e244c329bdea27222  $path" | sha256sum --check --status
+            sed -i -e 's@${sha}\\trefs/heads/main@${process.env.GITHUB_SHA}\\trefs/heads/main@' \
+              -e 's/checkedCommit(root, version(root)) !== env.GITHUB_SHA/operation !== "daily" || env.GITHUB_WORKFLOW_SHA !== env.GITHUB_SHA || checkedCommit(root, version(root)) !== env.MUNDIFLUX_SOFTWARE_SHA/' "$path"
+            echo "41d8f9a56d06f616819e5a06918446d206cfe61b2ee357f285ca0b8bdfbe2322  $path" | sha256sum --check --status
+          fi
+          echo "path=$path" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.16.0'
@@ -85,6 +178,8 @@ jobs:
         env:
           OPERATION: ${{ inputs.operation || 'daily' }}
           GH_TOKEN: ${{ github.token }}
+          PUBLISHER: ${{ steps.publisher.outputs.path }}
+          MUNDIFLUX_SOFTWARE_SHA: ${{ needs.authorize.outputs.sha }}
           MUNDIFLUX_PAGES_HOST: ${{ vars.MUNDIFLUX_PAGES_HOST }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           MUNDIFLUX_KV_TOKEN: ${{ secrets.MUNDIFLUX_KV_TOKEN }}
@@ -101,4 +196,4 @@ jobs:
           [[ $MUNDIFLUX_ARCHIVE_TARGET =~ ^([a-z0-9]{20}):([a-f0-9]{32}):([a-f0-9]{32})$ ]]
           export SUPABASE_PROJECT_REF="${BASH_REMATCH[1]}" CLOUDFLARE_KV_NAMESPACE_ID="${BASH_REMATCH[3]}"
           export MUNDIFLUX_KV_ACCOUNT_ID="${BASH_REMATCH[2]}" CLOUDFLARE_ACCOUNT_ID="${BASH_REMATCH[2]}"
-          node scripts/release.ts production "$OPERATION"
+          node "$PUBLISHER" production "$OPERATION"

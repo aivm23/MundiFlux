@@ -7,7 +7,10 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { unzipSync, zipSync } from 'fflate';
 import { identifyHistory, type Session } from '../src/lib/ecb.ts';
 import { readUpdates } from '../src/lib/updates.ts';
-import { packDaily, restoreDaily } from './difference.ts';
+import { packDaily, restoreEdition } from './difference.ts';
+import { acquireMarkets } from './data.ts';
+import { decodeMarkets, readMarketFiles, writeMarketFiles } from './marketFiles.ts';
+import { hasEdition, jointEdition } from './edition.ts';
 import { confirmClose, nextEdition } from './daily.ts';
 import { archiveConfig, openArchive } from './archive.ts';
 
@@ -25,7 +28,10 @@ function childEnv(client?: 'gh' | 'wrangler') {
   const env = { ...process.env };
   for (const name of ['GITHUB_PERSONAL_ACCESS_TOKEN', 'MUNDIFLUX_STORAGE_EMAIL', 'MUNDIFLUX_STORAGE_PASSWORD', 'MUNDIFLUX_ARCHIVE_TARGET',
     'MUNDIFLUX_KV_TOKEN', 'SUPABASE_PUBLISHABLE_KEY']) delete env[name];
-  if (client !== 'gh') delete env.GH_TOKEN;
+  if (client !== 'gh') {
+    delete env.GH_TOKEN;
+    delete env.GITHUB_TOKEN;
+  }
   if (client !== 'wrangler') delete env.CLOUDFLARE_API_TOKEN;
   return env;
 }
@@ -39,6 +45,39 @@ function stagedTree(root: string) {
     throw Error('Prepara los cambios que quieres probar con git add.');
   }
   return git(root, 'write-tree');
+}
+
+// Identify financial inputs by their role, not by a format shared with source and test fixtures.
+const privateInputs = new Set([
+  'src/lib/tff-futures.csv', 'src/lib/bop-ea21.json', 'src/lib/liq_daily_2026.csv',
+  'src/lib/treasury-real-2026.csv', 'src/lib/euro-rates-2026.json', 'src/lib/bis-gli-usd.csv',
+  'src/lib/prices.csv', 'src/lib/eurofxref-hist.zip', 'src/lib/markets.json', 'static/markets.json'
+]);
+const jointSources = ['scripts/marketFiles.ts', 'scripts/edition.ts', 'src/lib/treasury.ts',
+  ...['capital', 'liquidity'].flatMap(section => ['+page.svelte', '+page.server.ts'].map(page =>
+    `src/routes/[lang=locale]/${section}/${page}`))];
+const jointFiles = ['es', 'en'].flatMap(lang => [`${lang}/capital/index.html`, `${lang}/liquidity/index.html`,
+  `${lang}/capital/__data.json`, `${lang}/fx/__data.json`]);
+
+function deliveryEntries(root: string, tree: string) {
+  const entries = git(root, 'ls-tree', '-rz', tree).split('\0').filter(Boolean).map(entry => {
+    const match = /^(100644|100755) blob ([a-f0-9]+)\t(.+)$/s.exec(entry);
+    if (!match) throw Error('La entrega solo admite archivos normales de Git.');
+    const [, mode, oid, name] = match;
+    return { mode, oid, name };
+  });
+  const names = new Set(entries.map(entry => entry.name));
+  const joint = jointSources.every(name => names.has(name));
+  // Guard the inputs too: a permitted JS chunk can contain a bundled snapshot.
+  for (const name of names) {
+    if (privateInputs.has(name) || name.startsWith('tic-local/') || name.startsWith('src/lib/markets/') ||
+        name.startsWith('static/markets/') || /^static\/updates(?:-.*)?\.zip$/.test(name) ||
+        (!joint && (name === 'src/lib/treasury.ts' || /^src\/routes\/\[lang=locale\]\/(capital|liquidity)\//.test(name)))) {
+      throw Error(`La edición local mixta no es publicable: ${name}.`);
+    }
+  }
+  if (joint && !/^v\d+\.\d+\.\d+$/.test(version(root))) throw Error('La beta integrada no es publicable.');
+  return { entries, joint };
 }
 
 function version(root: string) {
@@ -72,13 +111,13 @@ function updates(files: Map<string, Uint8Array>) {
 }
 
 type Base = { id: string; first: Session; last: Session };
-type DailyBuild = { base: Base; original: Uint8Array; pack: Uint8Array };
+type DailyBuild = { base: Base; original: Uint8Array; pack?: Uint8Array; markets?: Buffer };
 
 function identity(base: string, pack?: Uint8Array) {
   return pack ? hash('sha256', base + '\n' + hash('sha256', pack)) : base;
 }
 
-function snapshot(root: string) {
+function snapshot(root: string, joint: boolean) {
   const tag = version(root);
   const dir = join(root, 'build');
   if (lstatSync(dir).isSymbolicLink()) throw Error('No publicar enlaces simbólicos.');
@@ -89,39 +128,44 @@ function snapshot(root: string) {
     if (info.isDirectory()) continue;
     const asset = /^_app\/immutable\/(assets|entry|nodes|chunks)\/[\w+.-]+\.(js|css|woff2|zip)$/.test(name);
     const data = packName.test(name) || ['_app/version.json', 'es/fx/__data.json', 'en/fx/__data.json'].includes(name);
-    if (!info.isFile() || !(asset || data || required.includes(name))) throw Error(`Archivo no publicable: ${name}`);
+    if (!info.isFile() || !(asset || data || required.includes(name) || (joint && jointFiles.includes(name)))) {
+      throw Error(`Archivo no publicable: ${name}`);
+    }
     files.set(name, readFileSync(path));
   }
-  for (const name of required) if (!files.get(name)?.length) throw Error(`Falta ${name}.`);
+  for (const name of joint ? [...required, ...jointFiles] : required) {
+    if (!files.get(name)?.length) throw Error(`Falta ${name}.`);
+  }
   const zip = [...files.keys()].filter(name => name.endsWith('.zip') && !packName.test(name));
   const original = readFileSync(join(root, 'src/lib/eurofxref-hist.zip'));
   if (zip.length !== 1 || !files.get(zip[0])!.equals(original)) throw Error('El ZIP no coincide con la edición local.');
   const input = localPack(root);
   const pack = updates(files);
   if (input ? !pack || !input.equals(pack) : pack) throw Error('Las novedades no coinciden con la entrega.');
-  const edition = identity(hash('sha256', original), pack);
+  const fx = identity(hash('sha256', original), pack);
+  const markets = joint ? readMarketFiles(root) : undefined;
+  const edition = markets ? jointEdition(fx, markets) : fx;
   for (const lang of ['es', 'en']) {
-    const html = files.get(`${lang}/fx/index.html`)!;
-    if (!html.includes(`MundiFlux ${tag} · MF11`) || !html.includes(edition)) {
+    const html = files.get(`${lang}/fx/index.html`)!.toString();
+    if (!html.includes(`MundiFlux ${tag} · MF11`) || !html.includes(`<small>SHA-256: ${fx}</small>`) ||
+        (joint && (!hasEdition(html, edition) || !files.get(`${lang}/capital/index.html`)!.includes(`MundiFlux ${tag} · TIC`) ||
+          !files.get(`${lang}/liquidity/index.html`)!.includes(`MundiFlux ${tag} · CMT`)))) {
       throw Error('La versión o la edición no coincide con el HTML.');
     }
   }
   const sums = inventory(files);
-  return { tag, edition, files, sums, seal: hash('sha256', sums) };
+  return { tag, fx, edition, markets, files, sums, seal: hash('sha256', sums) };
 }
 
 export function prepare(root: string, data?: DailyBuild) {
   if (!data) rmSync(join(root, stamp), { force: true });
   const tree = stagedTree(root);
+  // Read the immutable index snapshot, not the checkout or a later state of the index.
+  const { entries, joint } = deliveryEntries(root, tree);
   const work = mkdtempSync(join(tmpdir(), 'mundiflux-verify-'));
   try {
-    // Read the immutable index snapshot, not the checkout or a later state of the index.
     const env = childEnv();
-    const entries = git(root, 'ls-tree', '-rz', tree);
-    for (const entry of entries.split('\0').filter(Boolean)) {
-      const match = /^(100644|100755) blob ([a-f0-9]+)\t(.+)$/s.exec(entry);
-      if (!match) throw Error('La entrega solo admite archivos normales de Git.');
-      const [, mode, oid, name] = match;
+    for (const { mode, oid, name } of entries) {
       const file = join(work, name);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, execFileSync('git', ['cat-file', 'blob', oid], { cwd: root, env }),
@@ -130,9 +174,11 @@ export function prepare(root: string, data?: DailyBuild) {
     cpSync(join(root, 'node_modules'), join(work, 'node_modules'), { recursive: true, verbatimSymlinks: true });
     const original = 'src/lib/eurofxref-hist.zip';
     const pack = data ? data.pack : localPack(root);
+    const markets = data ? data.markets : joint ? readMarketFiles(root) : undefined;
+    if (markets) writeMarketFiles(work, markets);
     if (data) {
       writeFileSync(join(work, original), data.original, { flag: 'wx' });
-      writeFileSync(join(work, '.mundiflux-base.json'), JSON.stringify(data.base), { flag: 'wx' });
+      if (pack) writeFileSync(join(work, '.mundiflux-base.json'), JSON.stringify(data.base), { flag: 'wx' });
     } else copyFileSync(join(root, original), join(work, original), constants.COPYFILE_EXCL);
     if (pack) {
       mkdirSync(join(work, 'static'), { recursive: true });
@@ -141,20 +187,22 @@ export function prepare(root: string, data?: DailyBuild) {
     const run = (...args: string[]) => execFileSync('pnpm', args, { cwd: work, stdio: 'inherit', env });
     run('test');
     run('check');
-    if (data) {
+    if (data && pack) {
       execFileSync('pnpm', ['build'], { cwd: work, stdio: 'inherit',
         env: { ...env, MUNDIFLUX_ENDPOINTS_SHA256: hash('sha256', JSON.stringify(data.base)) } });
     } else run('build');
-    const bundle = snapshot(work);
-    const { tag, seal } = bundle;
+    const bundle = snapshot(work, joint);
+    const { tag, seal, edition } = bundle;
     run('exec', 'playwright', 'test', '--project=chromium');
-    if (tree !== stagedTree(root) || snapshot(work).seal !== seal) throw Error('La entrega cambió durante las pruebas.');
+    if (tree !== stagedTree(root) || snapshot(work, joint).seal !== seal || (markets && !bundle.markets?.equals(markets))) {
+      throw Error('La entrega cambió durante las pruebas.');
+    }
     if (data) return { ...bundle, tree };
     mkdirSync(join(root, '.svelte-kit'), { recursive: true });
     rmSync(join(root, 'build'), { recursive: true, force: true });
     cpSync(join(work, 'build'), join(root, 'build'), { recursive: true });
-    if (snapshot(root).seal !== seal) throw Error('La copia de la entrega no coincide.');
-    writeFileSync(join(root, stamp), JSON.stringify({ tree, tag, seal }));
+    if (snapshot(root, joint).seal !== seal) throw Error('La copia de la entrega no coincide.');
+    writeFileSync(join(root, stamp), JSON.stringify({ tree, tag, seal, edition }));
     console.log('Entrega verificada:', tag, seal);
     return { ...bundle, tree };
   } finally {
@@ -178,12 +226,13 @@ function softwareArchive(backup: string, tag: string) {
   return readFileSync(join(dir, name));
 }
 
-function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snapshot>,
+function backupSite(backup: string, { tag, files, sums, markets }: ReturnType<typeof snapshot>,
   source: Base | Buffer, cutoff?: string) {
   const archive = Buffer.isBuffer(source)
-    ? packDaily(files, sums, source)
+    ? packDaily(files, sums, source, markets)
     : zipSync({
         ...Object.fromEntries([...files].map(([path, bytes]) => ['build/' + path, bytes])),
+        ...(markets && { 'markets.json': markets }),
         SHA256SUMS: Buffer.from(sums), 'MF11.json': Buffer.from(JSON.stringify(source))
       }, { mtime: new Date(2000, 0, 1) });
   const digest = hash('sha256', archive);
@@ -201,8 +250,8 @@ function backupSite(backup: string, { tag, files, sums }: ReturnType<typeof snap
       throw Error('La copia existente no coincide. No se sobrescribirá.');
     }
     // The authenticated delta binds the exact software ZIP that recovery will read from disk.
-    const copy = Buffer.isBuffer(source) ? restoreDaily(stored, softwareArchive(backup, tag)) :
-      new Map(Object.entries(unzipSync(stored)).map(([name, bytes]) => [name.slice(6), bytes]));
+    const { files: copy, markets: inputs } = restoreEdition(stored, Buffer.isBuffer(source) ? softwareArchive(backup, tag) : undefined);
+    if (markets ? !inputs?.equals(markets) : inputs) throw Error('No se pudo restaurar markets.json.');
     for (const [file, bytes] of files) {
       if (!copy.get(file) || !bytes.equals(copy.get(file)!)) throw Error(`No se pudo restaurar ${file}.`);
     }
@@ -252,16 +301,15 @@ async function checkSite(files: Map<string, Buffer>, origin = site, afterUpload 
   }
 }
 
-function checkedCommit(root: string, tag: string) {
-  const sha = git(root, 'rev-parse', 'HEAD');
-  if (git(root, 'status', '--porcelain') || git(root, 'rev-parse', `${tag}^{commit}`) !== sha) {
+function checkedCommit(root: string, tag: string, sha: string, main = sha) {
+  if (git(root, 'rev-parse', 'HEAD') !== sha || git(root, 'status', '--porcelain') ||
+      git(root, 'rev-parse', `${tag}^{commit}`) !== sha) {
     throw Error('HEAD, la etiqueta y la entrega verificada deben coincidir.');
   }
   const remote = git(root, 'ls-remote', `https://github.com/${repo}.git`, 'refs/heads/main', `refs/tags/${tag}^{}`).split('\n');
-  if (!remote.includes(`${sha}\trefs/heads/main`) || !remote.includes(`${sha}\trefs/tags/${tag}^{}`)) {
+  if (!remote.includes(`${main}\trefs/heads/main`) || !remote.includes(`${sha}\trefs/tags/${tag}^{}`)) {
     throw Error('Publica primero main y la etiqueta anotada en GitHub.');
   }
-  return sha;
 }
 
 type Candidate = Pick<ReturnType<typeof snapshot>, 'tag' | 'edition' | 'files'>;
@@ -407,9 +455,10 @@ function confirmDistinctDeployments(live: Buffer, match: string, unavailable: Se
     if (!pending.size) break;
   }
   const current = confirmed.get(match);
-  // The base digest can also appear on a later page. Check the combined edition in the methodology.
+  // A joint page still shows the FX digest for comparisons, not the identity of the entire edition.
   if (!current || !live.includes(`MundiFlux ${current.version} · MF11`) ||
-      (current.edition && !live.includes(`<small>SHA-256: ${current.edition}</small>`))) {
+      (current.edition && !(live.includes('mundiflux-edition') ? hasEdition(live.toString(), current.edition) :
+        live.includes(`<small>SHA-256: ${current.edition}</small>`)))) {
     throw Error('No se pudo confirmar la edición pública de Pages.');
   }
   for (const url of unavailable) {
@@ -426,7 +475,9 @@ type Published = {
   id: number; url: string; sha: string; tag: string; digest: string; cutoff?: string; edition?: string;
 };
 
-async function latest(backup: string, remote?: Archive) {
+type ActionsRun = { remote: Archive; sha: string; main: string; previousId: number };
+
+async function latest(backup: string, { remote, expectedId }: { remote?: Archive; expectedId?: number } = {}) {
   // GitHub can mark earlier successes inactive. A Pages rollback restores their URL.
   let live: string | undefined;
   let newer: Published | undefined;
@@ -443,7 +494,12 @@ async function latest(backup: string, remote?: Archive) {
       cutoff: data.cutoff, digest: data.archive_sha256, edition: data.edition };
     live ??= (await liveProduction(backup, tmpdir(), undefined,
       remote && { deployment: confirmed, remote })).url;
-    if (confirmed.url === live) return { ...confirmed, newer };
+    if (confirmed.url === live) {
+      if (expectedId !== undefined && (confirmed.id !== expectedId || newer)) {
+        throw Error('La producción de Pages ha cambiado.');
+      }
+      return { ...confirmed, newer };
+    }
     newer ??= confirmed;
   }
   if (newer) throw Error('La producción de Pages ha cambiado.');
@@ -471,24 +527,31 @@ async function restored(backup: string, previous: Published) {
       throw Error('No coincide la base del respaldo diario.');
     }
   }
-  const meta = unzipSync(software, { filter: f => f.name === 'MF11.json' })['MF11.json'];
-  const dailyFiles = marker ? restoreDaily(stored, software) : undefined;
-  const files = dailyFiles ?? new Map(Object.entries(unzipSync(stored, { filter: f => f.name.endsWith('.zip') }))
-    .map(([name, bytes]) => [name.slice(6), bytes]));
+  const metadata = unzipSync(software, { filter: f => ['MF11.json', 'SHA256SUMS', 'markets.json'].includes(f.name) });
+  const meta = metadata['MF11.json'];
+  // Early Divisas archives only have the original ZIP and no inventory.
+  const legacy = !marker && !Object.keys(metadata).length && tag.startsWith('v0.');
+  const { files, markets } = legacy ? {
+    files: new Map(Object.entries(unzipSync(stored, { filter: f => f.name.endsWith('.zip') }))
+      .map(([name, bytes]) => [name.slice(6), Buffer.from(bytes)])), markets: undefined
+  } : restoreEdition(stored, marker ? software : undefined);
+  if (markets) decodeMarkets(markets);
   const pack = updates(files);
   const zips = [...files].filter(([name]) => name.endsWith('.zip') && !packName.test(name));
   if (zips.length !== 1) throw Error('La entrega anterior debe contener un único ZIP del BCE.');
   const original = zips[0][1];
   // Older software backups contain no private endpoint summary.
   const base: Base = meta ? JSON.parse(Buffer.from(meta).toString()) : await endpoints(original);
-  const id = identity(base.id, pack);
-  if (hash('sha256', original) !== base.id || (previous.edition !== undefined && previous.edition !== id)) {
+  const fx = identity(base.id, pack);
+  const id = markets ? jointEdition(fx, markets) : fx;
+  if (hash('sha256', original) !== base.id || ((markets || previous.edition !== undefined) && previous.edition !== id)) {
     throw Error('La edición archivada no coincide con GitHub.');
   }
   const last = pack ? (await readUpdates(pack, base.last)).at(-1)! : base.last;
   if (cutoff && cutoff !== last.date) throw Error('La edición archivada no coincide con GitHub.');
   // A legacy dated ZIP can seed a new software release, never a delta tied to the tag's ZIP.
-  return { id, base, last, original, pack, dailyFiles, software: cutoff && !marker ? undefined : software };
+  return { id, fx, markets, base, last, original, pack, dailyFiles: marker ? files : undefined,
+    software: cutoff && !marker ? undefined : software };
 }
 
 function backupDirectory() {
@@ -510,19 +573,23 @@ async function exclusive(backup: string, run: () => Promise<void>) {
 
 // Never undo an operator's rollback from the unattended timer. Wrangler's Pages
 // CLI cannot reactivate a deployment; identify and verify it for the dashboard.
-async function reactivation(backup: string, active: Published, last: string, target: Published): Promise<never> {
-  if (target.sha !== active.sha || target.tag !== active.tag || !target.cutoff || target.cutoff <= last || !target.edition) {
+async function reactivation(backup: string, active: Published, current: Awaited<ReturnType<typeof restored>>,
+    target: Published): Promise<never> {
+  if (target.sha !== active.sha || target.tag !== active.tag || !target.cutoff || target.cutoff < current.last.date || !target.edition) {
     throw Error('Verifica la producción anterior en GitHub.');
   }
-  const { dailyFiles, id } = await restored(backup, target);
-  if (!dailyFiles) throw Error('Verifica la producción anterior en GitHub.');
+  const { dailyFiles, id, fx, markets } = await restored(backup, target);
+  if (!dailyFiles || (target.cutoff === current.last.date && (!markets || !current.markets || fx !== current.fx || id === current.id))) {
+    throw Error('Verifica la producción anterior en GitHub.');
+  }
   await checkSite(dailyFiles, target.url);
   const { url, existing, origins } = await liveProduction(backup, tmpdir(), { tag: target.tag, edition: id, files: dailyFiles });
   if (url !== active.url || existing?.url !== target.url ||
       !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(existing.id)) {
     throw Error('La producción de Pages ha cambiado.');
   }
-  throw Error(`Pages sirve ${origins.join(' o ')}. Para reactivar BCE ${target.cutoff} (${target.url}, ${existing.id}), ` +
+  const label = markets ? 'la edición con cierre BCE' : 'BCE';
+  throw Error(`Pages sirve ${origins.join(' o ')}. Para reactivar ${label} ${target.cutoff} (${target.url}, ${existing.id}), ` +
     'comprueba que la activa no cambió y usa Workers & Pages → mundiflux → Deployments → All deployments → ⋯ → Rollback to this deployment. Después ejecuta pnpm run daily.');
 }
 
@@ -561,70 +628,91 @@ export async function publishFromActions(root: string, operation: string, now = 
   }
   // Fail before git ls-remote; openArchive revalidates at the authentication boundary.
   archiveConfig(env);
-  if (checkedCommit(root, version(root)) !== env.GITHUB_SHA) {
+  const sha = git(root, 'rev-parse', 'HEAD');
+  const main = env.GITHUB_SHA;
+  const software = operation === 'daily' ? env.MUNDIFLUX_SOFTWARE_SHA ?? main : main;
+  if (!main || sha !== software || (sha !== main && env.GITHUB_WORKFLOW_SHA !== main)) {
     throw Error('La ejecución de producción de GitHub Actions no está autorizada.');
   }
+  const { joint } = deliveryEntries(root, git(root, 'rev-parse', sha + '^{tree}'));
+  const tag = version(root);
+  checkedCommit(root, tag, sha, main);
   const remote = await openArchive(env);
   const backup = mkdtempSync(join(tmpdir(), 'mundiflux-archive-'));
   try {
-    const previous = await latest(backup, remote);
+    const previous = await latest(backup, { remote });
     if (previous.newer) throw Error('Pages sirve una versión anterior. Concilia la reversión antes de publicar.');
+    const actions = { remote, sha, main, previousId: previous.id };
     if (operation === 'daily') {
-      await daily(root, backup, now, remote);
+      await daily(root, backup, now, actions);
       return;
     }
     // Only software releases need input files in the clean Actions checkout.
-    if (previous.tag === version(root)) throw Error('La versión de software ya está publicada. Usa daily.');
+    if (previous.tag === tag) throw Error('La versión de software ya está publicada. Usa daily.');
     const active = await restored(backup, previous);
+    if (joint) writeMarketFiles(root, active.markets ?? await acquireMarkets(now));
     writeFileSync(join(root, 'src/lib/eurofxref-hist.zip'), active.original, { flag: 'wx' });
     if (active.pack) writeFileSync(join(root, 'static/updates.zip'), active.pack, { flag: 'wx' });
     prepare(root);
-    await release(root, backup, remote);
+    await release(root, backup, actions);
   } finally {
     rmSync(backup, { recursive: true, force: true });
   }
 }
 
-export async function daily(root: string, backup = backupDirectory(), now = new Date(), remote?: Archive) {
+export async function daily(root: string, backup = backupDirectory(), now = new Date(), actions?: ActionsRun) {
   await exclusive(backup, async () => {
     const tag = version(root);
-    const sha = checkedCommit(root, tag);
-    const previous = await latest(backup);
+    const sha = actions?.sha ?? git(root, 'rev-parse', 'HEAD');
+    const tree = git(root, 'rev-parse', sha + '^{tree}');
+    const { joint } = deliveryEntries(root, tree);
+    checkedCommit(root, tag, sha, actions?.main);
+    const previous = await latest(backup, { expectedId: actions?.previousId });
     if (previous.sha !== sha || previous.tag !== tag) throw Error('Verifica la producción anterior en GitHub.');
     const active = await restored(backup, previous);
-    if (previous.newer) return reactivation(backup, previous, active.last.date, previous.newer);
+    if (joint !== !!active.markets) throw Error('La edición archivada no coincide con GitHub.');
+    if (previous.newer) return reactivation(backup, previous, active, previous.newer);
     const candidate = await nextEdition(active.last, now, active.pack);
-    if (!candidate) {
-      console.log(`Sin sesiones pendientes desde ${active.last.date}.`);
+    const markets = active.markets && await acquireMarkets(now, active.markets);
+    if (!candidate && (!active.markets || active.markets.equals(markets!))) {
+      console.log(joint ? `Sin cambios desde la edición con cierre BCE ${active.last.date}.` :
+        `Sin sesiones pendientes desde ${active.last.date}.`);
       return;
     }
     if (!active.software) throw Error('Publica primero una versión de software con la edición diaria completa.');
-    if (candidate.sessions.length === 1) await confirmClose(active.last, candidate.sessions[0]);
-    const cutoff = candidate.sessions.at(-1)!.date;
-    const bundle = prepare(root, { base: active.base, original: active.original, pack: candidate.bytes });
-    if (bundle.tree !== git(root, 'rev-parse', sha + '^{tree}') || bundle.tag !== tag ||
-        bundle.edition !== identity(active.base.id, candidate.bytes) || checkedCommit(root, tag) !== sha) {
+    if (candidate?.sessions.length === 1) await confirmClose(active.last, candidate.sessions[0]);
+    const cutoff = candidate?.sessions.at(-1)?.date ?? active.last.date;
+    const pack = candidate?.bytes ?? active.pack;
+    const fx = identity(active.base.id, pack);
+    const bundle = prepare(root, { base: active.base, original: active.original, pack, markets });
+    if (bundle.tree !== tree || bundle.tag !== tag || bundle.edition !== (markets ? jointEdition(fx, markets) : fx)) {
       throw Error('La versión o el despliegue cambió durante las pruebas.');
     }
+    checkedCommit(root, tag, sha, actions?.main);
     const current = await latest(backup);
     if (current.id !== previous.id || current.newer) {
       throw Error('La versión o el despliegue cambió durante las pruebas.');
     }
-    await publish(root, backup, bundle, sha, previous.url, active.software, remote, cutoff);
+    await publish(root, backup, bundle, sha, previous.url, active.software, actions, cutoff);
   });
 }
 
-export async function release(root: string, backup = backupDirectory(), remote?: Archive) {
-  const bundle = snapshot(root);
+export async function release(root: string, backup = backupDirectory(), actions?: ActionsRun) {
+  const sha = actions?.sha ?? git(root, 'rev-parse', 'HEAD');
+  const tree = git(root, 'rev-parse', sha + '^{tree}');
+  const { joint } = deliveryEntries(root, tree);
+  const bundle = snapshot(root, joint);
   const proof = JSON.parse(readFileSync(join(root, stamp), 'utf8'));
-  if (proof.tree !== git(root, 'rev-parse', 'HEAD^{tree}') || proof.seal !== bundle.seal || proof.tag !== bundle.tag) {
+  if (proof.tree !== tree || proof.seal !== bundle.seal || proof.tag !== bundle.tag || proof.edition !== bundle.edition) {
     throw Error('HEAD, la etiqueta y la entrega verificada deben coincidir.');
   }
-  const sha = checkedCommit(root, bundle.tag);
+  checkedCommit(root, bundle.tag, sha);
   await exclusive(backup, async () => {
-    const previous = await latest(backup);
+    const previous = await latest(backup, { expectedId: actions?.previousId });
     const active = await restored(backup, previous);
-    if (active.id !== bundle.edition) throw Error('Usa el ZIP de la última edición publicada.');
+    if (active.fx !== bundle.fx || (active.markets && active.id !== bundle.edition)) {
+      throw Error('Usa el ZIP de la última edición publicada.');
+    }
     if (previous.tag === bundle.tag && previous.sha === sha && !previous.cutoff) {
       if (backupSite(backup, bundle, active.base).digest !== previous.digest) {
         throw Error('No coincide el respaldo de producción.');
@@ -633,12 +721,12 @@ export async function release(root: string, backup = backupDirectory(), remote?:
       console.log(`La versión ${bundle.tag} ya está publicada.`);
       return;
     }
-    await publish(root, backup, bundle, sha, previous.url, active.base, remote);
+    await publish(root, backup, bundle, sha, previous.url, active.base, actions);
   });
 }
 
 async function publish(root: string, backup: string, bundle: ReturnType<typeof snapshot>, sha: string,
-  previous: string, source: Base | Buffer, remote?: Archive, cutoff?: string) {
+  previous: string, source: Base | Buffer, actions?: ActionsRun, cutoff?: string) {
   const { tag, files } = bundle;
   const label = cutoff ? `${tag} · BCE ${cutoff}` : tag;
   const temp = mkdtempSync(join(tmpdir(), 'mundiflux-release-'));
@@ -655,9 +743,9 @@ async function publish(root: string, backup: string, bundle: ReturnType<typeof s
     }
     await assertProduction(backup, previous, temp, bundle);
     const { digest: archive, verify, revision, archive: bytes } = backupSite(backup, bundle, source, cutoff);
-    if (remote) {
-      await remote.save(Buffer.from(bytes));
-      if (checkedCommit(root, tag) !== sha) throw Error('La versión cambió durante el respaldo.');
+    if (actions) {
+      await actions.remote.save(Buffer.from(bytes));
+      checkedCommit(root, tag, sha, actions.main);
     }
     const { id, sha: recorded } = post('', { ref: sha, environment: 'production', auto_merge: false,
       production_environment: true, description: `MundiFlux ${label}`,

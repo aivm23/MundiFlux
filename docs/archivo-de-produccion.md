@@ -16,9 +16,17 @@ Los nombres de la tabla corresponden al **proceso que publica**, no a variables 
 
 **Si ya hay identificadores en GitHub**, antes del corte comprueba en privado los cuatro valores contra el inventario. Verifica que la huella guardada coincide con la calculada y que ningún flujo activo necesita las variables anteriores. Solo entonces retira `CLOUDFLARE_ACCOUNT_ID`, `MUNDIFLUX_KV_ACCOUNT_ID`, `CLOUDFLARE_KV_NAMESPACE_ID` y `SUPABASE_PROJECT_REF` del entorno. No vuelques los valores en una terminal, un registro ni un archivo del repositorio.
 
-Tanto la continuidad como la publicación periódica se detienen si queda alguna referencia anterior con valor, falta la huella o el destino no coincide exactamente. La comparación se hace en Bash porque [Actions no distingue mayúsculas en las comparaciones de texto](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#operators). Solo tras validarla se entregan los identificadores al proceso. El control no protege frente a quien pueda modificar a la vez la huella y el secreto.
+La publicación se detiene si queda alguna referencia anterior con valor, falta la huella o el destino no coincide exactamente. La comparación se hace en Bash porque [Actions no distingue mayúsculas en las comparaciones de texto](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#operators). Solo tras validarla se entregan los identificadores al proceso. El control no protege frente a quien pueda modificar a la vez la huella y el secreto.
 
 En Supabase utiliza el usuario técnico limitado por las políticas del bucket a lectura e inserción. Entrega los valores privados solo mediante los secretos del publicador. `openArchive(env)` valida la configuración y los dos destinos antes de operar con objetos. No sigue redirecciones ni vuelca credenciales o cuerpos de error al registro.
+
+### Qué código recibe los accesos
+
+[Producción](../.github/workflows/produccion.yml) comprueba primero la revisión de `main` sin acceder al entorno `production`. Para `release`, esa revisión debe tener la etiqueta anotada de la versión que se va a publicar. Para `daily`, si `main` avanzó sin cambiar de versión, la actualización sigue usando el commit de la etiqueta desplegada. Debe coincidir con la última entrega correcta de GitHub y ser antecesor de `main`. Un despliegue sin estados, pendiente o con un estado desconocido impide continuar. Si todos sus estados son `inactive`, se trata de una entrega retirada y se sigue buscando. No muevas la etiqueta para resolver una discrepancia.
+
+**Si falla la preparación** (por ejemplo, durante el checkout o la instalación), puedes usar **Re-run failed jobs**. Antes de descargar el código, el flujo comprueba en GitHub que en todos los intentos anteriores se omitió el trabajo de publicación o su paso final. Vuelve a comprobar la rama, la etiqueta y la entrega activa antes de instalar nada. Si el paso final empezó o el historial no permite descartarlo, no se repite. Concilia los registros, las copias y el sitio antes de decidir si hace falta una ejecución nueva. Una repetición no convierte el primer intento en correcto para la vigilancia.
+
+El publicador original de `v1.0.1` exigía que ambos commits fueran iguales. Solo para actualizar esa entrega con `main` adelantada, Actions adapta las dos comparaciones en una copia temporal de su publicador antes de instalar dependencias y entregar los accesos. Comprueba el commit de origen y las huellas del archivo antes y después. La compilación, el respaldo y el registro siguen correspondiendo a la etiqueta original. Las versiones posteriores usan directamente su propio publicador.
 
 ## Guardar, recuperar y reanudar
 
@@ -27,3 +35,11 @@ En Supabase utiliza el usuario técnico limitado por las políticas del bucket a
 3. Para recuperar, `read(digest)` exige una huella fiable obtenida fuera de los almacenes. Verifica cada copia por separado y devuelve los bytes solo si ambas coinciden. Validar el contenido del ZIP y restaurarlo son tareas del publicador.
 
 Tras un fallo temporal, reanuda con el mismo ZIP: se conserva cualquier copia idéntica ya guardada. Si una copia no coincide, detén la publicación e investiga; no intentes corregirla con una sobrescritura. Mantén un solo publicador activo: KV no ofrece una escritura condicional que impida carreras entre escritores.
+
+### Respaldo con proyecciones privadas
+
+El formato admite un `markets.json` no vacío en la raíz del ZIP completo de software, fuera de `build/` y del inventario público `SHA256SUMS`. Los respaldos anteriores sin esa entrada siguen siendo válidos.
+
+Para empaquetar una edición diaria con proyecciones, hacen falta esa base completa y el `markets.json` vigente. El ZIP diario incluye `BASE.sha256`, que vincula los bytes exactos de la base, y solo guarda `markets.json` si cambió. Si no aparece en la diferencia, se recupera el de la base. Una diferencia no puede añadir proyecciones a una base que no las contiene.
+
+Antes de restaurar, verifica la huella del ZIP de la edición. `restoreEdition` acepta el ZIP completo o el ZIP diario con su base exacta; devuelve los archivos públicos por un lado y, si existe, `markets.json` por otro. La restauración comprueba la integridad del ZIP y el inventario público, pero no interpreta esos bytes privados. El publicador debe validar su contenido antes de usarlo.

@@ -123,14 +123,15 @@ Restauración: conservar también HTML, lector y dependencias compiladas, no sol
 
 1. Identifica en GitHub Deployments el éxito de producción que corresponde al sitio servido. En `Produccion/` busca `<etiqueta>/MundiFlux-<etiqueta>.zip` y, para un corte diario, `<clave>/MundiFlux-<clave>.zip`. La clave es `<etiqueta>-AAAA-MM-DD-<SHA-256 del respaldo>`. No uses la fecha del fichero para elegirlos.
 2. Antes de abrir la diferencia coteja su SHA-256 con `payload.archive_sha256` del despliegue. Su `BASE.sha256` debe coincidir con los bytes del respaldo completo. Guarda también la huella del despliegue de software. Si falla una comprobación, detente.
-3. `restoreDaily(diferencia, base)` de `scripts/difference.ts` devuelve los archivos de la edición según el inventario completo `SHA256SUMS`, con rutas relativas a `build/`. Solo incorpora archivos enumerados. No se necesita el día anterior. Sirve únicamente ese árbol en un directorio nuevo; nunca los ZIP privados ni `MF11.json`.
-4. Comprueba ambos idiomas, fecha, versión, descargas y huellas antes de restaurar. Conserva la base de cada versión, la edición vigente y una recuperación comprobada. No borres una copia por antigüedad ni confundas una copia local con sincronización remota acreditada.
+3. `restoreEdition(diferencia, base)` de `scripts/difference.ts` devuelve el mapa `files` según `SHA256SUMS` y, por separado, `markets` si la versión lo incluye. Para recuperar solo el software, usa `restoreEdition(base)`. No se necesita el día anterior. Sirve únicamente `files` en un directorio nuevo; nunca los ZIP privados, `MF11.json` ni `markets.json`.
+4. Si hay proyecciones, valídalas con `decodeMarkets` de `scripts/marketFiles.ts` antes de usar `writeMarketFiles` en una copia limpia. `jointEdition` de `scripts/edition.ts` combina la huella de Divisas, un salto de línea y la huella de las proyecciones mediante SHA-256. Debe coincidir con `payload.edition` y el marcador `mundiflux-edition` en ambas páginas de Divisas. La fecha BCE por sí sola no distingue revisiones.
+5. Comprueba ambos idiomas, fecha, versión, descargas y huellas antes de restaurar. Conserva la base de cada versión, la edición vigente y una recuperación comprobada. No borres una copia por antigüedad ni confundas una copia local con sincronización remota acreditada.
 
 ## 5. Operación mínima
 
 ### Ciclo diario del BCE
 
-El [publicador](desarrollo-y-publicacion.md#trasladar-el-publicador-a-otra-máquina) ejecuta un ciclo con `pnpm run daily` y termina. El programador y el almacén de copias pueden cambiar de máquina. Cloudflare Pages sirve el sitio estático; solo recibe una nueva edición de datos cuando hay sesiones pendientes y los datos superan las comprobaciones.
+El [publicador](desarrollo-y-publicacion.md#trasladar-el-publicador-a-otra-máquina) ejecuta un ciclo con `pnpm run daily` y termina. El programador y el almacén de copias pueden cambiar de máquina. Cloudflare Pages recibe el sitio estático completo cuando cambia la edición verificada, tanto por una sesión de Divisas como por una revisión de Capital o Liquidez.
 
 En `v1.0.1`, el [publicador de Actions](desarrollo-y-publicacion.md#publicador-de-github-actions) reconstruye el estado en cada ejecución desde el [archivo privado](archivo-de-produccion.md). La base de software se identifica por su SHA-256 en GitHub Deployments. La diferencia de un día se identifica por su propio registro e incluye la huella de la base en `BASE.sha256`. Se verifican ambos almacenes antes de desplegar. Conserva las copias históricas previas al traslado: iniciar el archivo remoto con la versión activa no las migra.
 
