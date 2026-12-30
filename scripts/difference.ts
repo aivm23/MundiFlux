@@ -3,6 +3,7 @@ import { crc32 } from 'node:zlib';
 import { inflateSync, zipSync } from 'fflate';
 
 const prefix = 'build/';
+const marketsEntry = 'markets.json';
 const sha = (bytes: Uint8Array) => hash('sha256', bytes);
 const baseSeal = (base: Uint8Array) => Buffer.from(`${sha(base)}\n`);
 const safePath = (name: string) => !/[\\:\x00-\x1f\x7f]/.test(name) &&
@@ -84,17 +85,25 @@ function requireListed(path: string, sums: Map<string, string>) {
   if (!path.startsWith(prefix) || !sums.has(path.slice(prefix.length))) throw Error(`Entrada inesperada: ${path}.`);
 }
 
-function readBase(base: Uint8Array) {
-  const entries = readZip(base, name => name === 'SHA256SUMS' || name === 'BASE.sha256' || name.startsWith(prefix));
-  if (entries.has('BASE.sha256')) throw Error('La base no es un respaldo completo.');
-  const sums = inventory(entries.get('SHA256SUMS'));
-  entries.delete('SHA256SUMS');
-  for (const path of entries.keys()) requireListed(path, sums);
-  for (const [name, digest] of sums) checked(name, digest, entries.get(prefix + name));
-  return entries;
+function requireMarkets(markets?: Buffer) {
+  if (!markets?.length) throw Error(`Falta ${marketsEntry} o está vacío.`);
+  return markets;
 }
 
-export function packDaily(files: Map<string, Buffer>, sums: string, base: Uint8Array): Uint8Array {
+function readBase(base: Uint8Array): { files: Map<string, Buffer>; markets?: Buffer } {
+  const entries = readZip(base, name =>
+    name === 'SHA256SUMS' || name === 'BASE.sha256' || name === marketsEntry || name.startsWith(prefix));
+  if (entries.has('BASE.sha256')) throw Error('La base no es un respaldo completo.');
+  const sums = inventory(entries.get('SHA256SUMS'));
+  const markets = entries.get(marketsEntry);
+  entries.delete('SHA256SUMS');
+  entries.delete(marketsEntry);
+  for (const path of entries.keys()) requireListed(path, sums);
+  const files = new Map([...sums].map(([name, digest]) => [name, checked(name, digest, entries.get(prefix + name))]));
+  return markets ? { files, markets: requireMarkets(markets) } : { files };
+}
+
+export function packDaily(files: Map<string, Buffer>, sums: string, base: Uint8Array, markets?: Buffer): Uint8Array {
   const original = readBase(base);
   const seal = Buffer.from(sums);
   const listed = inventory(seal);
@@ -102,27 +111,46 @@ export function packDaily(files: Map<string, Buffer>, sums: string, base: Uint8A
   const changed: [string, Buffer][] = [];
   for (const [name, digest] of listed) {
     const bytes = checked(name, digest, files.get(name));
-    const path = prefix + name;
-    if (!original.get(path)?.equals(bytes)) changed.push([path, bytes]);
+    if (!original.files.get(name)?.equals(bytes)) changed.push([prefix + name, bytes]);
+  }
+  if (original.markets) {
+    const current = requireMarkets(markets);
+    if (!original.markets.equals(current)) changed.push([marketsEntry, current]);
+  } else if (markets) {
+    throw Error(`Entrada inesperada: ${marketsEntry}.`);
   }
   return zipSync({ ...Object.fromEntries(changed), SHA256SUMS: seal, 'BASE.sha256': baseSeal(base) },
     { mtime: new Date(2000, 0, 1) });
 }
 
-export function restoreDaily(archive: Uint8Array, base: Uint8Array): Map<string, Buffer> {
+export function restoreEdition(archive: Uint8Array, base?: Uint8Array): { files: Map<string, Buffer>; markets?: Buffer } {
+  if (base === undefined) return readBase(archive);
   const delta = readZip(archive);
   if (!delta.get('BASE.sha256')?.equals(baseSeal(base))) throw Error('No coincide la base del respaldo diario.');
   const original = readBase(base);
   const sums = inventory(delta.get('SHA256SUMS'));
+  const changedMarkets = delta.get(marketsEntry);
   delta.delete('BASE.sha256');
   delta.delete('SHA256SUMS');
+  if (original.markets) delta.delete(marketsEntry);
   for (const path of delta.keys()) requireListed(path, sums);
-  return new Map([...sums].map(([name, digest]) => {
+  const files = new Map([...sums].map(([name, digest]) => {
     const path = prefix + name;
     const change = delta.get(path);
-    const previous = original.get(path);
+    const previous = original.files.get(name);
     const bytes = checked(name, digest, change ?? previous);
     if (change && previous?.equals(change)) throw Error(`Entrada sin cambios: ${path}.`);
     return [name, bytes];
   }));
+  if (changedMarkets) {
+    requireMarkets(changedMarkets);
+    if (original.markets?.equals(changedMarkets)) throw Error(`Entrada sin cambios: ${marketsEntry}.`);
+  }
+  const markets = changedMarkets ?? original.markets;
+  return markets ? { files, markets } : { files };
+}
+
+export function restoreDaily(archive: Uint8Array, base: Uint8Array): Map<string, Buffer> {
+  if (base === undefined) throw Error('No coincide la base del respaldo diario.');
+  return restoreEdition(archive, base).files;
 }

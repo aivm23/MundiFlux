@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto';
 import { unzipSync, zipSync } from 'fflate';
 import { expect, it } from 'vitest';
-import { packDaily, restoreDaily } from '../scripts/difference.ts';
+import { packDaily, restoreDaily, restoreEdition } from '../scripts/difference.ts';
 
 const historical = '_app/immutable/assets/history.zip';
 const script = '_app/immutable/chunks/site.js';
@@ -104,4 +104,84 @@ it('rejects tampering with ZIP checksums even when the inventory still matches',
   const central = archive.readUInt32LE(archive.length - 6);
   archive[central + 16] ^= 1;
   expect(() => restoreDaily(archive, base)).toThrow('ZIP de respaldo no válido.');
+});
+
+const marketsName = 'markets.json';
+const firstMarkets = Buffer.from([0, 0xff, 42]);
+const nextMarkets = Buffer.from([0, 0xfe, 42]);
+const mixedEntries = { ...baseEntries, 'MF11.json': Buffer.from('{}'), [marketsName]: firstMarkets };
+const mixedBase = zip(mixedEntries);
+const mixedDelta = { ...deltaEntries, 'BASE.sha256': Buffer.from(`${sha(mixedBase)}\n`) };
+
+it('restores the full software ZIP without exposing metadata or private bytes in the public map', () => {
+  expect(restoreEdition(mixedBase)).toStrictEqual({ files: baseFiles, markets: firstMarkets });
+  expect(restoreEdition(base)).toStrictEqual({ files: baseFiles });
+  expect(restoreEdition(zip({ ...baseEntries, 'MF11.json': Buffer.from('{}') }))).toStrictEqual({ files: baseFiles });
+  expect(restoreEdition(zip(deltaEntries), base)).toStrictEqual({ files: day });
+  expect(() => restoreEdition(zip(mixedDelta))).toThrow('La base no es un respaldo completo.');
+  expect(() => restoreEdition(mixedBase, mixedBase)).toThrow('No coincide la base del respaldo diario.');
+  // Exercise the runtime guard even when called by an untyped client.
+  expect(() => Reflect.apply(restoreDaily, null, [mixedBase])).toThrow('No coincide la base del respaldo diario.');
+});
+
+it('stores changed private bytes separately and restores another day without overwriting the base', () => {
+  const archive = packDaily(day, inventory(day), mixedBase, nextMarkets);
+  const stored = unzipSync(archive);
+  expect(Object.fromEntries(Object.entries(stored).map(([name, bytes]) => [name, Buffer.from(bytes)])))
+    .toEqual({ ...mixedDelta, [marketsName]: nextMarkets });
+  expect(restoreEdition(archive, mixedBase)).toStrictEqual({ files: day, markets: nextMarkets });
+  expect(restoreDaily(archive, mixedBase)).toStrictEqual(day);
+
+  const unchanged = packDaily(day, inventory(day), mixedBase, firstMarkets);
+  expect(Object.fromEntries(Object.entries(unzipSync(unchanged)).map(([name, bytes]) => [name, Buffer.from(bytes)])))
+    .toEqual(mixedDelta);
+  expect(restoreEdition(unchanged, mixedBase)).toStrictEqual({ files: day, markets: firstMarkets });
+  expect(restoreEdition(mixedBase)).toStrictEqual({ files: baseFiles, markets: firstMarkets });
+  expect(restoreEdition(archive, mixedBase)).toStrictEqual({ files: day, markets: nextMarkets });
+});
+
+it('requires a nonempty current value and a full base that already includes private bytes', () => {
+  const sums = inventory(day);
+  expect(() => packDaily(day, sums, mixedBase)).toThrow('Falta markets.json o está vacío.');
+  expect(() => packDaily(day, sums, mixedBase, Buffer.alloc(0))).toThrow('Falta markets.json o está vacío.');
+  expect(() => packDaily(day, sums, base, nextMarkets)).toThrow('Entrada inesperada: markets.json.');
+  expect(() => packDaily(day, sums, zip(mixedDelta), nextMarkets)).toThrow('La base no es un respaldo completo.');
+  const empty = zip({ ...mixedEntries, [marketsName]: Buffer.alloc(0) });
+  expect(() => packDaily(day, sums, empty, nextMarkets)).toThrow('Falta markets.json o está vacío.');
+  expect(() => restoreEdition(empty)).toThrow('Falta markets.json o está vacío.');
+});
+
+it('rejects private injection, empty or redundant updates, and duplicate private members', () => {
+  expect(() => restoreEdition(zip({ ...deltaEntries, [marketsName]: nextMarkets }), base))
+    .toThrow('Entrada inesperada: markets.json.');
+  expect(() => restoreEdition(zip({ ...mixedDelta, [marketsName]: Buffer.alloc(0) }), mixedBase))
+    .toThrow('Falta markets.json o está vacío.');
+  expect(() => restoreEdition(zip({ ...mixedDelta, [marketsName]: firstMarkets }), mixedBase))
+    .toThrow('Entrada sin cambios: markets.json.');
+  const alias = 'shadow_.json';
+  for (const [entries, software] of [[mixedEntries, undefined], [mixedDelta, mixedBase]] as const) {
+    const duplicate = Buffer.from(zip({ ...entries, [marketsName]: nextMarkets, [alias]: firstMarkets }));
+    duplicate.write(marketsName, duplicate.indexOf(alias));
+    duplicate.write(marketsName, duplicate.indexOf(alias));
+    expect(() => restoreEdition(duplicate, software)).toThrow('ZIP de respaldo no válido.');
+  }
+});
+
+it('checks private CRCs and exact base binding before trusting the public inventory', () => {
+  const entries = { ...mixedDelta, [marketsName]: nextMarkets };
+  const archive = Buffer.from(zip(entries));
+  archive[archive.indexOf(marketsName) + marketsName.length] ^= 1;
+  expect(() => restoreEdition(archive, mixedBase)).toThrow('ZIP de respaldo no válido.');
+  const damagedBase = Buffer.from(mixedBase);
+  damagedBase[damagedBase.indexOf(marketsName) + marketsName.length] ^= 1;
+  expect(() => restoreEdition(damagedBase)).toThrow('ZIP de respaldo no válido.');
+  const wrongBase = zip({ ...mixedEntries, [marketsName]: nextMarkets });
+  const badInventory = zip({ ...entries, SHA256SUMS: Buffer.from('bad inventory') });
+  expect(() => restoreEdition(badInventory, wrongBase)).toThrow('No coincide la base del respaldo diario.');
+  const badBase = zip({ ...mixedEntries, 'build/obsolete.html': Buffer.from('damaged') });
+  expect(() => restoreEdition(zip({ ...entries, SHA256SUMS: Buffer.from('bad inventory'),
+    'BASE.sha256': Buffer.from(`${sha(badBase)}\n`) }), badBase)).toThrow('No coincide la huella: obsolete.html.');
+  expect(() => restoreEdition(badBase)).toThrow('No coincide la huella: obsolete.html.');
+  expect(() => restoreEdition(zip({ ...entries, 'build/index.html': Buffer.from('damaged') }), mixedBase))
+    .toThrow('No coincide la huella: index.html.');
 });
