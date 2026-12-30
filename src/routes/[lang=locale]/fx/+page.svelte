@@ -1,7 +1,5 @@
 <script lang="ts">
-  import '@fontsource-variable/manrope/index.css';
-  import { version } from '../../../../package.json';
-  import './site.css';
+  import Site from '../Site.svelte';
   import { onMount } from 'svelte';
   import type { PageProps } from './$types';
   import { digest, source, readHistory, type Session } from '../../../lib/ecb.ts';
@@ -14,6 +12,7 @@
   import Icon from '../../../lib/Icon.svelte';
   import Explorer from './Explorer.svelte';
   import Questions from './Questions.svelte';
+  import QuestionsLink from '../QuestionsLink.svelte';
   import Investment from './Investment.svelte';
   import Reserves from './Reserves.svelte';
   import ReadingDialog from './ReadingDialog.svelte';
@@ -22,9 +21,7 @@
   let pricesOpen = $state(false);
   let investmentKey = $state<symbol>();
   let { data }: PageProps = $props();
-  const { lang, t, date, index, price } = $derived(ui());
-  const other = $derived(lang === 'es' ? 'en' : 'es');
-  const languageName = $derived(other === 'en' ? 'English' : 'Español');
+  const { t, date, index, price } = $derived(ui());
   const updatesUrl = $derived('/updates-' + data.updates?.id + '.zip');
   let fragment = $state<string>();
   let verified = $state.raw<{ id: string; sessions: Session[] }>();
@@ -34,19 +31,12 @@
   const failed = $derived(unavailable || !!verified && (verified.id !== data.id || days.at(-1) !== data.end));
   const ready = $derived(!!verified && !failed);
   const selected = $derived(fragment !== undefined && ready ? decode(fragment, days, data.id) : null);
-  let dark = $state(false);
   let copied = $state(false);
   let manualLink = $state('');
   let method: HTMLDialogElement;
 
   function invest() {
     investmentKey = Symbol();
-  }
-
-  function showQuestions() {
-    const heading = document.getElementById('questions');
-    heading?.focus({ preventScroll: true });
-    heading?.scrollIntoView();
   }
 
   function restore() {
@@ -64,7 +54,6 @@
   }
 
   afterNavigate(restore);
-  $effect(() => { document.documentElement.lang = lang; });
 
   async function download(url: string, cache: RequestCache) {
     const response = await fetch(url, { cache });
@@ -73,7 +62,6 @@
   }
 
   onMount(() => {
-    dark = matchMedia('(prefers-color-scheme: dark)').matches;
     async function open() {
       const { base, updates, id, end } = data;
       try {
@@ -128,42 +116,23 @@
   <small>SHA-256: {data.id}</small>
 {/snippet}
 
-<svelte:window onhashchange={restore} />
 <svelte:head>
-  <title>{t.heading} | MundiFlux</title>
-  <link rel="canonical" href="/{lang}/fx/" />
-  <link rel="alternate" hreflang="es" href="/es/fx/" />
-  <link rel="alternate" hreflang="en" href="/en/fx/" />
-  <link rel="icon" type="image/svg+xml" href="/mundiflux.svg" />
-  <meta name="description" content={t.description} />
+  <meta name="mundiflux-edition" content={data.edition}>
 </svelte:head>
 
-<div class="app" class:dark>
-  <header>
-    <div class="wrap topbar">
-      <a class="brand" href="/{lang}/fx/" aria-label={t.home}>
-        <img src="/mundiflux.svg" width="48" height="42" alt="MundiFlux" />
-        <span aria-hidden="true">MundiFlux</span>
-      </a>
-      <nav aria-label={t.navigation}>
-        <a href="/{lang}/fx/" aria-current="page">{t.currencies}</a>
-        <button onclick={() => method.showModal()} aria-label={t.method}><Icon name="book" /><span>{t.method}</span></button>
-      </nav>
-      <div class="actions">
-        <a class="language" lang={other} hreflang={other} aria-disabled={fragment === undefined}
-          href={fragment === undefined ? undefined : `/${other}/fx/${fragment}`}
-          aria-label={languageName}>{other.toUpperCase()}</a>
-        <noscript>
-          <a class="language" lang={other} hreflang={other} href="/{other}/fx/"
-            aria-label={languageName}>{other.toUpperCase()}</a>
-        </noscript>
-        <button class="theme" onclick={() => dark = !dark} aria-pressed={dark} aria-label={t.theme}><Icon name={dark ? 'sun' : 'moon'} size={20} /></button>
-        <button class="solid" disabled={!selected} onclick={share} aria-label={t.share} title={t.copy}>
-          <Icon name={copied ? 'check' : 'share'} size={17} /><span>{copied ? t.copied : t.share}</span>
-        </button>
-      </div>
-    </div>
-  </header>
+<svelte:window onhashchange={restore} />
+<Site section="fx" {fragment} {original} method={() => method.showModal()}>
+  {#snippet actions()}
+    <button class="solid" disabled={!selected} onclick={share} aria-label={t.share} title={t.copy}>
+      <Icon name={copied ? 'check' : 'share'} size={17} /><span>{copied ? t.copied : t.share}</span>
+    </button>
+  {/snippet}
+  {#snippet credits()}
+    <p>{t.publisher} <a href="https://github.com/aivm23">aivm23</a>. {t.fixed}</p>
+    <p>{t.dataCredit}</p>
+    <p>{t.privacy}</p>
+    <p>{t.hosting} <a href="https://www.cloudflare.com/privacypolicy/">{t.policy}</a></p>
+  {/snippet}
   <main class="wrap">
     <div class="heading">
       <h1>{t.heading}</h1>
@@ -184,9 +153,7 @@
           </div>
         {/if}
         {#if ready}
-          <button class="jump" onclick={showQuestions}>
-            {t.questions} <Icon name="down" size={15} />
-          </button>
+          <QuestionsLink />
           <button class="jump launch" aria-haspopup="dialog" onclick={invest}>
             <Icon name="chart" />{t.calculator}
           </button>
@@ -240,22 +207,6 @@
       </section>
     {/if}
   </main>
-  <footer class="wrap">
-    <button onclick={() => method.showModal()}>MundiFlux v{version} · MF11 <Icon name="info" size={15} /></button>
-    <noscript><a href={original} download="eurofxref-hist.zip">MundiFlux v{version} · {t.download}</a></noscript>
-    <details>
-      <summary>{t.about}</summary>
-      <p>{t.publisher} <a href="https://github.com/aivm23">aivm23</a>. {t.fixed}</p>
-      <p>{t.dataCredit}</p>
-      <p>{t.privacy}</p>
-      <p>{t.hosting} <a href="https://www.cloudflare.com/privacypolicy/">{t.policy}</a></p>
-      <p><a href="/licencia.txt" rel="external">MIT · MundiFlux</a> · <a href="/avisos-terceros.txt">{t.licenses}</a></p>
-    </details>
-    <a class="designer" href="https://aivm23.com/">
-      {t.designedBy}
-      <img src={dark ? '/aivm23-logo.svg' : '/aivm23-logo-fondo-claro.svg'} alt="aivm23" width="110" height="22" />
-    </a>
-  </footer>
   {#if pricesOpen}
     <ReadingDialog title={t.prices.title} onclose={() => pricesOpen = false}>
       {#await import('./BilateralPrices.svelte')}
@@ -285,4 +236,4 @@
     </div>
     {@render methodology()}
   </dialog>
-</div>
+</Site>

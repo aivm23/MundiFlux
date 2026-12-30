@@ -31,7 +31,8 @@ header { border-bottom: 1px solid var(--hair); }
 .topbar, .readings, .legend, .quote, .pickers { flex-wrap: wrap; }
 .brand { font-size: 1.72rem; font-weight: 800; letter-spacing: -.055em; text-decoration: none; }
 nav { gap: 32px; align-self: stretch; margin-left: clamp(48px, 6vw, 96px); font-size: .93rem; }
-nav a { display: grid; place-items: center; text-decoration: none; font-weight: 800; color: var(--violet); height: 100%; box-shadow: inset 0 -3px; }
+nav a { display: grid; place-items: center; text-decoration: none; font-weight: 800; color: var(--muted); height: 100%; }
+nav a[aria-current=page] { color: var(--violet); box-shadow: inset 0 -3px; }
 nav button { color: var(--muted); }
 .actions { margin-left: auto; gap: 18px; }
 .language { display: grid; place-items: center; min-width: 32px; min-height: 40px; text-decoration: none; color: var(--muted); font-size: .84rem; font-weight: 800; }
@@ -178,18 +179,19 @@ dialog small, .snapshot small, .archive-hash { overflow-wrap: anywhere; color: v
   aside { border: 0; border-top: 1px solid var(--hair); padding: 22px 0 0; }
   .ranks { margin-top: 0; }
   .mini svg { max-width: 84px; }
-  nav { gap: 18px; margin-left: 30px; }
   .actions { gap: 8px; }
+  .topbar { padding-top: 10px; gap: 4px; }
+  nav { order: 1; flex-basis: 100%; margin: 0; gap: 22px; flex-wrap: wrap; }
+  nav a, nav button { min-height: 44px; height: auto; }
+  nav button { margin-left: auto; }
 }
 @media (max-width: 760px) {
   .app { --chart-height: clamp(230px, 34vh, 325px); }
-  .topbar { min-height: 66px; }
   .brand { font-size: 1.4rem; gap: 5px; }
   .brand img { width: 37px; height: auto; }
-  nav { margin-left: auto; }
-  nav a, nav span, .actions span { display: none; }
-  .actions { margin-left: 3px; gap: 3px; }
-  .actions .solid, nav button { height: 39px; min-height: 39px; width: 39px; padding: 0; }
+  .actions span { display: none; }
+  .actions { gap: 3px; }
+  .actions .solid { height: 39px; min-height: 39px; width: 39px; padding: 0; }
   .heading { padding: 27px 0 18px; align-items: flex-start; flex-direction: column; gap: 7px; }
   h1 { font-size: clamp(1.52rem, 6.5vw, 2.1rem); }
   .asof { font-size: .76rem; flex-basis: 100%; }
@@ -215,7 +217,12 @@ dialog small, .snapshot small, .archive-hash { overflow-wrap: anywhere; color: v
   footer { flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 18px; }
   .snapshot table { white-space: normal; }
 }
+@media (max-width: 480px) {
+  nav button { width: 40px; }
+  nav button span { display: none; }
+}
 @media (max-width: 410px) {
+  nav { gap: 0 14px; font-size: .87rem; }
   .brand { font-size: 1.1rem; gap: 4px; }
   .brand img { width: 30px; }
   .wrap { width: 92%; }

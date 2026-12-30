@@ -11,6 +11,7 @@ const site = adapter();
 const archives = globSync(['src/lib/eurofxref-hist.zip', 'static/updates.zip', 'static/updates-*.zip']).sort();
 const software = globSync([
   'src/**/*.{ts,svelte,html,css}', 'static/**/*.{svg,html,txt}',
+  'src/lib/markets/*.json',
   'package.json', 'pnpm-lock.yaml', 'tsconfig.json', 'vite.config.ts', 'scripts/pages.ts', 'LICENSE'
 ]).sort();
 const digest = (path: string) => hash('sha256', readFileSync(path));

@@ -1,5 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
+import { jointEdition } from '../../../../scripts/edition.ts';
+import { readMarketFiles } from '../../../../scripts/marketFiles.ts';
 import { archiveLimit, digest, identifyHistory, type Session } from '../../../lib/ecb.ts';
 import { exchange, ranking } from '../../../lib/fx.ts';
 import { editionId, readUpdates } from '../../../lib/updates.ts';
@@ -47,8 +49,10 @@ export async function load() {
     throw new Error('Invalid updates archive name.');
   }
   const end = additions.at(-1) ?? base.last;
+  const id = await editionId(base.id, updates?.id);
   return {
-    id: await editionId(base.id, updates?.id),
+    id,
+    edition: jointEdition(id, readMarketFiles(process.cwd())),
     base: { id: base.id, end: base.last.date },
     updates,
     start: base.first.date,

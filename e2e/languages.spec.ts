@@ -4,6 +4,44 @@ import manifest from '../package.json' with { type: 'json' };
 
 const { version } = manifest;
 
+for (const javaScriptEnabled of [false, true]) {
+  test(`the software version matches the build and all footers (JavaScript: ${javaScriptEnabled})`, async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL, javaScriptEnabled, viewport: { width: 320, height: 680 } });
+    const kit = await page.request.get('/_app/version.json');
+    expect((await kit.json()).version.startsWith(`${version}-`)).toBe(true);
+    for (const lang of ['es', 'en']) {
+      for (const [section, code] of Object.entries({ fx: 'MF11', capital: 'TIC', liquidity: 'CMT' })) {
+        const response = await page.goto(`/${lang}/${section}/`);
+        if (section === 'fx') expect(await response!.text()).toContain(`MundiFlux v${version} · MF11`);
+        const download = !javaScriptEnabled && section === 'fx';
+        const label = page.locator('footer').locator(javaScriptEnabled ? 'button' : download ? 'a[download]' : 'noscript > span');
+        await expect(label).toBeVisible();
+        if (download) await expect(label).toContainText(`MundiFlux v${version} ·`);
+        else await expect(label).toHaveText(`MundiFlux v${version} · ${code}`);
+        if (javaScriptEnabled) await expect(label).toHaveAccessibleName(`MundiFlux v${version} · ${code}`);
+
+        await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+        const wholeVersion = await label.evaluate(async (el, text) => {
+          await document.fonts.ready;
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const at = node.textContent!.indexOf(text);
+            if (at < 0) continue;
+            const range = document.createRange();
+            range.setStart(node, at);
+            range.setEnd(node, at + text.length);
+            const [box, ...rest] = range.getClientRects();
+            return !rest.length && box.left >= 0 && box.right <= innerWidth;
+          }
+          return false;
+        }, `v${version}`);
+        expect.soft(wholeVersion, `${lang}/${section}: readable version at 200%`).toBe(true);
+      }
+    }
+    await page.close();
+  });
+}
+
 test('switching languages preserves the comparison, controls, theme and share link', async ({ page, context }) => {
   await page.goto('/es/fx/');
   const english = page.getByRole('link', { name: 'English' });
@@ -118,7 +156,7 @@ for (const lang of ['es', 'en']) {
     await expect(page.locator('.asof')).toContainText(en ? 'ECB data as of' : 'Datos del BCE al');
     await expect(page.locator('.asof time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
     await expect(page.locator('.asof time')).toHaveText(/\d{1,2} \S+ \d{4}/);
-    expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(version).toMatch(/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/);
     await expect(page.locator('footer a[download]')).toContainText(`MundiFlux v${version}`);
     await expect(page.locator('.snapshot details small')).toHaveText(/^SHA-256: [a-f0-9]{64}$/);
     const credit = page.getByRole('link', { name: en ? 'Designed by aivm23' : 'Diseñado por aivm23' });
