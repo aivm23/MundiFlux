@@ -555,6 +555,7 @@ async function initial() {
 const friday = new Date('2026-12-18T16:30Z');
 
 function actions() {
+  vi.stubEnv('MUNDIFLUX_SOFTWARE_SHA', undefined);
   const env = {
     GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'aivm23/MundiFlux', GITHUB_REF: 'refs/heads/main',
     GITHUB_SHA: sha, GITHUB_EVENT_NAME: 'workflow_dispatch', GH_TOKEN: 'gh-example',
@@ -585,6 +586,8 @@ function actions() {
 }
 
 it.each(['release', 'daily'])('blocks mixed Actions %s before Git or any provider can contact the network', async operation => {
+  // The enclosing Actions job runs these tests at its own software revision.
+  vi.stubEnv('MUNDIFLUX_SOFTWARE_SHA', 'f'.repeat(40));
   const { store, read, save } = actions();
   if (operation === 'daily') vi.stubEnv('GITHUB_EVENT_NAME', 'schedule');
   vi.stubEnv('GITHUB_PERSONAL_ACCESS_TOKEN', 'synthetic-ambient-token');
