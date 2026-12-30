@@ -32,7 +32,8 @@ El publicador original de `v1.0.1` exigía que ambos commits fueran iguales. Sol
 
 1. El publicador valida el ZIP y llama a `save(bytes)`. El límite es de 25 MiB. El nombre estable es `ensayo-00000000-0000-0000-0000-000000000000-<sha256>.zip`, con la huella completa en minúsculas.
 2. El módulo comprueba si ya existen copias, conserva las idénticas y vuelve a leer ambas antes de confirmar. Si KV aún devuelve 404 tras una escritura confirmada, espera 65 segundos y repite esa lectura una sola vez.
-3. Para recuperar, `read(digest)` exige una huella fiable obtenida fuera de los almacenes. Verifica cada copia por separado y devuelve los bytes solo si ambas coinciden. Validar el contenido del ZIP y restaurarlo son tareas del publicador.
+3. En Actions, `save` entrega cada copia releída al publicador para que la restaure por separado. Para una diferencia diaria, vuelve a descargar la base exacta del mismo proveedor. No usa la base local ni la del otro almacén para reconstruir esa copia. Comprueba el inventario, cada archivo y las proyecciones privadas, incluidas las que se heredan de la base. Si algo falla, no registra la entrega ni carga el sitio en Pages.
+4. Para recuperar, `read(digest)` exige una huella fiable obtenida fuera de los almacenes. Verifica cada copia por separado y devuelve los bytes solo si ambas coinciden. Validar el contenido del ZIP y restaurarlo son tareas del publicador.
 
 Tras un fallo temporal, reanuda con el mismo ZIP: se conserva cualquier copia idéntica ya guardada. Si una copia no coincide, detén la publicación e investiga; no intentes corregirla con una sobrescritura. Mantén un solo publicador activo: KV no ofrece una escritura condicional que impida carreras entre escritores.
 

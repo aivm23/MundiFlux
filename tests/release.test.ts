@@ -605,6 +605,7 @@ function actions() {
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
   const zip = readFileSync(join(root, 'backup', payload.version, `MundiFlux-${payload.version}.zip`));
   const store = new Map([[payload.archive_sha256, zip]]);
+  const replica = new Map([[payload.archive_sha256, Buffer.from(zip)]]);
   rmSync(join(root, 'backup'), { recursive: true });
   rmSync(join(root, 'src/lib/eurofxref-hist.zip'));
   rmSync(join(root, 'build'), { recursive: true });
@@ -612,12 +613,21 @@ function actions() {
     if (!store.has(key)) throw Error('Falta el respaldo.');
     return store.get(key)!;
   });
-  const save = vi.fn(async (bytes: Buffer) => {
-    store.set(hash('sha256', bytes), Buffer.from(bytes));
+  type Save = Awaited<ReturnType<typeof openArchive>>['save'];
+  const save = vi.fn<Save>(async (bytes, recovery) => {
+    const key = hash('sha256', bytes);
+    store.set(key, Buffer.from(bytes));
+    replica.set(key, Buffer.from(bytes));
     events.push('archive');
+    if (recovery) {
+      const base = recovery.base && hash('sha256', recovery.base);
+      for (const [provider, copies] of [['Supabase', store], ['Cloudflare KV', replica]] as const) {
+        await recovery.verify(provider, copies.get(key)!, base ? copies.get(base) : undefined);
+      }
+    }
   });
   vi.mocked(openArchive).mockReset().mockResolvedValue({ read, save });
-  return { store, read, save, env };
+  return { store, replica, read, save, env };
 }
 
 it.each(['release', 'daily'])('blocks mixed Actions %s before Git or any provider can contact the network', async operation => {
@@ -754,6 +764,56 @@ function portfolioRevision() {
   revision.portfolio.data = revision.portfolio.data.replace('"assetsTenths":-10', '"assetsTenths":-11');
   return Buffer.from(JSON.stringify(revision));
 }
+
+it('restores each remote release and market-only delta with its own provider before creating a deployment', async () => {
+  const acquire = threeSections();
+  const { store, replica } = actions();
+  const beforeClose = new Date('2026-12-18T12:00Z');
+  const restore = vi.spyOn(differences, 'restoreEdition');
+  const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
+  await publishFromActions(root, 'release', beforeClose);
+  const base = payload.archive_sha256;
+  for (const copies of [store, replica]) {
+    expect(restore.mock.calls.some(([zip, source]) => zip === copies.get(base) && !source)).toBe(true);
+  }
+  acquire.mockResolvedValue(portfolioRevision());
+  vi.stubEnv('GITHUB_EVENT_NAME', 'schedule');
+  await publishFromActions(root, 'daily', beforeClose);
+  const delta = payload.archive_sha256;
+  expect(delta).not.toBe(base);
+  for (const copies of [store, replica]) {
+    expect(restore.mock.calls.some(([zip, source]) => zip === copies.get(delta) && source === copies.get(base))).toBe(true);
+  }
+  expect(logs.mock.calls.map(([line]) => line).filter(line => line.includes('restauración verificada'))).toEqual([
+    'Supabase: restauración verificada (software).', 'Cloudflare KV: restauración verificada (software).',
+    'Supabase: restauración verificada (base y diferencia).', 'Cloudflare KV: restauración verificada (base y diferencia).'
+  ]);
+  expect(events.filter(e => !e.startsWith('/'))).toEqual([
+    'archive', 'create', 'in_progress', 'upload', 'success', 'archive', 'create', 'in_progress', 'upload', 'success'
+  ]);
+});
+
+it.each(['Supabase', 'Cloudflare KV'])('blocks publication if %s cannot restore the private projections', async provider => {
+  const acquire = threeSections();
+  const { store, replica } = actions();
+  const beforeClose = new Date('2026-12-18T12:00Z');
+  await publishFromActions(root, 'release', beforeClose);
+  const current = { ...payload };
+  const count = deployId;
+  const base = (provider === 'Supabase' ? store : replica).get(current.archive_sha256);
+  const restore = differences.restoreEdition;
+  vi.spyOn(differences, 'restoreEdition').mockImplementation((zip, source) => {
+    const result = restore(zip, source);
+    return source && source === base ? { ...result, markets } : result;
+  });
+  acquire.mockResolvedValue(portfolioRevision());
+  events.length = 0;
+  vi.stubEnv('GITHUB_EVENT_NAME', 'schedule');
+  await expect(publishFromActions(root, 'daily', beforeClose)).rejects.toThrow('No se pudo restaurar markets.json.');
+  expect(events).toEqual(['archive']);
+  expect(deployId).toBe(count);
+  expect(payload).toEqual(current);
+});
 
 it('publishes a market revision with no FX pack, restores it and skips an identical edition', async () => {
   const acquire = threeSections();

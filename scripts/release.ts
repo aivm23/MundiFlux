@@ -250,7 +250,10 @@ function backupSite(backup: string, { tag, files, sums, markets }: ReturnType<ty
       throw Error('La copia existente no coincide. No se sobrescribirá.');
     }
     // The authenticated delta binds the exact software ZIP that recovery will read from disk.
-    const { files: copy, markets: inputs } = restoreEdition(stored, Buffer.isBuffer(source) ? softwareArchive(backup, tag) : undefined);
+    verifyContents(stored, Buffer.isBuffer(source) ? softwareArchive(backup, tag) : undefined);
+  }
+  function verifyContents(stored: Buffer, base?: Buffer) {
+    const { files: copy, markets: inputs } = restoreEdition(stored, base);
     if (markets ? !inputs?.equals(markets) : inputs) throw Error('No se pudo restaurar markets.json.');
     for (const [file, bytes] of files) {
       if (!copy.get(file) || !bytes.equals(copy.get(file)!)) throw Error(`No se pudo restaurar ${file}.`);
@@ -269,7 +272,7 @@ function backupSite(backup: string, { tag, files, sums, markets }: ReturnType<ty
         return `${dev}:${ino}:${size}:${ctimeNs}`;
       }).join('/');
   }
-  return { digest, verify, revision, archive };
+  return { digest, verify, verifyContents, revision, archive };
 }
 
 class PendingPropagation extends Error {}
@@ -748,9 +751,15 @@ async function publish(root: string, backup: string, bundle: ReturnType<typeof s
       writeFileSync(file, bytes);
     }
     await assertProduction(backup, previous, temp, bundle);
-    const { digest: archive, verify, revision, archive: bytes } = backupSite(backup, bundle, source, cutoff);
+    const { digest: archive, verify, verifyContents, revision, archive: bytes } = backupSite(backup, bundle, source, cutoff);
     if (actions) {
-      await actions.remote.save(Buffer.from(bytes));
+      await actions.remote.save(Buffer.from(bytes), {
+        base: Buffer.isBuffer(source) ? source : undefined,
+        verify(provider, stored, base) {
+          verifyContents(stored, base);
+          console.log(`${provider}: restauración verificada (${base ? 'base y diferencia' : 'software'}).`);
+        }
+      });
       checkedCommit(root, tag, sha, actions.main);
     }
     const { id, sha: recorded } = post('', { ref: sha, environment: 'production', auto_merge: false,

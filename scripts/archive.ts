@@ -7,6 +7,10 @@ const key = (digest: string) => `ensayo-00000000-0000-0000-0000-000000000000-${d
 const sha = (data: Uint8Array) => hash('sha256', data);
 const bearer = /^[A-Za-z0-9._~+/-]+=*$/;
 type Provider = 'Supabase' | 'Cloudflare KV';
+type Recovery = {
+  base?: Buffer;
+  verify(provider: Provider, stored: Buffer, base?: Buffer): void | Promise<void>;
+};
 
 class ArchiveError extends Error {}
 class HttpError extends ArchiveError {
@@ -125,7 +129,7 @@ export async function openArchive(env: NodeJS.ProcessEnv) {
     }
   }
 
-  async function readPair(digest: string, expected?: Uint8Array, kvWritten = false): Promise<Buffer> {
+  async function readPair(digest: string, expected?: Uint8Array, kvWritten = false) {
     const primary = await readCopy('Supabase', digest, expected);
     let replica: Buffer;
     try {
@@ -137,15 +141,15 @@ export async function openArchive(env: NodeJS.ProcessEnv) {
       replica = await readCopy('Cloudflare KV', digest, expected);
     }
     if (!primary.equals(replica)) throw new ArchiveError('Las copias del archivo no coinciden.');
-    return primary;
+    return { Supabase: primary, 'Cloudflare KV': replica };
   }
 
   return {
     async read(digest: string): Promise<Buffer> {
       if (!/^[a-f0-9]{64}$/.test(digest)) throw new ArchiveError('Huella SHA-256 del archivo no válida.');
-      return readPair(digest);
+      return (await readPair(digest)).Supabase;
     },
-    async save(bytes: Buffer): Promise<void> {
+    async save(bytes: Buffer, recovery?: Recovery): Promise<void> {
       if (bytes.length > zipLimit) throw new ArchiveError('El archivo supera el límite de 25 MiB.');
       const body = new Uint8Array(bytes);
       const digest = sha(body);
@@ -168,7 +172,14 @@ export async function openArchive(env: NodeJS.ProcessEnv) {
         });
         if (written?.success !== true) throw new ArchiveError('Cloudflare KV no confirmó la escritura.');
       }
-      await readPair(digest, body, !hasReplica);
+      const copies = await readPair(digest, body, !hasReplica);
+      if (recovery) {
+        const baseDigest = recovery.base && sha(recovery.base);
+        for (const provider of ['Supabase', 'Cloudflare KV'] as const) {
+          const base = baseDigest ? await readCopy(provider, baseDigest, recovery.base) : undefined;
+          await recovery.verify(provider, copies[provider], base);
+        }
+      }
     }
   };
 }

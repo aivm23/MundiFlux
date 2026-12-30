@@ -97,6 +97,38 @@ it('guarda por huella en ambos proveedores y relee ambas copias antes de devolve
   expect(calls.slice(-2)).toEqual([getPrimary, getReplica]);
 });
 
+it('entrega a la restauración los bytes releídos de cada proveedor y su propia base', async () => {
+  const { primary, replica, calls } = stores();
+  const base = Buffer.from('software');
+  const baseDigest = hash('sha256', base);
+  for (const store of [primary, replica]) store.set(keyFor(baseDigest), Buffer.from(base));
+  const verify = vi.fn();
+  const archive = await openArchive(env);
+  await expect(archive.save(bytes, { base, verify })).resolves.toBeUndefined();
+  expect(verify.mock.calls).toEqual([['Supabase', bytes, base], ['Cloudflare KV', bytes, base]]);
+  for (const index of [1, 2]) {
+    const [first, second] = verify.mock.calls.map(call => call[index]);
+    expect(first).not.toBe(second);
+    for (const copy of [first, second]) expect(copy).not.toBe(index === 1 ? bytes : base);
+  }
+  expect(calls).toEqual([...preflight, getPrimary, getReplica, putPrimary, putReplica, getPrimary, getReplica,
+    `GET ${pathFor('Supabase', 'GET', baseDigest)}`, `GET ${pathFor('Cloudflare KV', 'GET', baseDigest)}`]);
+});
+
+it.each(['Supabase', 'Cloudflare KV'])('no sustituye una base ausente de %s por la otra copia', async provider => {
+  const { primary, replica, calls } = stores();
+  const base = Buffer.from('software');
+  const baseKey = keyFor(hash('sha256', base));
+  (provider === 'Supabase' ? replica : primary).set(baseKey, base);
+  const verify = vi.fn();
+  const archive = await openArchive(env);
+  await expect(archive.save(bytes, { base, verify })).rejects.toThrow(`${provider}: HTTP 404.`);
+  expect(verify.mock.calls).toEqual(provider === 'Supabase' ? [] : [['Supabase', bytes, base]]);
+  expect(calls.slice(preflight.length).filter(call => !call.startsWith('GET '))).toEqual([putPrimary, putReplica]);
+  expect(primary.has(baseKey)).toBe(provider !== 'Supabase');
+  expect(replica.has(baseKey)).toBe(provider !== 'Cloudflare KV');
+});
+
 it.each(['solo Supabase', 'solo KV', 'ambas'])('reanuda sin reescribir las copias idénticas: %s', async existing => {
   const { primary, replica, calls } = stores();
   const key = keyFor(digest);
