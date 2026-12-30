@@ -11,3 +11,5 @@ test-results/
 /odd/
 /.atl/
 *.zip
+/tic-local/
+/src/lib/markets/
